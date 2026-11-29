@@ -1454,6 +1454,304 @@ function playDing() {
   }
 }
 </script>
+<style id="peopleInterfaceStyles">
+#peopleDialog { width: min(94vw, 540px); max-height: 88dvh; overflow: auto; }
+#peopleDialog .people-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#peopleDialog .people-heading h2 { margin:0; }
+#peopleDialog .people-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#peopleDialog .people-tabs button[aria-pressed="true"] { background:var(--app-primary); border-color:var(--app-active-border); }
+#peopleDialog .people-person { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; padding:12px; border:1px solid var(--app-border); border-radius:14px; }
+#peopleDialog .people-badge { width:44px; height:44px; display:grid; place-items:center; border-radius:50%; overflow:hidden; }
+#peopleDialog .people-badge svg { width:24px; height:24px; }
+#peopleDialog .people-name { min-width:0; overflow-wrap:anywhere; }
+#peopleDialog .people-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; }
+#peopleDialog .people-actions button { flex:1 1 auto; padding:9px 10px; font-size:13px; }
+#peopleDialog .people-actions button:disabled, #peopleDialog button:disabled { opacity:.55; cursor:default; }
+#peopleDialog p { margin:0; }
+#circlesDialog { width:min(94vw,540px); max-height:88dvh; overflow:auto; }
+#circlesDialog .people-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#circlesDialog .people-heading h2, #circlesDialog p { margin:0; }
+#circlesDialog .circle-card { border:1px solid var(--app-border); border-radius:14px; padding:12px; overflow-wrap:anywhere; }
+#circlesDialog .people-person { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; padding:12px; border:1px solid var(--app-border); border-radius:14px; }
+#circlesDialog .people-badge { width:44px; height:44px; display:grid; place-items:center; border-radius:50%; overflow:hidden; }
+#circlesDialog .people-badge svg { width:24px; height:24px; }
+#circlesDialog .people-name { min-width:0; overflow-wrap:anywhere; }
+#circlesDialog .people-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; }
+#circlesDialog .people-actions button { flex:1 1 auto; padding:9px 10px; font-size:13px; }
+#circlesStatus { min-height:1.3em; overflow-wrap:anywhere; }
+/* Account notification interface */
+#openNotifications { position:relative; }
+#notificationCount { position:absolute; top:-6px; right:-6px; background:var(--app-danger); color:white; font-size:10px; border-radius:20px; padding:3px 5px; min-width:18px; line-height:1.2; }
+#notificationDialog { width:min(94vw,540px); max-height:88dvh; overflow:auto; }
+#notificationDialog .people-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#notificationDialog .people-heading h2, #notificationDialog p { margin:0; }
+#notificationDialog .notification-card { display:grid; gap:10px; border:1px solid var(--app-border); border-radius:14px; padding:12px; overflow-wrap:anywhere; }
+#notificationDialog .notification-card.unread { background:var(--app-active); border-color:var(--app-active-border); }
+#notificationDialog .notification-person { display:flex; align-items:center; gap:10px; }
+#notificationDialog .people-badge { width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:50%; overflow:hidden; }
+#notificationDialog .people-badge svg { width:24px; height:24px; }
+#notificationDialog .notification-actions { display:flex; gap:8px; flex-wrap:wrap; }
+#notificationDialog .notification-actions button { flex:1; font-size:13px; padding:9px; }
+#notificationDialog .notification-pref { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+#notificationDialog .notification-pref input { width:22px; height:22px; flex:none; accent-color:var(--app-accent); }
+#notificationDialog details { border:1px solid var(--app-border); border-radius:14px; padding:12px; }
+#notificationDialog summary { cursor:pointer; font-weight:750; }
+#notificationDialog #notificationPrefsForm { margin-top:12px; }
+#peopleDialog #peopleStatus { min-height:1.3em; overflow-wrap:anywhere; }
+#peoplePrivacy { border:1px solid var(--app-border); border-radius:14px; padding:12px; }
+#peoplePrivacy summary { cursor:pointer; font-weight:750; padding:3px 0; }
+#peoplePrivacy summary:focus-visible { outline:3px solid var(--app-accent); outline-offset:3px; }
+#peoplePrivacyForm { margin-top:14px; }
+#peoplePrivacy .people-privacy-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#peoplePrivacy .people-privacy-copy { display:grid; gap:4px; min-width:0; }
+#peoplePrivacy .people-privacy-copy small { font-size:13px; line-height:1.4; }
+#peoplePrivacy .people-privacy-switch { appearance:none; -webkit-appearance:none; flex:none; position:relative; width:46px; height:28px; margin:0; padding:0; border:1px solid var(--app-control-border); border-radius:30px; background:var(--app-secondary); cursor:pointer; }
+#peoplePrivacy .people-privacy-switch::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:var(--app-text); }
+#peoplePrivacy .people-privacy-switch:checked { background:var(--app-primary); border-color:var(--app-accent); }
+#peoplePrivacy .people-privacy-switch:checked::after { left:21px; }
+#peoplePrivacy .people-privacy-switch:disabled { opacity:.55; cursor:default; }
+#peoplePrivacyStatus { font-size:13px; overflow-wrap:anywhere; }
+#peoplePrivacy .people-privacy-note { font-size:13px; line-height:1.4; }
+</style>
+<style id="peopleCirclesPolishStyles">
+/* Layout only: retain original palette, assets, account handlers and emblem rendering. */
+.na-polish-icon{width:22px;height:22px;flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.brand.na-profile-settings-moved>div:nth-child(2){flex:1;min-width:0}
+.brand.na-profile-settings-moved{gap:10px}
+@media(max-width:400px){.brand.na-profile-settings-moved h1{font-size:22px}.brand.na-profile-settings-moved{gap:7px}.brand.na-profile-settings-moved .logo{max-width:36px}.brand.na-profile-settings-moved .logo img{max-width:36px}.brand.na-profile-settings-moved .identity-profile-button{width:36px;height:36px}}
+#identityProfileDialog .identity-profile-summary{padding:12px 0 2px;gap:9px}
+#identityProfileDialog #identityDisplayName{display:none}
+#identityProfileDialog #identityHandle{font-size:19px;font-weight:750;color:var(--app-text)}
+#identityProfileDialog #openEmblemEditor{justify-self:center;width:auto;font-size:13px;min-height:44px;border-radius:24px;padding:10px 17px;display:flex;align-items:center;gap:8px}
+#identityProfileDialog #identitySignOut{font-size:14px;color:var(--app-muted);background:transparent;border:0;min-height:44px}
+#identityProfileDialog .na-profile-settings{border-top:1px solid var(--app-border);margin-top:5px;display:grid;gap:0}
+#identityProfileDialog .na-setting-row{display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 0;border-bottom:1px solid var(--app-border);font-size:14px}
+#identityProfileDialog .na-setting-row #languageSwitch{margin-left:auto}
+#identityProfileDialog #openBackup{flex:1;width:auto;text-align:left;margin:0;padding:10px 0;background:transparent;border:0;font-size:14px;color:var(--app-text);font-weight:650}
+#peopleDialog .stack,#circlesDialog .stack{gap:10px}
+#peopleDialog .people-heading,#circlesDialog .people-heading{justify-content:flex-start;gap:8px}
+#peopleDialog .people-heading h2,#circlesDialog .people-heading h2{margin-right:auto}
+#peopleDialog .na-icon-button,#circlesDialog .na-icon-button{width:44px;min-height:44px;flex:none;padding:8px;display:grid;place-items:center;border:0;background:transparent;color:var(--app-muted);border-radius:14px}
+#peopleDialog #openCircles{display:flex;align-items:center;gap:12px;text-align:left;background:var(--app-primary);border:1px solid var(--app-active-border);border-radius:18px;padding:14px;min-height:65px}
+#openCircles .na-circles-copy{flex:1;min-width:0;display:grid;gap:3px}
+#openCircles .na-circles-copy small{font-weight:400;font-size:12px;color:var(--app-muted)}
+#peopleDialog #peopleSearchForm label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#peopleDialog #peopleSearchForm .row{align-items:center}
+#peopleDialog #peopleSearchForm button{width:48px;height:48px;padding:10px;display:grid;place-items:center;flex:none;background:var(--app-primary);color:var(--app-text)}
+#peopleDialog .people-tabs,#circlesDialog .na-circle-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#circlesDialog .na-circle-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+#peopleDialog .people-tabs button,#circlesDialog .na-circle-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:65px;padding:8px 2px;font-size:11px;font-weight:650;border:1px solid transparent;background:transparent;color:var(--app-text);border-radius:14px;line-height:1.3}
+#peopleDialog .people-tabs button[aria-pressed="true"],#circlesDialog .na-circle-tabs button[aria-pressed="true"]{background:var(--app-active);border-color:var(--app-active-border)}
+#peopleDialog .people-person.na-connected-card{grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;border-radius:17px}
+#peopleDialog .na-connected-card .people-actions{padding-top:5px;grid-column:1/-1;gap:6px}
+#peopleDialog .na-connected-card .people-actions button{background:transparent;font-weight:600;color:var(--app-muted)}
+#peopleDialog #peoplePrivacy{margin-top:12px;border:0;border-top:1px solid var(--app-border);border-radius:0;padding:14px 0 2px;background:transparent}
+#peopleDialog #peoplePrivacy summary{font-size:13px;color:var(--app-muted);cursor:pointer;min-height:36px}
+#peopleDialog #peopleStatus:empty,#circlesDialog #circlesStatus:empty{min-height:0;display:none}
+#circlesDialog:has(#circlesOverview.hide) #refreshCircles{display:none}
+#circlesDialog .na-circle-panel{display:grid;gap:10px}
+#circlesDialog #circleList,#circlesDialog #sharedCircleList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#circlesDialog #circleList>p,#circlesDialog #sharedCircleList>p{grid-column:1/-1;text-align:center;background:var(--app-secondary);padding:20px 12px;border-radius:16px;font-size:13px}
+#circlesDialog .circle-card{border-radius:18px;background:var(--app-active);padding:13px;gap:7px;align-content:start;min-width:0}
+#circlesDialog #sharedCircleList .circle-card{background:var(--app-secondary)}
+#circlesDialog .circle-card>strong{font-size:16px;overflow-wrap:anywhere}
+#circlesDialog .circle-card>p{font-size:12px;line-height:1.4}
+#circlesDialog .circle-card>button{background:var(--app-surface);border:1px solid var(--app-border);font-size:12px;min-height:44px;padding:7px 10px;justify-self:start;border-radius:12px}
+#circlesDialog .na-new-circle{border:1px dashed var(--app-control-border);border-radius:16px;padding:10px 12px;background:var(--app-surface)}
+#circlesDialog .na-new-circle>summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;font-weight:700;list-style:none}
+#circlesDialog .na-new-circle>summary::-webkit-details-marker{display:none}
+#circlesDialog .na-new-circle[open]>summary{margin-bottom:10px}
+#circlesDialog #circleCreateForm label{font-size:12px;color:var(--app-muted)}
+#circlesDialog #circleType{font:inherit;color:var(--app-text);background:var(--app-surface);padding:10px;border:1px solid var(--app-control-border);border-radius:12px;width:100%}
+#circlesDialog .na-circle-panel h3{font-size:15px;margin:6px 0 0}
+#circlesDialog .na-circle-panel>p{font-size:12px;line-height:1.45}
+#circlesDialog .na-circle-panel #sharedIncoming>p,#circlesDialog .na-circle-panel #sharedOutgoing>p{font-size:13px;background:var(--app-secondary);padding:14px;border-radius:14px}
+#circlesDialog #circleDetail .people-actions button,#circlesDialog #sharedCircleDetail .people-actions button{font-size:12px;min-height:44px}
+#circlesDialog #deleteCircle,#circlesDialog #sharedDelete,#circlesDialog #sharedLeave{font-size:13px;background:transparent}
+</style>
+<style id="myEmblemPolishStyles">
+/* Scoped layout only. Do not modify emblem artwork or medallion styling. */
+#identityProfileDialog.na-emblem-editing{width:min(94vw,520px);max-height:min(92dvh,820px);padding:18px;overflow:hidden}
+#identityProfileDialog.na-emblem-editing > .stack{display:flex;flex-direction:column;gap:10px;max-height:calc(min(92dvh,820px) - 36px);min-height:0}
+#identityProfileDialog.na-emblem-editing #identityMemberPanel{display:flex;flex-direction:column;min-height:0;flex:1}
+#identityProfileDialog.na-emblem-editing #identityMemberPanel > :not(#emblemEditor){display:none!important}
+#identityProfileDialog.na-emblem-editing #identityStatus{flex:none;font-size:12px;margin:0;max-height:64px;overflow:auto}
+#identityProfileDialog.na-emblem-editing #emblemEditor{display:flex;flex-direction:column;flex:1;min-height:0;margin:0;gap:10px}
+#emblemEditor .na-emblem-hero{display:grid;justify-items:center;gap:5px;background:var(--app-secondary);border-radius:18px;padding:12px 8px;flex:none;text-align:center}
+#emblemEditor #emblemLivePreview{width:108px;height:108px;max-width:100%;flex:none}
+#emblemEditor #emblemPreviewName{font-size:16px;overflow-wrap:anywhere;color:var(--app-text)}
+#emblemEditor .na-emblem-caption{font-size:12px;color:var(--app-muted);text-align:center;overflow-wrap:anywhere}
+#emblemEditor .na-emblem-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--app-secondary);padding:4px;border-radius:16px;flex:none}
+#emblemEditor .na-emblem-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;background:transparent;border:1px solid transparent;border-radius:12px;min-height:44px;padding:8px;font-size:14px}
+#emblemEditor .na-emblem-tabs button[aria-pressed=true]{background:var(--app-active);border-color:var(--app-accent)}
+#emblemEditor .na-emblem-tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#emblemEditor .na-emblem-scroll{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:2px 2px 8px;scrollbar-width:thin}
+#emblemEditor .na-emblem-section{display:grid;gap:8px}
+#emblemEditor .na-emblem-category-row{display:flex;flex-wrap:wrap;gap:5px}
+#emblemEditor .na-emblem-category-row button,#emblemEditor .emblem-collection-tabs button{font-size:12px;min-height:38px;padding:6px 10px;border:1px solid var(--app-border);border-radius:24px;background:var(--app-secondary);font-weight:650}
+#emblemEditor .na-emblem-category-row button[aria-pressed=true],#emblemEditor .emblem-collection-tabs button.selected{background:var(--app-active);border-color:var(--app-accent)}
+#emblemEditor #emblemInitials{font-size:13px;width:max-content;max-width:100%;min-height:40px;padding:8px 14px;border-radius:24px}
+#emblemEditor #emblemInitials.selected{background:var(--app-active);border-color:var(--app-accent)}
+#emblemEditor .emblem-group-heading{display:none}
+#emblemEditor .emblem-symbol-grid,#emblemEditor #emblemColorGroups .emblem-color-grid{gap:7px;margin:3px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+#emblemEditor .emblem-symbol-option{min-height:64px;padding:8px 3px;gap:5px;font-size:11px;border-radius:13px}
+#emblemEditor .emblem-symbol-option svg{width:27px;height:27px;flex:none}
+#emblemEditor #emblemColorGroups{padding:6px;border:0;background:transparent}
+#emblemEditor #emblemColorGroups .emblem-color-option{min-height:76px;padding:6px 2px;font-size:11px;gap:5px}
+#emblemEditor #emblemColorGroups .emblem-swatch{width:50px;height:50px;max-width:100%;aspect-ratio:1}
+#emblemEditor .na-emblem-footer{display:grid;grid-template-columns:1fr 1.65fr;gap:8px;flex:none;background:var(--app-surface);border-top:1px solid var(--app-border);padding:9px 0 0}
+#emblemEditor .na-emblem-footer button{min-height:46px;font-size:14px;padding:10px 6px;border-radius:14px}
+@media(max-height:590px){#emblemEditor #emblemLivePreview{width:70px;height:70px}#emblemEditor .na-emblem-hero{padding:6px}#identityProfileDialog.na-emblem-editing{padding:10px}#identityProfileDialog.na-emblem-editing>.stack{max-height:calc(92dvh - 20px);gap:6px}#identityProfileDialog.na-emblem-editing #emblemEditor{gap:6px}}
+@media(max-height:400px){#identityProfileDialog.na-emblem-editing{overflow:auto}#identityProfileDialog.na-emblem-editing>.stack{max-height:none}#emblemEditor .na-emblem-scroll{overflow:visible}#emblemEditor .na-emblem-footer{position:sticky;bottom:0}}
+@media(max-width:350px){#emblemEditor .emblem-symbol-grid,#emblemEditor #emblemColorGroups .emblem-color-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#emblemEditor .emblem-collection-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style id="naSocialRedesignStyles">
+#circlesDialog .na-circle-tabs,#circlesDialog #naCirclePanel-private,#circlesDialog #naCirclePanel-invites,#circlesDialog #circleDetail,#circlesDialog #circleType,#circlesDialog label[for=circleType],#circlesDialog label[for=circleNewName]{display:none!important}
+#circlesDialog #sharedCircleList{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#circlesDialog #sharedCircleList .na-circle-tile{display:grid;justify-items:start;align-content:start;gap:10px;text-align:left;min-height:132px;padding:14px;border:1px solid var(--app-border);border-radius:19px;white-space:normal;overflow-wrap:anywhere;color:var(--app-text);width:100%;font-weight:600}
+.na-circle-tile .na-circle-tile-top{display:flex;justify-content:space-between;width:100%;align-items:center}.na-circle-tile .na-polish-icon{width:28px;height:28px}.na-circle-tile small{font-size:12px;color:var(--app-muted);font-weight:400}
+#circlesDialog .na-circle-hero{display:grid;justify-items:center;gap:8px;padding:18px 10px;border-radius:20px;text-align:center;overflow-wrap:anywhere}.na-circle-hero .na-polish-icon,.na-circle-hero svg{width:42px;height:42px}.na-circle-hero strong{font-size:23px}.na-circle-hero small{font-size:13px;color:var(--app-muted)}
+#circlesDialog .na-circle-tools{display:flex;align-items:center;justify-content:space-between;gap:10px}#circlesDialog .na-circle-tools button{width:auto;min-width:44px;min-height:44px;background:transparent;border:0;padding:8px;color:var(--app-text)}
+#circlesDialog .na-circle-options,#circlesDialog .na-circle-invite-options{border:1px solid var(--app-border);border-radius:14px;padding:10px}#circlesDialog details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:650;list-style:none}#circlesDialog details summary::-webkit-details-marker{display:none}
+#circlesDialog .na-circle-appearance{display:grid;gap:9px}#circlesDialog .na-circle-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#circlesDialog .na-circle-colors{grid-template-columns:repeat(6,minmax(0,1fr))}#circlesDialog .na-circle-choices button{padding:7px;min-height:44px;display:grid;place-items:center;border-radius:12px;background:var(--app-surface);color:var(--app-text);border:1px solid var(--app-border)}#circlesDialog .na-circle-choices button[aria-pressed=true]{border:2px solid var(--app-accent);background:var(--app-active)}
+#circlesDialog #sharedMembers{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:10px}#circlesDialog #sharedMembers .people-person{display:flex;flex-direction:column;align-items:center;border:0;padding:5px;background:transparent;gap:5px;text-align:center;min-width:0}#circlesDialog #sharedMembers .people-name{width:100%;overflow-wrap:anywhere;font-size:12px}#circlesDialog #sharedMembers .people-actions{display:none}#circlesDialog #sharedMembers.na-manage-members .people-actions{display:grid;width:100%;gap:3px}#circlesDialog #sharedMembers .people-badge{width:50px;height:50px}#circlesDialog #sharedMembers .people-actions button{min-height:44px;padding:5px;font-size:11px}#circlesDialog #sharedMembers .people-actions p{font-size:11px}
+#circlesDialog #sharedMuteHelp{font-size:12px}#circlesDialog #sharedCircleRole{margin:0;font-size:13px}#circlesDialog #sharedCircleHeading{margin:0;font-size:24px}#circlesDialog #sharedBack{width:44px}#circlesDialog .na-circle-tile:focus-visible,#circlesDialog button:focus-visible{outline:2px solid var(--app-accent);outline-offset:2px}#circlesDialog #sharedOutgoing .people-person{padding:8px}
+</style>
+<style id="naNavigationRefinementStyles">
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+body button,body summary,body label{font-weight:500!important;letter-spacing:normal}
+body h1,body h2,body h3{font-weight:600!important;letter-spacing:normal}
+body strong,body b{font-weight:600!important}
+body input,body textarea,body select{font-family:inherit;font-weight:400}
+#detail .card,#detail .history{line-height:1.45}
+#peopleDialog #openCircles{display:none!important}
+#naAddPeopleRow.hide,#naNotificationSettingsRow.hide{display:none!important}
+#navPeople.na-profile-action,#naNotificationSettings{display:flex;align-items:center;gap:10px;flex:1;width:100%;text-align:left;min-height:44px;padding:6px 0;background:transparent;border:0;color:var(--app-text);border-radius:8px;font-size:14px}
+#navPeople.na-profile-action>span:last-child,#naNotificationSettings>span:last-child{margin-left:auto}
+#navPeople.na-profile-action:disabled{opacity:.55}
+#notificationDialog[data-na-view=inbox] #notificationPrefs,#notificationDialog[data-na-view=inbox] #pushPanel{display:none!important}
+#notificationDialog[data-na-view=settings] #notificationSummary,#notificationDialog[data-na-view=settings] #notificationItems,#notificationDialog[data-na-view=settings] #moreNotifications,#notificationDialog[data-na-view=settings] #refreshNotifications,#notificationDialog[data-na-view=settings] #readAllNotifications{display:none!important}
+#notificationDialog[data-na-view=settings] #notificationPrefs>summary{display:none}
+#notificationDialog[data-na-view=settings] #notificationPrefs{border:0;padding:0}
+#notificationDialog[data-na-view=settings] #pushPanel{margin:0;box-shadow:none;padding:14px}
+#notificationDialog[data-na-view=settings] #notificationPrefsForm{margin-top:0}
+#circlesDialog #sharedCircleList{grid-template-columns:1fr;gap:0}
+#circlesDialog #sharedCircleList .na-circle-tile{display:grid;grid-template-columns:46px minmax(0,1fr) 22px;grid-template-rows:auto auto;align-items:center;align-content:center;column-gap:12px;row-gap:2px;min-height:68px;padding:10px 3px;background:transparent!important;border:0;border-bottom:1px solid var(--app-border);border-radius:0}
+#circlesDialog .na-circle-tile-top{display:contents}
+#circlesDialog .na-circle-tile-top>.na-polish-icon:first-child{grid-column:1;grid-row:1/3;display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:var(--na-circle-bg,var(--app-secondary));color:var(--na-circle-ink,var(--app-text))}
+#circlesDialog .na-circle-tile-top>.na-polish-icon:last-child{grid-column:3;grid-row:1/3;width:20px;height:20px;color:var(--app-muted)}
+#circlesDialog .na-circle-tile>strong{grid-column:2;grid-row:1;font-size:16px;font-weight:500!important}
+#circlesDialog .na-circle-tile>small{grid-column:2;grid-row:2;font-size:13px}
+#circlesDialog #sharedCircleList>p{background:transparent;padding:16px 0;color:var(--app-muted);text-align:left}
+#circlesDialog .na-new-circle{border:0;padding:0;background:transparent;order:-1}
+#circlesDialog .na-new-circle>summary{width:max-content;max-width:100%;background:var(--app-primary);padding:9px 13px;border-radius:11px;min-height:44px}
+#circlesDialog .na-new-circle[open]{border-bottom:1px solid var(--app-border);padding-bottom:14px}
+#circlesDialog #circleCreateForm .na-circle-hero{padding:9px;background:transparent!important;justify-items:center}
+#circlesDialog #circleCreateForm .na-circle-hero>.na-polish-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:15px;background:var(--na-circle-bg,var(--app-secondary));color:var(--na-circle-ink,var(--app-text))}
+#circlesDialog #circleCreateForm .na-circle-hero>strong,#circlesDialog #circleCreateForm .na-circle-hero>small,#circlesDialog #circleCreateForm .na-circle-appearance>strong,#circlesDialog #circleCreateForm .na-circle-colors{display:none!important}
+#circlesDialog #circleCreateForm .na-circle-choices{display:flex;flex-wrap:wrap;justify-content:center}
+#circlesDialog #circleCreateForm .na-circle-choices button{width:44px}
+#circlesDialog #circleCreateForm>p{font-size:14px;margin:0}
+#circlesDialog .na-circle-filter{width:100%;min-width:0}
+#circlesDialog #sharedAvailable .na-circle-filtered{display:none!important}
+#circlesDialog #sharedAvailable .people-person{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:9px;align-items:center;border:0;border-bottom:1px solid var(--app-border);border-radius:0;padding:8px 0}
+#circlesDialog #sharedAvailable .people-actions{display:flex;grid-column:auto;gap:4px}
+#circlesDialog #sharedAvailable .people-actions button{width:auto;min-height:44px}
+#circlesDialog #sharedAvailable .people-name{min-width:0;overflow-wrap:anywhere}
+@media(max-width:360px){#circlesDialog #sharedAvailable .people-person{grid-template-columns:34px minmax(0,1fr) auto;gap:6px}}
+</style>
+<style id="naCircleSettingsRefinementStyles">
+#circlesDialog #sharedCircleDetail .na-circle-tools{display:flex;justify-content:flex-start;align-items:center;min-height:44px}
+#circlesDialog #sharedBack{width:auto;min-height:44px;min-width:44px;padding:7px 10px;text-align:left;font-size:14px}
+#circlesDialog #naCircleSettingsButton{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;margin-top:6px;background:transparent;color:var(--app-muted);font-size:14px;border:1px solid var(--app-border);border-radius:12px}
+#circlesDialog #naCircleSettingsButton svg{width:19px;height:19px}
+#circlesDialog #sharedCircleDetail[data-na-settings=open]>:not(.na-circle-tools):not(#naCircleSettingsView){display:none!important}
+#circlesDialog #naCircleSettingsView[hidden],#circlesDialog #naCircleSettingsView [hidden]{display:none!important}
+#circlesDialog #naCircleSettingsView{width:100%;min-width:0;display:grid;gap:0;padding:0;border:0;box-sizing:border-box}
+#circlesDialog #naCircleSettingsView h3{margin:0 0 2px;font-size:20px}
+#circlesDialog #naCircleSettingsView .na-settings-context{margin:0 0 10px;font-size:13px;color:var(--app-muted);overflow-wrap:anywhere}
+#circlesDialog #naCircleSettingsView>button,#circlesDialog #naCircleSettingsView>details>summary{width:100%;min-height:48px;box-sizing:border-box;text-align:left;justify-content:flex-start;background:transparent;border:0;border-bottom:1px solid var(--app-border);border-radius:0;padding:10px 2px;font-size:15px;white-space:normal}
+#circlesDialog #naCircleSettingsView>details{padding:0;border:0;border-radius:0;min-width:0}
+#circlesDialog #naCircleSettingsView>details>summary::after{content:'›';margin-left:auto;color:var(--app-muted);font-size:22px;font-weight:400}
+#circlesDialog #naCircleSettingsView>details[open]>summary::after{transform:rotate(90deg)}
+#circlesDialog #naCircleSettingsView #sharedRenameForm{padding:12px 0;gap:10px;min-width:0}
+#circlesDialog #naCircleSettingsView #sharedRenameForm .na-circle-hero,#circlesDialog #naCircleSettingsView #sharedRenameForm .na-circle-appearance>strong{display:none!important}
+#circlesDialog #naCircleSettingsView #sharedRenameForm .na-circle-appearance{gap:8px}
+#circlesDialog #naCircleSettingsView #sharedRenameForm .na-circle-choices{display:flex;flex-wrap:wrap;gap:6px}
+#circlesDialog #naCircleSettingsView #sharedRenameForm .na-circle-choices button{width:44px;min-height:44px;padding:6px;border-radius:9px}
+#circlesDialog #naCircleSettingsView #sharedRenameForm>.row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#circlesDialog #naCircleSettingsView #sharedRenameForm input{width:100%;min-width:0;box-sizing:border-box}
+#circlesDialog #naCircleSettingsView #sharedRenameForm button[type=submit]{width:100%;min-height:44px;background:var(--app-primary);border-radius:10px}
+#circlesDialog #naCircleSettingsView #sharedMuteHelp{margin:4px 0 8px;font-size:12px}
+#circlesDialog #naCircleSettingsView #sharedDelete,#circlesDialog #naCircleSettingsView #sharedLeave{margin-top:8px;color:var(--app-danger);border-bottom:0}
+#circlesDialog #naCircleSettingsView #sharedMembers{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:4px 0 8px}
+#circlesDialog #naCircleSettingsView #sharedMembers .people-person{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;border-bottom:1px solid var(--app-border);padding:7px 0}
+#circlesDialog #naCircleSettingsView #sharedMembers .people-badge{width:38px;height:38px}
+#circlesDialog #naCircleSettingsView #sharedMembers .people-actions{width:auto;display:grid;gap:3px}
+#circlesDialog #naCircleSettingsView #sharedMembers .people-name{font-size:14px}
+#circlesDialog #naCircleSettingsView #sharedOutgoing .people-person{padding:7px 0}
+#circlesDialog #sharedCircleDetail>.na-circle-hero{padding:12px 10px;gap:5px;border-radius:14px}
+</style>
+<style id="naInlineCircleInviteStyles">
+#circlesDialog .na-circle-inline-invite{width:100%;min-width:0;padding:0;border:0;box-sizing:border-box}
+#circlesDialog .na-circle-inline-invite[hidden]{display:none!important}
+#circlesDialog .na-circle-inline-invite #sharedInvitePanel{gap:8px}
+#circlesDialog .na-circle-inline-invite #sharedInvitePanel>strong,#circlesDialog .na-circle-inline-invite #sharedInvitePanel>p:not(.na-inline-invite-status){display:none!important}
+#circlesDialog .na-circle-inline-invite .na-circle-filter{width:100%;min-height:46px;padding:10px 14px;font-size:16px;border:1px solid var(--app-control-border);border-radius:12px;box-sizing:border-box}
+#circlesDialog .na-circle-inline-invite:not([data-query=active]) #sharedAvailable,#circlesDialog .na-circle-inline-invite:not([data-query=active]) #sharedPeopleMore,#circlesDialog .na-circle-inline-invite:not([data-query=active]) .na-inline-invite-status{display:none!important}
+#circlesDialog .na-circle-inline-invite #sharedAvailable>p{display:none!important}
+#circlesDialog .na-circle-inline-invite .na-inline-invite-status{font-size:13px;margin:0;color:var(--app-muted)}
+#circlesDialog .na-circle-inline-invite #sharedPeopleMore{font-size:13px;min-height:44px}
+</style>
+<style id="directListInvitationStyles">#listInviteDialog{max-height:85dvh;overflow:auto}#listInviteQuery{width:100%;min-width:0}#listInviteResults{max-height:45dvh;overflow:auto}#listInviteStatus:empty{display:none}#listInviteDialog .people-card{margin:0}#listInviteDialog .people-heading{margin-bottom:0}</style><style id="naListBudgetRefinementStyles">
+/* Scope the connection picker: keep real emblem art but constrain its dimensions. */
+#listInviteDialog{width:min(94vw,460px);max-height:85dvh;padding:20px;overflow:auto;box-sizing:border-box}
+#listInviteDialog>.stack{gap:12px;min-width:0}
+#listInviteDialog .people-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
+#listInviteDialog .people-heading h2{margin:0;font-size:21px;line-height:1.25}
+#listInviteClose{padding:6px 9px;min-width:44px;min-height:44px;background:transparent;border:0;color:var(--app-muted);font-size:15px}
+#listInviteQuery{min-height:46px;padding:10px 12px;font-size:16px}
+#listInviteResults{display:grid;gap:0;max-height: min(36dvh,290px);overflow-y:auto;overflow-x:hidden;min-width:0}
+#listInviteResults:empty{display:none}
+#listInviteResults .people-person{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 3px;border-bottom:1px solid var(--app-border);min-width:0}
+#listInviteResults .people-badge{width:38px;height:38px;max-width:38px;max-height:38px;display:grid;place-items:center;border-radius:50%;overflow:hidden;flex:none}
+#listInviteResults .people-badge svg{width:22px;height:22px;max-width:22px;max-height:22px;display:block}
+#listInviteResults .people-badge>span{font-size:15px;line-height:1}
+#listInviteResults .people-name{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.35}
+#listInviteResults .people-actions{display:flex;justify-content:flex-end;min-width:0}
+#listInviteResults .people-actions button{width:auto;min-height:44px;padding:8px 11px;font-size:13px;white-space:nowrap}
+#listInviteResults [data-invited] .people-actions button{background:var(--app-active);color:var(--app-muted);opacity:1}
+#listInviteStatus{font-size:13px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+#listInviteLink{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:transparent;border:0;border-top:1px solid var(--app-border);border-radius:0;color:var(--app-muted);padding:10px 0 0;font-size:14px}
+#listInviteLink svg,#listInviteClose svg{width:19px;height:19px;flex:none}
+/* The label opens details; the sibling switch independently controls enablement. */
+.actions #budgetShortcutControl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;min-width:0;min-height:54px;border:1px solid var(--app-border);border-radius:14px;background:var(--app-secondary);overflow:visible}
+.actions #startShop.hide ~ #budgetShortcutControl{grid-column:1/-1;background:var(--app-surface)}
+.actions #budgetShortcutControl #openBudgetPage{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 7px;min-width:0;width:100%;margin:0;padding:8px 4px 8px 10px;min-height:54px;background:transparent;border:0;border-radius:13px;text-align:left}
+#budgetShortcutControl #budgetShortcutHeading{flex:1 1 auto;min-width:0;line-height:1.3;overflow-wrap:normal;font-size:14px}
+#budgetShortcutControl #budgetShortcutAmounts{flex:0 0 100%;text-align:left}
+#budgetShortcutControl #budgetShortcutAmounts strong{font-size:14px}
+#budgetShortcutControl #budgetShortcutAmounts small{font-size:11px}
+.actions #budgetToggle{display:flex;align-items:center;justify-content:center;width:auto;min-width:48px;min-height:44px;margin:0;padding:0 7px 0 2px;border:0;background:transparent;border-radius:12px}
+#budgetToggle .budget-track{flex:none;width:40px;height:24px;padding:3px;background:#C3CDD3}
+#budgetToggle .budget-knob{width:18px;height:18px}
+#budgetToggle[aria-checked=true] .budget-track{background:var(--app-primary)}
+#budgetToggle[aria-checked=true] .budget-knob{transform:translateX(16px)}
+#budgetToggle:focus-visible,#openBudgetPage:focus-visible{outline-offset:-3px}
+#budgetPage #naBudgetOffNotice{font-size:13px;margin:0 0 8px;color:var(--app-muted)}
+@media(max-width:370px){#budgetShortcutControl #budgetShortcutHeading{font-size:13px} .actions #budgetShortcutControl #openBudgetPage{padding-left:7px;gap:3px} #listInviteDialog{padding:15px} #listInviteResults .people-person{grid-template-columns:34px minmax(0,1fr) auto;gap:7px} #listInviteResults .people-badge{width:32px;height:32px}}
+</style>
+<style id="quickAskCategoryStyles">
+#circlesDialog #qaCircleShortcut{display:inline-flex;align-items:center;justify-content:center;gap:8px;align-self:center;min-height:44px;padding:9px 18px;font-weight:500;border-radius:12px}
+#circlesDialog #qaCircleShortcut svg{width:19px;height:19px;flex:none}
+#qaDialog .qa-circle-context{padding:10px 12px;margin:8px 0 12px;border:1px solid var(--app-border);border-radius:12px;background:var(--app-active);color:var(--app-text);font-size:14px;overflow-wrap:anywhere}
+
+#qaDialog{width:min(94vw,540px);max-height:88dvh;padding:20px;overflow:auto;color:var(--app-text);background:var(--app-surface)}
+#qaDialog [hidden]{display:none!important}#qaDialog h2{margin:0;font-size:21px;font-weight:600}#qaDialog h3{font-size:17px;font-weight:500;margin:15px 0 8px}#qaDialog button{font-weight:500;min-height:44px}#qaDialog .qa-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}#qaDialog .qa-top button{padding:8px;background:transparent;border:0;min-width:44px}#qaDialog .qa-top h2{flex:1}#qaDialog #qaClose{font-size:24px}#qaDialog .qa-sub{font-size:14px;color:var(--app-muted);margin:0 0 14px}#qaDialog .qa-heading{font-size:24px;font-weight:600;margin:0 0 4px}#qaCategories{display:flex;flex-direction:column;gap:7px}#qaCategories .qa-category{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:56px;padding:9px 12px;text-align:left;font-size:15px}#qaCategories .qa-category::after{content:'›';margin-left:auto;color:var(--app-muted);font-size:21px}#qaDialog svg{width:28px;height:28px;color:var(--app-accent);flex-shrink:0}#qaDialog .qa-grocery-bag{fill:var(--app-surface)}#qaDialog .qa-selected .qa-grocery-bag{fill:var(--app-active)}#qaDialog .qa-selected{background:var(--app-active);border-color:var(--app-accent)}#qaDialog textarea,#qaSearch,#qaDestination{width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:var(--app-surface);color:var(--app-text);border:1px solid var(--app-control-border);border-radius:12px;padding:10px;resize:vertical}#qaDialog label{display:block;font-size:14px;margin:8px 0}#qaDialog .qa-choices{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}#qaDialog .qa-choice{border-radius:24px;padding:8px 13px;overflow-wrap:anywhere;max-width:100%;font-size:14px}#qaSend{margin-top:16px}#qaDialog .qa-caption,#qaStatus{font-size:13px;line-height:1.5}#qaDialog .qa-preview{border:1px solid var(--app-border);border-radius:14px;padding:13px;margin:0 0 12px}#qaDialog .qa-preview p{margin:5px 0 0;font-size:18px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}#qaDialog .qa-tabs{display:flex;gap:18px;border-bottom:1px solid var(--app-border);margin-bottom:14px}#qaDialog .qa-tabs button{border:0;border-radius:0;background:transparent;padding:8px 4px;color:var(--app-muted);flex:1}#qaDialog .qa-tabs button[aria-pressed=true]{color:var(--app-text);border-bottom:2px solid var(--app-accent)}#qaDialog .qa-group{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--app-muted);margin:15px 0 7px}#qaDialog .qa-request{border:1px solid var(--app-border);border-radius:14px;padding:13px;margin:0 0 10px;overflow-wrap:anywhere}#qaDialog .qa-card-head{display:flex;align-items:center;gap:9px}#qaDialog .qa-card-head>div{flex:1;min-width:0}#qaDialog .qa-card-head strong{display:block;font-size:16px}#qaDialog .qa-card-head small{display:block;color:var(--app-muted);font-size:12px;margin-top:3px}#qaDialog .qa-message{white-space:pre-wrap;margin:10px 0;font-size:15px;line-height:1.45}#qaDialog .qa-result{background:var(--app-active);border-radius:10px;padding:10px;margin:10px 0}#qaDialog .qa-result p{margin:5px 0 0;font-size:18px;font-weight:600;white-space:pre-wrap}#qaDialog .qa-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#qaDialog .qa-actions button{flex:1;font-size:14px}#qaDialog .qa-menu{position:relative}#qaDialog .qa-menu summary{list-style:none;cursor:pointer;padding:10px;min-width:24px;text-align:center;font-size:21px}#qaDialog .qa-menu summary::-webkit-details-marker{display:none}#qaDialog .qa-menu button{position:absolute;right:0;top:100%;z-index:2;white-space:nowrap;background:var(--app-surface);border:1px solid var(--app-border);padding:10px}#qaDialog .qa-archive summary{cursor:pointer;padding:4px 0;list-style:none}#qaDialog .qa-archive summary::-webkit-details-marker{display:none}#qaDialog .qa-archive summary::after{content:'›';float:right}#qaDialog .qa-archive[open] summary::after{content:'⌄'}#qaDialog .qa-incoming{text-align:center;padding:8px 0}#qaDialog .qa-incoming p{font-size:20px;font-weight:500;line-height:1.45}#qaDialog .qa-reply textarea{margin-top:10px}#qaDialog #qaRefresh{font-size:12px;border:0;background:transparent;padding:4px;min-height:32px;color:var(--app-muted)}
+#qaDialog #qaPeople .qa-choice{display:inline-flex;align-items:center;gap:8px;text-align:left;min-height:44px;padding:5px 12px 5px 6px;min-width:0}#qaDialog #qaPeople .qa-person-emblem{width:30px;height:30px;min-width:30px;max-width:30px;max-height:30px;display:grid;place-items:center;flex:none;border-radius:50%;overflow:hidden}#qaDialog #qaPeople .qa-person-emblem svg{width:18px;height:18px;max-width:18px;max-height:18px;display:block;color:inherit}#qaDialog #qaPeople .qa-person-emblem>span{font-size:12px;line-height:1;display:grid;place-items:center}#qaDialog #qaPeople .qa-person-label{min-width:0;overflow-wrap:anywhere}#qaDialog #qaActivity{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--app-border);border-radius:999px;padding:7px 10px;background:var(--app-surface);color:var(--app-text);font-size:13px;white-space:nowrap}#qaDialog #qaActivity svg{width:19px;height:19px;color:var(--app-text)}#qaRequestCount{font-size:11px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--app-primary);color:var(--app-text);display:inline-flex;align-items:center;justify-content:center}#qaDialog #qaEditMessage{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--app-text);padding:5px 0;min-height:44px;font-size:13px;text-align:left}#qaDialog #qaEditMessage svg{width:15px;height:15px;color:var(--app-text)}#qaDialog #qaDestination{resize:none}#qaDialog .qa-destination-note{margin:5px 0 14px}#qaDialog #qaMessage{margin-top:2px}#qaDialog #qaCustomWrap label{margin-top:0}
+@media(max-width:360px){#qaDialog #qaActivity{gap:4px;padding:6px 7px;font-size:12px}#qaDialog #qaActivity svg{width:16px;height:16px}#qaDialog .qa-top{gap:4px}}
+</style>
+
 </head>
 <body><main class="wrap"><header class="brand" id="appBrand"><div class="logo"><img src="/needanything-logo.png" alt="Need Anything? logo" style="width:42px;height:42px;object-fit:contain;display:block"></div><div><h1>Need Anything?</h1><p class="muted">Shopping is better together.</p></div><button type="button"
         id="languageSwitch"
@@ -1466,6 +1764,11 @@ function playDing() {
     <span class="language-knob"></span>
   </span>
   <span>ES</span>
+</button>
+
+<button type="button" id="openNotifications" class="identity-profile-button hide" aria-label="Notifications" aria-haspopup="dialog">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+  <span id="notificationCount" class="hide" aria-hidden="true"></span>
 </button>
 
 <button type="button"
@@ -1613,6 +1916,7 @@ function playDing() {
 
 </div><div class="actions"><button class="primary" id="startShop">🛒 I'm Shopping!</button><button id="lastCall" class="hide">🔔 Last Call!</button><button id="doneShop" class="hide">✓ Done Shopping</button>
 <!-- Smart Budget -->
+<div id="budgetShortcutControl">
 <button
   type="button"
   id="openBudgetPage"
@@ -1630,6 +1934,10 @@ function playDing() {
 
   <span aria-hidden="true">›</span>
 </button>
+<button type="button" id="budgetToggle" class="budget-toggle" role="switch" aria-checked="false" aria-label="Enable Smart Budget">
+  <span class="budget-track" aria-hidden="true"><span class="budget-knob"></span></span>
+</button>
+</div>
 </div>
 
 <dialog
@@ -1649,20 +1957,7 @@ function playDing() {
       Smart Budget
     </h2>
   </div>
-<button
-  type="button"
-  id="budgetToggle"
-  class="budget-toggle"
-  role="switch"
-  aria-checked="false"
-  aria-controls="budgetPanel"
->
-  <span id="budgetHeading">💰 Smart Budget</span>
-
-  <span class="budget-track" aria-hidden="true">
-    <span class="budget-knob"></span>
-  </span>
-</button>
+<p id="naBudgetOffNotice" class="muted hide" role="status"></p>
 
 <div id="budgetPanel" class="card hide">
 
@@ -3688,8 +3983,7 @@ $('priceWatchHint').textContent = budgetText(
 
 // Turn Price Watch on or off
 $('priceWatchToggle').onclick = () => {
-  if (busy || !getList() ||
-      !budgetForList().enabled) return;
+  if (busy || !getList()) return;
 
   const next = !priceWatchEnabled;
 
@@ -3836,8 +4130,7 @@ function renderPriceMemory() {
 
 // Enable or disable Price Memory
 $('priceMemoryToggle').onclick = () => {
-  if (busy || !getList() ||
-      !budgetForList().enabled) return;
+  if (busy || !getList()) return;
 
   const next = !priceMemoryEnabled;
 
@@ -3974,10 +4267,9 @@ function renderBudget(list) {
     $('budgetPage').close();
   }
 
-  $('budgetHeading').textContent = budgetText(
-    '💰 Smart Budget',
-    '💰 Presupuesto inteligente'
-  );
+  $('budgetToggle').setAttribute('aria-label', budgetText('Enable Smart Budget', 'Activar presupuesto inteligente'));
+  $('naBudgetOffNotice').textContent = budgetText('Smart Budget is off for this list.', 'El presupuesto inteligente está desactivado para esta lista.');
+  $('naBudgetOffNotice').classList.toggle('hide', !list || budget.enabled);
 
   $('budgetToggle').setAttribute(
     'aria-checked',
@@ -3986,12 +4278,9 @@ function renderBudget(list) {
 
   $('budgetToggle').disabled = !list || busy;
 
-  $('budgetPanel').classList.toggle(
-    'hide',
-    !list || !budget.enabled
-  );
+  $('budgetPanel').classList.toggle('hide', !list);
 
-  if (!list || !budget.enabled) return;
+  if (!list) return;
 
   renderPriceMemory();
 renderPriceWatch();
@@ -4617,11 +4906,11 @@ async function enableNotifications(){try{
  for(const l of state.links)await subscribeList(l);
 $('pushStatus').textContent=t('notificationsEnabled');$('enablePush').classList.add('hide');updatePushPanel();toast(language === 'es' ? '¡Alertas de compras activadas!' : 'Shopping alerts enabled!');
  }catch(e){toast((language === 'es' ? 'No se pudieron activar las notificaciones: ' : 'Could not enable notifications: ')+e.message)}}function updatePushPanel() {
-  $('pushPanel').classList.toggle(
-    'hide',
-    notificationPermission() === 'granted' ||
-    notificationPermission() === 'denied'
-  );
+  const perm=notificationPermission();
+  const panel=$('pushPanel');
+  panel.classList.toggle('hide',panel.closest('#detail')!==null && (perm==='granted'||perm==='denied'));
+  $('enablePush').classList.toggle('hide',perm==='granted'||perm==='denied');
+  if(perm==='denied') $('pushStatus').textContent=language==='es'?'Notificaciones bloqueadas en el navegador.':'Notifications are blocked in your browser settings.';
 }
 $('enablePush').onclick=enableNotifications;
 $('create').onclick=()=>$('createDialog').showModal();
@@ -6948,6 +7237,141 @@ init();
 
 
 </script>
+<!-- My People — private connection management -->
+<dialog id="peopleDialog" aria-labelledby="peopleHeading">
+  <div class="stack">
+    <div class="people-heading">
+      <h2 id="peopleHeading">My People</h2>
+      <button type="button" id="closePeople" class="outline" aria-label="Close My People">Close</button>
+    </div>
+    <p class="muted">Connect by exact username. Connections require acceptance.</p>
+    <button type="button" id="openCircles" class="outline full" aria-haspopup="dialog">My Circles</button>
+    <details id="peoplePrivacy">
+      <summary>People privacy</summary>
+      <form id="peoplePrivacyForm" class="stack">
+        <label class="people-privacy-row" for="peopleDiscoverable">
+          <span class="people-privacy-copy">
+            <strong>Allow people to find me</strong>
+            <small class="muted">People can find you by your exact username.</small>
+          </span>
+          <input type="checkbox" class="people-privacy-switch" id="peopleDiscoverable" role="switch" disabled>
+        </label>
+        <label class="people-privacy-row" for="peopleAllowRequests">
+          <span class="people-privacy-copy">
+            <strong>Allow connection requests</strong>
+            <small class="muted">People who can find you can ask to connect.</small>
+          </span>
+          <input type="checkbox" class="people-privacy-switch" id="peopleAllowRequests" role="switch" disabled>
+        </label>
+        <button type="submit" class="primary full" id="savePeoplePrivacy" disabled>Save privacy settings</button>
+        <p class="muted people-privacy-note">Turning off discovery or requests does not remove existing connections or pending requests.</p>
+        <p id="peoplePrivacyStatus" class="muted" role="status" aria-live="polite"></p>
+      </form>
+    </details>
+    <form id="peopleSearchForm" class="stack">
+      <label for="peopleSearchInput">Find a person</label>
+      <div class="row">
+        <input id="peopleSearchInput" placeholder="Exact username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required>
+        <button type="submit" class="primary">Search</button>
+      </div>
+    </form>
+    <div id="peopleSearchResult" class="stack"></div>
+    <div class="people-tabs" role="group" aria-label="People categories">
+      <button type="button" class="outline" data-people-category="connected" aria-pressed="true">Connected</button>
+      <button type="button" class="outline" data-people-category="incoming" aria-pressed="false">Incoming</button>
+      <button type="button" class="outline" data-people-category="outgoing" aria-pressed="false">Sent</button>
+      <button type="button" class="outline" data-people-category="blocked" aria-pressed="false">Blocked</button>
+    </div>
+    <button type="button" id="refreshPeople" class="outline full">Refresh</button>
+    <div id="peopleItems" class="stack"></div>
+    <button type="button" id="peopleMore" class="outline full hide">Load more</button>
+    <p id="peopleStatus" class="muted" role="status" aria-live="polite"></p>
+    <p class="muted">Blocking affects People, not existing shared shopping lists.</p>
+  </div>
+</dialog>
+
+<!-- My Circles — private connection groups -->
+<dialog id="circlesDialog" aria-labelledby="circlesHeading">
+  <div class="stack">
+    <div class="people-heading"><h2 id="circlesHeading">My Circles</h2><button type="button" id="closeCircles" class="outline">Close</button></div>
+    <p class="muted">Your people. Your circles. Your way. Private circles are visible only to you; shared circles are invitation-only.</p>
+    <section id="circlesOverview" class="stack">
+      <form id="circleCreateForm" class="stack">
+        <label for="circleType">Circle type</label>
+        <select id="circleType"><option value="private">Private — only you</option><option value="shared">Shared — invite people</option></select>
+        <label for="circleNewName">New circle name</label>
+        <div class="row"><input id="circleNewName" maxlength="60" required placeholder="Family, Friends, Work…"><button type="submit" class="primary">Create</button></div>
+      </form>
+      <button type="button" id="refreshCircles" class="outline full">Refresh</button>
+      <h3>Private Circles</h3>
+      <div id="circleList" class="stack"></div>
+      <h3>Shared Circles</h3>
+      <p class="muted">Invite people to join. They must accept before becoming members.</p>
+      <div id="sharedCircleList" class="stack"></div>
+      <button type="button" id="sharedCircleMore" class="outline full hide">Load more shared circles</button>
+      <h3>Circle invitations</h3>
+      <strong>Incoming</strong><div id="sharedIncoming" class="stack"></div>
+      <button type="button" id="sharedIncomingMore" class="outline full hide">Load more incoming</button>
+      <strong>Sent</strong><div id="sharedOutgoing" class="stack"></div>
+      <button type="button" id="sharedOutgoingMore" class="outline full hide">Load more sent</button>
+
+    </section>
+    <section id="circleDetail" class="stack hide">
+      <button type="button" id="backToCircles" class="outline full">← My Circles</button>
+      <form id="circleRenameForm" class="stack">
+        <label for="circleEditName">Circle name</label>
+        <div class="row"><input id="circleEditName" maxlength="60" required><button type="submit" class="primary">Rename</button></div>
+      </form>
+      <button type="button" id="deleteCircle" class="outline full" style="color:var(--app-danger)">Delete circle</button>
+      <strong>Members</strong><div id="circleMemberList" class="stack"></div>
+      <strong>Add from My People</strong><p class="muted">Only accepted connections can be added. Changes save immediately.</p>
+      <div id="circleAvailable" class="stack"></div>
+      <button type="button" id="circleMorePeople" class="outline full hide">Load more people</button>
+      <button type="button" id="refreshCircleDetail" class="outline full">Refresh members</button>
+    </section>
+    <section id="sharedCircleDetail" class="stack hide">
+      <button type="button" id="sharedBack" class="outline full">← My Circles</button>
+      <h3 id="sharedCircleHeading"></h3><p id="sharedCircleRole" class="muted"></p>
+      <form id="sharedRenameForm" class="stack hide">
+        <label for="sharedEditName">Circle name</label>
+        <div class="row"><input id="sharedEditName" maxlength="60" required><button type="submit" class="primary">Save changes</button></div>
+      </form>
+      <button type="button" id="sharedDelete" class="outline full hide" style="color:var(--app-danger)">Delete circle</button>
+      <button type="button" id="sharedLeave" class="outline full hide">Leave circle</button>
+      <button type="button" id="sharedMute" class="outline full hide" aria-pressed="false">Mute circle push alerts</button>
+      <p id="sharedMuteHelp" class="muted hide">This changes only your preference. Inbox messages remain available; phone push delivery is not enabled yet.</p>
+      <strong>Members visible to you</strong><div id="sharedMembers" class="stack"></div>
+      <section id="sharedInvitePanel" class="stack hide">
+        <strong>Invite from My People</strong><p class="muted">Only connected people can be invited. Invitations must be accepted.</p>
+        <div id="sharedAvailable" class="stack"></div>
+        <button type="button" id="sharedPeopleMore" class="outline full hide">Load more people</button>
+      </section>
+      <button type="button" id="sharedRefresh" class="outline full">Refresh members</button>
+    </section>
+    <p id="circlesStatus" class="muted" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
+
+<!-- Account Notifications -->
+<dialog id="notificationDialog" aria-labelledby="notificationHeading">
+  <div class="stack">
+    <div class="people-heading"><h2 id="notificationHeading">Notifications</h2><button type="button" class="outline" id="closeNotifications">Close</button></div>
+    <p class="muted" id="notificationSummary"></p>
+    <div class="row"><button type="button" class="outline full" id="refreshNotifications">Refresh</button><button type="button" class="outline full" id="readAllNotifications">Mark all as read</button></div>
+    <div id="notificationItems" class="stack"></div>
+    <button type="button" class="outline full hide" id="moreNotifications">Load more</button>
+    <details id="notificationPrefs"><summary>Notification preferences</summary>
+      <form id="notificationPrefsForm" class="stack">
+        <p class="muted">These preferences are for future phone push notifications. In-app activity remains available. Phone push is not enabled yet.</p>
+        <div id="notificationPrefFields" class="stack"></div>
+        <button type="submit" class="primary full" id="saveNotificationPrefs" disabled>Save preferences</button>
+        <p class="muted" id="notificationPrefStatus" role="status"></p>
+      </form>
+    </details>
+    <p class="muted" id="notificationStatus" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
+
 <!-- Private Identity — Profile Interface -->
 
 <dialog id="identityProfileDialog"
@@ -7084,17 +7508,22 @@ init();
 
 <section id="emblemEditor" class="stack hide">
 
-  <h2>My Emblem</h2>
-
-  <div class="emblem-preview-area">
+  <div class="na-emblem-hero">
+    <strong id="emblemPreviewName"></strong>
     <div id="emblemLivePreview"
          class="identity-large-emblem">
     </div>
 
-    <strong id="emblemPreviewName"></strong>
+    <span id="naEmblemCaption" class="na-emblem-caption" aria-live="polite"></span>
   </div>
-
+  <div class="na-emblem-tabs" role="group" aria-label="Emblem options">
+    <button type="button" id="naEmblemTab-symbols" aria-pressed="true" aria-controls="naEmblemPanel-symbols"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 19 7-12 4 6 3-4 6 10z"/></svg>Symbols</button>
+    <button type="button" id="naEmblemTab-finishes" aria-pressed="false" aria-controls="naEmblemPanel-finishes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 9a5 5 0 0 1 5-3"/></svg>Finishes</button>
+  </div>
+  <div class="na-emblem-scroll" id="naEmblemScroll">
+  <div class="na-emblem-section" id="naEmblemPanel-symbols">
   <strong>Choose your symbol</strong>
+  <div id="naEmblemCategories" class="na-emblem-category-row" role="group" aria-label="Symbol categories"></div>
 
   <button type="button"
           id="emblemInitials"
@@ -7103,7 +7532,8 @@ init();
   </button>
 
   <div id="emblemSymbolGroups"></div>
-
+  </div>
+  <div class="na-emblem-section hide" id="naEmblemPanel-finishes">
   <strong>Choose your finish</strong>
 
   <div class="emblem-collection-tabs">
@@ -7124,18 +7554,16 @@ init();
   </div>
 
   <div id="emblemColorGroups"></div>
-
+  </div>
+  </div>
+  <div class="na-emblem-footer">
+  <button type="button" id="cancelEmblemEditor" class="outline full">Cancel</button>
   <button type="button"
           id="saveMyEmblem"
           class="primary full">
-    Save My Emblem
+    Save Emblem
   </button>
-
-  <button type="button"
-          id="cancelEmblemEditor"
-          class="outline full">
-    Cancel
-  </button>
+  </div>
 
 </section>
 
@@ -7191,6 +7619,10 @@ init();
 
   </div>
 </dialog>
+
+<dialog id="qaDialog" aria-labelledby="qaTitle"><div class="qa-top"><button type="button" id="qaBack" aria-label="Back" hidden>←</button><h2 id="qaTitle">Quick Ask</h2><button type="button" id="qaActivity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4H4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M6 8h9M6 12h6"/></svg><span>My Requests</span><span id="qaRequestCount" hidden aria-hidden="true"></span></button><button type="button" id="qaClose" aria-label="Close">×</button></div>
+<section id="qaNew"><div id="qaLanding"><h3 class="qa-heading">Heading somewhere?</h3><p class="qa-sub">See if anyone needs anything.</p><p id="qaCircleLanding" class="qa-circle-context" hidden></p><div id="qaCategories"></div></div><section id="qaCompose" hidden><label for="qaDestination">Where are you headed?</label><input id="qaDestination" type="text" maxlength="120" placeholder="Store or destination" autocomplete="off" aria-describedby="qaDestinationNote"><p id="qaDestinationNote" class="muted qa-caption qa-destination-note">Optional</p><div class="qa-preview"><small class="muted">Your message</small><p id="qaPreview" aria-live="polite"></p><button type="button" id="qaEditMessage" aria-expanded="false" aria-controls="qaCustomWrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16-1 5 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg><span id="qaEditLabel">Personalize message</span></button><div id="qaCustomWrap" hidden><label for="qaMessage">Your own message</label><textarea id="qaMessage" placeholder="Write your own message" maxlength="500" rows="2"></textarea></div></div><h3>Who are you asking?</h3><p id="qaCircleTarget" class="qa-circle-context" hidden></p><div id="qaRecipientPicker"><input id="qaSearch" type="search" placeholder="Find a person by @username" aria-label="Find a person" autocomplete="off"><div id="qaPeople" class="qa-choices"></div><button type="button" id="qaMorePeople" class="outline" hidden>More people</button><p class="muted qa-caption">Or choose one circle</p><div id="qaCircles" class="qa-choices"></div><button type="button" id="qaMoreCircles" class="outline" hidden>More circles</button></div><button type="button" id="qaSend" class="primary full" disabled>Send Quick Ask</button></section></section>
+<section id="qaHistory" hidden><div id="qaTabs" class="qa-tabs"><button type="button" data-tab="received">Received</button><button type="button" data-tab="sent">Sent</button></div><div id="qaHistoryItems"></div><button type="button" id="qaMoreHistory" class="outline" hidden>More</button><button type="button" id="qaRefresh">Update now</button></section><section id="qaDetail" hidden></section><p id="qaStatus" class="muted" role="status" aria-live="polite"></p></dialog>
 
 <script>
 (() => {
@@ -7549,7 +7981,8 @@ paintEmblem(preview, emblemDraft, name);
 renderEmblemColors();
 
 
-  document.getElementById('emblemPreviewName').textContent = name;
+  document.getElementById('emblemPreviewName').textContent = '@'+activeIdentity.username;
+  document.getElementById('naEmblemCaption').textContent = emblemLabel(emblemDraft.emblemColor)+' · '+emblemLabel(emblemDraft.emblem);
 }
 
 function renderEmblemSymbols() {
@@ -7569,7 +8002,8 @@ function renderEmblemSymbols() {
     String(emblemDraft.emblem === 'initials')
   );
 
-  Object.entries(EMBLEM_GROUPS).forEach(([group, symbols]) => {
+  naEmblemCategoryRow.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.emblemGroup===naEmblemGroup)));
+  Object.entries(EMBLEM_GROUPS).filter(([group])=>group===naEmblemGroup).forEach(([group, symbols]) => {
     const heading = document.createElement('h3');
 
     heading.className = 'emblem-group-heading';
@@ -7598,6 +8032,7 @@ function renderEmblemSymbols() {
       const label = document.createElement('span');
 
       label.textContent = emblemLabel(symbol);
+      button.title=label.textContent;button.setAttribute('aria-label',label.textContent);
 
       button.append(
         createEmblemSymbol(symbol, activeIdentity.displayName),
@@ -7605,6 +8040,7 @@ function renderEmblemSymbols() {
       );
 
       button.addEventListener('click', () => {
+        if(identityBusy||!emblemDraft)return;
         emblemDraft.emblem = symbol;
 
         renderEmblemSymbols();
@@ -7638,13 +8074,15 @@ document.getElementById('openEmblemEditor')
     document.getElementById('openEmblemEditor')
       .classList.add('hide');
 
+    naEmblemOpen();
     renderEmblemSymbols();
     renderEmblemPreview();
+    document.getElementById('naEmblemTab-symbols').focus({preventScroll:true});
   });
 
 document.getElementById('emblemInitials')
   .addEventListener('click', () => {
-    if (!emblemDraft) return;
+    if (!emblemDraft || identityBusy) return;
 
     emblemDraft.emblem = 'initials';
 
@@ -7660,14 +8098,81 @@ function closeEmblemEditor() {
 
   document.getElementById('openEmblemEditor')
     .classList.remove('hide');
+  naEmblemClosed();
 }
 
 document.getElementById('cancelEmblemEditor')
-  .addEventListener('click', closeEmblemEditor);
+  .addEventListener('click', naEmblemRequestClose);
 
 profileDialog.addEventListener('close', closeEmblemEditor);
 
 signOutButton.addEventListener('click', closeEmblemEditor);
+
+
+// My Emblem compact editor: keep existing renderer, save API and all collections.
+const naEmblemEditor = document.getElementById('emblemEditor');
+const naEmblemHeader = document.getElementById('identityDialogHeading');
+const naEmblemScroll = document.getElementById('naEmblemScroll');
+const naEmblemCategoryRow = document.getElementById('naEmblemCategories');
+const naEmblemCategoryLabels = ['Nature','Sky','Animals','Food','Creative','Adventure','Meaning','Fun'];
+let naEmblemGroup = Object.keys(EMBLEM_GROUPS)[0];
+let naEmblemBrowsingCollection = null;
+let naEmblemOriginal = null;
+let naEmblemOldHeading = '';
+let naEmblemOldScroll = 0;
+function naEmblemSetTab(tab) {
+  for(const key of ['symbols','finishes']) {
+    const active=key===tab;
+    document.getElementById('naEmblemTab-'+key).setAttribute('aria-pressed',String(active));
+    document.getElementById('naEmblemPanel-'+key).classList.toggle('hide',!active);
+  }
+  naEmblemScroll.scrollTop=0;
+}
+for (const key of ['symbols','finishes']) {
+  document.getElementById('naEmblemTab-'+key).addEventListener('click',()=>naEmblemSetTab(key));
+}
+Object.keys(EMBLEM_GROUPS).forEach((group,i)=>{
+  const button=document.createElement('button');button.type='button';
+  button.textContent=naEmblemCategoryLabels[i]||group;
+  button.title=group;button.setAttribute('aria-label',group);button.dataset.emblemGroup=group;
+  button.addEventListener('click',()=>{
+    if(!emblemDraft||identityBusy)return;
+    naEmblemGroup=group;renderEmblemSymbols();naEmblemScroll.scrollTop=0;
+  });
+  naEmblemCategoryRow.append(button);
+});
+function naEmblemOpen() {
+  naEmblemOriginal=JSON.stringify(emblemDraft);
+  naEmblemBrowsingCollection=emblemDraft.emblemCollection;
+  naEmblemGroup=Object.keys(EMBLEM_GROUPS).find(key=>EMBLEM_GROUPS[key].includes(emblemDraft.emblem))||Object.keys(EMBLEM_GROUPS)[0];
+  naEmblemOldHeading=naEmblemHeader.textContent;
+  naEmblemOldScroll=profileDialog.scrollTop;
+  naEmblemHeader.textContent='My Emblem';
+  profileDialog.classList.add('na-emblem-editing');
+  status.textContent='';profileDialog.scrollTop=0;
+  naEmblemSetTab('symbols');
+}
+function naEmblemClosed() {
+  if(!profileDialog.classList.contains('na-emblem-editing'))return;
+  profileDialog.classList.remove('na-emblem-editing');
+  naEmblemHeader.textContent=naEmblemOldHeading||'My Profile';
+  naEmblemOriginal=null;naEmblemBrowsingCollection=null;
+  profileDialog.scrollTop=naEmblemOldScroll;
+  if(profileDialog.open) document.getElementById('openEmblemEditor').focus({preventScroll:true});
+}
+function naEmblemRequestClose() {
+  if(identityBusy)return;
+  if(emblemDraft&&JSON.stringify(emblemDraft)!==naEmblemOriginal&&!window.confirm('Discard unsaved emblem changes?'))return;
+  closeEmblemEditor();status.textContent='';
+}
+closeButton.addEventListener('click',event=>{
+  if(!profileDialog.classList.contains('na-emblem-editing'))return;
+  event.preventDefault();event.stopImmediatePropagation();naEmblemRequestClose();
+},true);
+profileDialog.addEventListener('cancel',event=>{
+  if(!profileDialog.classList.contains('na-emblem-editing'))return;
+  event.preventDefault();naEmblemRequestClose();
+});
 
 // End My Emblem Interactive Selection
 
@@ -7806,7 +8311,7 @@ function renderEmblemColors() {
 
   container.replaceChildren();
 
-  const collection = emblemDraft.emblemCollection;
+  const collection = naEmblemBrowsingCollection || emblemDraft.emblemCollection;
   const name = activeIdentity.displayName;
 
   document.querySelectorAll('[data-emblem-collection]')
@@ -7847,7 +8352,7 @@ const groups = {
       button.type = 'button';
       button.className = 'emblem-color-option';
 
-      const selected = emblemDraft.emblemColor === color;
+      const selected = emblemDraft.emblemCollection === collection && emblemDraft.emblemColor === color;
 
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
@@ -7857,7 +8362,7 @@ const groups = {
 
       paintEmblem(
         swatch,
-        { ...emblemDraft, emblemColor: color },
+        { ...emblemDraft, emblemCollection: collection, emblemColor: color },
         name
       );
 
@@ -7869,6 +8374,7 @@ const groups = {
       button.addEventListener('click', () => {
         if (identityBusy || !emblemDraft) return;
 
+        emblemDraft.emblemCollection = collection;
         emblemDraft.emblemColor = color;
         renderEmblemPreview();
       });
@@ -7887,13 +8393,10 @@ document.querySelectorAll('[data-emblem-collection]')
 
       const collection = button.dataset.emblemCollection;
 
-      if (collection === emblemDraft.emblemCollection) return;
-
-      emblemDraft.emblemCollection = collection;
-      emblemDraft.emblemColor =
-        EMBLEM_COLLECTIONS[collection][0];
-
-      renderEmblemPreview();
+      if (collection === naEmblemBrowsingCollection) return;
+      naEmblemBrowsingCollection = collection;
+      renderEmblemColors();
+      naEmblemScroll.scrollTop=0;
     });
   });
 
@@ -7956,6 +8459,1230 @@ document.getElementById('saveMyEmblem')
   let activeIdentity = null;
   let identityBusy = false;
 
+
+  // My People — use the existing signed-in identity API.
+  const peopleDialog = document.getElementById('peopleDialog');
+  const peopleNav = document.getElementById('navPeople');
+  const peopleItems = document.getElementById('peopleItems');
+  const peopleResult = document.getElementById('peopleSearchResult');
+  const peopleStatus = document.getElementById('peopleStatus');
+  const peopleMore = document.getElementById('peopleMore');
+  const peopleSearch = document.getElementById('peopleSearchInput');
+  let peopleAccount = null;
+  let peopleGeneration = 0;
+  let peopleCategory = 'connected';
+  let peopleOffset = null;
+  let peopleBusy = false;
+
+  const peoplePrivacy = document.getElementById('peoplePrivacy');
+  const peoplePrivacyForm = document.getElementById('peoplePrivacyForm');
+  const peopleDiscoverable = document.getElementById('peopleDiscoverable');
+  const peopleAllowRequests = document.getElementById('peopleAllowRequests');
+  const savePeoplePrivacy = document.getElementById('savePeoplePrivacy');
+  const peoplePrivacyStatus = document.getElementById('peoplePrivacyStatus');
+  let peoplePrivacySaved = null;
+
+  function updatePeoplePrivacyControls() {
+    const enabled = !!peoplePrivacySaved && !peopleBusy;
+    peopleDiscoverable.disabled = !enabled;
+    peopleAllowRequests.disabled = !enabled;
+    savePeoplePrivacy.disabled = !enabled || (
+      peopleDiscoverable.checked === peoplePrivacySaved.discoverable &&
+      peopleAllowRequests.checked === peoplePrivacySaved.allowRequests
+    );
+  }
+
+  function applyPeoplePrivacy(current) {
+    if (typeof current.discoverable !== 'boolean' ||
+        typeof current.allowRequests !== 'boolean') {
+      peoplePrivacySaved = null;
+      peoplePrivacyStatus.textContent = 'Could not load privacy settings. Refresh My People to try again.';
+      updatePeoplePrivacyControls();
+      return false;
+    }
+    peoplePrivacySaved = {
+      discoverable: current.discoverable,
+      allowRequests: current.allowRequests
+    };
+    peopleDiscoverable.checked = current.discoverable;
+    peopleAllowRequests.checked = current.allowRequests;
+    peoplePrivacyStatus.textContent = '';
+    updatePeoplePrivacyControls();
+    return true;
+  }
+
+  function resetPeoplePrivacy() {
+    peoplePrivacySaved = null;
+    peoplePrivacy.open = false;
+    peopleDiscoverable.checked = false;
+    peopleAllowRequests.checked = false;
+    peoplePrivacyStatus.textContent = '';
+    updatePeoplePrivacyControls();
+  }
+
+  [peopleDiscoverable, peopleAllowRequests].forEach(control => {
+    control.addEventListener('change', () => {
+      peoplePrivacyStatus.textContent = 'Unsaved changes.';
+      updatePeoplePrivacyControls();
+      if (savePeoplePrivacy.disabled && !peopleBusy) peoplePrivacyStatus.textContent = '';
+    });
+  });
+
+  peoplePrivacyForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (peopleBusy || !peoplePrivacySaved || savePeoplePrivacy.disabled) return;
+    const original = {...peoplePrivacySaved};
+    const desired = {
+      discoverable: peopleDiscoverable.checked,
+      allowRequests: peopleAllowRequests.checked
+    };
+    peoplePrivacyStatus.textContent = 'Saving privacy settings…';
+    peopleRun(async (generation, current) => {
+      try {
+        if (typeof current.discoverable !== 'boolean' ||
+            typeof current.allowRequests !== 'boolean') {
+          throw new Error('Could not verify your saved settings.');
+        }
+        if (current.discoverable !== original.discoverable ||
+            current.allowRequests !== original.allowRequests) {
+          applyPeoplePrivacy(current);
+          peoplePrivacyStatus.textContent = 'Your settings changed elsewhere. Review the updated values and save again if needed.';
+          peopleStatus.textContent = '';
+          return;
+        }
+        const profile = current.identity;
+        const result = await identityRequest('profile', {
+          displayName: profile.displayName,
+          emblem: profile.emblem,
+          emblemColor: profile.emblemColor,
+          emblemCollection: profile.emblemCollection,
+          ...desired
+        });
+        if (!peopleCurrent(generation)) return;
+        if (!result.identity || result.identity.id !== peopleAccount) {
+          throw new Error('Your session changed. Reopen My People.');
+        }
+        renderIdentity(result.identity);
+        if (!applyPeoplePrivacy(result)) throw new Error('Could not verify saved settings. Refresh My People.');
+        peopleResult.replaceChildren();
+        peoplePrivacyStatus.textContent = 'Privacy settings saved.';
+        peopleStatus.textContent = '';
+      } catch (error) {
+        if (!peopleCurrent(generation)) return;
+        if (error.status === 401) throw error;
+        peoplePrivacyStatus.textContent = error.message || 'Could not save privacy settings.';
+        peopleStatus.textContent = '';
+      }
+    });
+  });
+
+
+  function peopleCurrent(generation) {
+    return generation === peopleGeneration && !!activeIdentity &&
+      activeIdentity.id === peopleAccount && peopleDialog.open;
+  }
+
+  function clearPeople() {
+    if (circlesDialog.open) circlesDialog.close();
+    clearCircles();
+    resetPeoplePrivacy();
+    peopleItems.replaceChildren();
+    peopleResult.replaceChildren();
+    peopleSearch.value = '';
+    peopleStatus.textContent = '';
+    peopleOffset = null;
+    peopleMore.classList.add('hide');
+  }
+
+  function syncPeopleAccount() {
+    const id = activeIdentity ? activeIdentity.id : null;
+    if (id === peopleAccount) return;
+    peopleAccount = id;
+    peopleGeneration++;
+    peopleBusy = false;
+    if (peopleDialog.open) peopleDialog.close();
+    clearPeople();
+    peopleNav.disabled = true;
+    if (!id) return;
+    const generation = peopleGeneration;
+    // A disabled backend keeps the People navigation disabled.
+    identityRequest('people/list', {category:'connected'}).then(() => {
+      if (generation === peopleGeneration && activeIdentity && activeIdentity.id === id) {
+        peopleNav.disabled = false;
+      }
+    }).catch(() => {});
+  }
+
+  function setPeopleBusy(busy) {
+    peopleBusy = busy;
+    peopleDialog.querySelectorAll('button,input').forEach(element => {
+      if (element.id !== 'closePeople') element.disabled = busy;
+    });
+    updatePeoplePrivacyControls();
+  }
+
+  async function peopleRun(work) {
+    if (peopleBusy || !activeIdentity || !peopleDialog.open) return;
+    const generation = peopleGeneration;
+    setPeopleBusy(true);
+    peopleStatus.textContent = 'Loading…';
+    try {
+      const current = await identityRequest('me');
+      if (!peopleCurrent(generation)) return;
+      if (!current.identity || current.identity.id !== peopleAccount) {
+        renderIdentity(current.identity || null);
+        return;
+      }
+      if (!peoplePrivacySaved) applyPeoplePrivacy(current);
+      await work(generation, current);
+    } catch (error) {
+      if (peopleCurrent(generation)) {
+        if (error.status === 401) {
+          renderIdentity(null);
+          return;
+        }
+        peopleStatus.textContent = error.message || 'Could not complete this action.';
+        if (peoplePrivacy.open) peoplePrivacyStatus.textContent = peopleStatus.textContent;
+      }
+    } finally {
+      if (peopleCurrent(generation)) setPeopleBusy(false);
+    }
+  }
+
+  function peopleButton(parent, label, action, primary=false) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = primary ? 'primary' : 'outline';
+    button.textContent = label;
+    button.addEventListener('click', action);
+    parent.append(button);
+  }
+
+  function peopleCard(person) {
+    const card = document.createElement('div');
+    card.className = 'people-person';
+    const badge = document.createElement('div');
+    badge.className = 'people-badge';
+    badge.setAttribute('aria-hidden', 'true');
+    const name = person.displayName || person.username;
+    paintEmblem(badge, person, name);
+    const details = document.createElement('div');
+    details.className = 'people-name';
+    const title = document.createElement('strong');
+    title.textContent = '@' + person.username;
+    details.append(title);
+    const actions = document.createElement('div');
+    actions.className = 'people-actions';
+    card.append(badge, details, actions);
+    return {card, actions};
+  }
+
+  function peopleMessage(parent, message) {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = message;
+    parent.append(p);
+  }
+
+  async function loadPeople(generation, append=false) {
+    const offset = append ? peopleOffset : 0;
+    if (offset === null) return;
+    const category = peopleCategory;
+    const result = await identityRequest(category === 'blocked' ? 'people/blocked' : 'people/list', {category, offset});
+    if (!peopleCurrent(generation)) return;
+    if (!append) peopleItems.replaceChildren();
+    for (const item of result.items) {
+      const {card, actions} = peopleCard(item.person);
+      const connection = {connectionId:item.connectionId};
+      const person = {personId:item.person.id};
+      if (category === 'incoming') {
+        peopleButton(actions, 'Accept', () => peopleChange('respond', {...connection, decision:'accept'}, 'Request accepted.'), true);
+        peopleButton(actions, 'Decline', () => peopleChange('respond', {...connection, decision:'decline'}, 'Request declined.'));
+      } else if (category === 'outgoing') {
+        peopleButton(actions, 'Cancel request', () => peopleChange('cancel', connection, 'Request cancelled.'));
+      } else if (category === 'connected') {
+        peopleButton(actions, 'Remove', () => {
+          if (window.confirm('Remove this connection from both accounts?')) peopleChange('remove', connection, 'Connection removed.');
+        });
+      }
+      if (category === 'blocked') {
+        peopleButton(actions, 'Unblock', () => peopleChange('unblock', person, 'Person unblocked.'));
+      } else {
+        peopleButton(actions, 'Block', () => peopleBlock(person));
+      }
+      if(category === 'connected') polishConnectedCard(card,actions);
+      peopleItems.append(card);
+    }
+    if (!append && !result.items.length) {
+      peopleMessage(peopleItems, {connected:'No connections yet.', incoming:'No incoming requests.', outgoing:'No sent requests.', blocked:'No blocked people.'}[category]);
+    }
+    peopleOffset = result.hasMore ? result.nextOffset : null;
+    peopleMore.classList.toggle('hide', peopleOffset === null);
+    peopleStatus.textContent = '';
+  }
+
+  function peopleChange(action, data, message) {
+    return peopleRun(async generation => {
+      await identityRequest('people/' + action, data);
+      if (!peopleCurrent(generation)) return;
+      peopleResult.replaceChildren();
+      try {
+        await loadPeople(generation);
+        if (peopleCurrent(generation)) peopleStatus.textContent = message;
+      } catch (error) {
+        if (peopleCurrent(generation)) peopleStatus.textContent = message + ' Refresh the list to see the change.';
+      }
+    });
+  }
+
+  function peopleBlock(person) {
+    if (window.confirm('Block this person? Existing connections and pending requests will be removed. Shared shopping lists are not affected.')) {
+      peopleChange('block', person, 'Person blocked.');
+    }
+  }
+
+  function selectPeopleCategory(category) {
+    peopleCategory = category;
+    peopleDialog.querySelectorAll('[data-people-category]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.peopleCategory === category));
+    });
+  }
+
+  peopleNav.addEventListener('click', () => {
+    if (!activeIdentity || peopleNav.disabled || peopleDialog.open) return;
+    peopleGeneration++;
+    clearPeople();
+    setPeopleBusy(false);
+    selectPeopleCategory('connected');
+    if(profileDialog.open) profileDialog.close();
+    peopleDialog.showModal();
+    peopleRun(generation => loadPeople(generation));
+  });
+  document.getElementById('closePeople').addEventListener('click', () => peopleDialog.close());
+  peopleDialog.addEventListener('close', () => {
+    if (peopleDialog.open) return;
+    peopleGeneration++;
+    clearPeople();
+    setPeopleBusy(false);
+  });
+  peopleDialog.querySelectorAll('[data-people-category]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (peopleBusy) return;
+      selectPeopleCategory(button.dataset.peopleCategory);
+      peopleItems.replaceChildren();
+      peopleOffset = null;
+      peopleMore.classList.add('hide');
+      peopleRun(generation => loadPeople(generation));
+    });
+  });
+  document.getElementById('refreshPeople').addEventListener('click', () => peopleRun(generation => loadPeople(generation)));
+  peopleMore.addEventListener('click', () => peopleRun(generation => loadPeople(generation, true)));
+  document.getElementById('peopleSearchForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (peopleBusy) return;
+    const username = peopleSearch.value.trim().toLowerCase().replace(/^@/, '');
+    peopleResult.replaceChildren();
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+      peopleStatus.textContent = 'Enter a valid username (3–24 letters, numbers or underscores).';
+      return;
+    }
+    peopleRun(async generation => {
+      const result = await identityRequest('people/search', {username});
+      if (!peopleCurrent(generation)) return;
+      peopleStatus.textContent = '';
+      if (!result.person) {
+        peopleMessage(peopleResult, 'No discoverable person found.');
+        return;
+      }
+      const {card, actions} = peopleCard(result.person);
+      if (result.allowRequests) {
+        peopleButton(actions, 'Connect', () => peopleChange('request', {username:result.person.username}, 'Connection request sent.'), true);
+      } else {
+        peopleMessage(actions, 'Not accepting requests.');
+      }
+      peopleButton(actions, 'Block', () => peopleBlock({personId:result.person.id}));
+      peopleResult.append(card);
+    });
+  });
+  // My Circles — private groups of accepted connections.
+  const circlesDialog = document.getElementById('circlesDialog');
+  const circleEl = id => document.getElementById(id);
+  let circlesGeneration = 0, circlesOwner = null, circlesBusy = false;
+  let selectedCircle = null, availableOffset = null;
+  let circleConnections = new Map(), circleMembers = new Map();
+  function circlesCurrent(g) {
+    return g === circlesGeneration && circlesDialog.open &&
+      !!activeIdentity && activeIdentity.id === circlesOwner;
+  }
+  function setCirclesBusy(value) {
+    circlesBusy = value;
+    circlesDialog.querySelectorAll('button,input,select').forEach(el => {
+      if (el.id !== 'closeCircles') el.disabled = value;
+    });
+  }
+  function clearCircles() {
+    clearSharedCircleUI();
+    circlesGeneration++;
+    circlesOwner = null;
+    selectedCircle = null;
+    availableOffset = null;
+    circleConnections.clear(); circleMembers.clear();
+    ['circleList','circleMemberList','circleAvailable'].forEach(id => circleEl(id).replaceChildren());
+    circleEl('circleNewName').value = ''; circleEl('circleEditName').value = '';
+    circleEl('circlesStatus').textContent = '';
+    circleEl('circlesOverview').classList.remove('hide');
+    circleEl('circleDetail').classList.add('hide');
+    circleEl('circleMorePeople').classList.add('hide');
+    setCirclesBusy(false);
+  }
+  async function circlesRun(work) {
+    if (circlesBusy || !circlesCurrent(circlesGeneration)) return;
+    const g = circlesGeneration;
+    setCirclesBusy(true);
+    circleEl('circlesStatus').textContent = 'Loading…';
+    try {
+      const current = await identityRequest('me');
+      if (!circlesCurrent(g)) return;
+      if (!current.identity || current.identity.id !== circlesOwner) {
+        renderIdentity(current.identity || null); return;
+      }
+      await work(g);
+    } catch (error) {
+      if (!circlesCurrent(g)) return;
+      if (error.status === 401) { renderIdentity(null); return; }
+      circleEl('circlesStatus').textContent = error.status === 404 && !selectedCircle ? 'Circles may not be enabled yet. ' + (error.message || '') : (error.message || 'Could not complete this action.');
+    } finally {
+      if (circlesCurrent(g)) setCirclesBusy(false);
+    }
+  }
+  function circlesMessage(g, text) { if (circlesCurrent(g)) circleEl('circlesStatus').textContent = text; }
+  async function loadCircles(g) {
+    if(!circlesCurrent(g))return;
+    selectedCircle=null;clearSharedCircleUI();naResetCircleUI();
+    circleEl('circlesOverview').classList.remove('hide');circleEl('circleDetail').classList.add('hide');
+    polishSelectCircleTab('shared');
+    await loadSharedOverview(g);circlesMessage(g,'');
+  }
+  function renderCircleMembers(g) {
+    if (!circlesCurrent(g)) return;
+    const members = circleEl('circleMemberList'), available = circleEl('circleAvailable');
+    members.replaceChildren(); available.replaceChildren();
+    for (const item of circleMembers.values()) {
+      const {card, actions} = peopleCard(item.person);
+      peopleButton(actions, 'Remove from circle', () => changeCircleMember('remove', item.connectionId));
+      members.append(card);
+    }
+    if (!circleMembers.size) peopleMessage(members, 'No people in this circle yet.');
+    for (const item of circleConnections.values()) {
+      if (circleMembers.has(item.connectionId)) continue;
+      const {card, actions} = peopleCard(item.person);
+      peopleButton(actions, 'Add to circle', () => changeCircleMember('add', item.connectionId), true);
+      available.append(card);
+    }
+    if (!available.children.length) peopleMessage(available, availableOffset === null ? 'No more eligible connections.' : 'Load more people to see other connections.');
+    circleEl('circleMorePeople').classList.toggle('hide', availableOffset === null);
+  }
+  async function loadCircleDetail(g, append=false) {
+    if (!selectedCircle || !circlesCurrent(g)) return;
+    const circleId = selectedCircle.id;
+    const offset = append ? availableOffset : 0;
+    if (offset === null) return;
+    if (!append) {
+      circleConnections.clear(); circleMembers.clear(); availableOffset = null;
+      circleEl('circleMemberList').replaceChildren(); circleEl('circleAvailable').replaceChildren();
+      circleEl('circleMorePeople').classList.add('hide');
+    }
+    const members = await identityRequest('circles/members', {circleId});
+    if (!circlesCurrent(g)) return;
+    const connections = await identityRequest('people/list', {category:'connected', offset});
+    if (!circlesCurrent(g)) return;
+    circleMembers = new Map(members.items.map(item => [item.connectionId,item]));
+    for (const item of connections.items) circleConnections.set(item.connectionId,item);
+    availableOffset = connections.hasMore ? connections.nextOffset : null;
+    renderCircleMembers(g); circlesMessage(g, '');
+  }
+  function changeCircleMember(action, connectionId) {
+    if (!selectedCircle) return;
+    const circleId = selectedCircle.id;
+    circlesRun(async g => {
+      await identityRequest('circles/' + action, {circleId, connectionId});
+      if (!circlesCurrent(g)) return;
+      try {
+        await loadCircleDetail(g);
+        circlesMessage(g, action === 'add' ? 'Person added.' : 'Person removed from circle.');
+      } catch (error) {
+        if (!circlesCurrent(g)) return;
+        if (error.status === 401) throw error;
+        circleEl('circleMemberList').replaceChildren(); circleEl('circleAvailable').replaceChildren();
+        throw new Error('Change saved. Refresh members to see the updated circle.');
+      }
+    });
+  }
+  circleEl('openCircles').addEventListener('click', () => {
+    if (peopleBusy || !peopleDialog.open || !activeIdentity || circlesDialog.open) return;
+    clearCircles(); circlesOwner = activeIdentity.id; circlesDialog.showModal();
+    circlesRun(loadCircles);
+  });
+  circleEl('closeCircles').addEventListener('click', () => circlesDialog.close());
+  circlesDialog.addEventListener('close', () => { if (!circlesDialog.open) clearCircles(); });
+  circleEl('refreshCircles').addEventListener('click', () => circlesRun(loadCircles));
+  circleEl('backToCircles').addEventListener('click', () => circlesRun(loadCircles));
+  circleEl('refreshCircleDetail').addEventListener('click', () => circlesRun(g => loadCircleDetail(g)));
+  circleEl('circleMorePeople').addEventListener('click', () => circlesRun(g => loadCircleDetail(g,true)));
+  circleEl('circleCreateForm').addEventListener('submit', event => {
+    event.preventDefault(); const name = circleEl('circleNewName').value.trim(); if (!name) return;
+    circlesRun(async g => {
+      const result=await sharedCall('create',{name,...naNewAppearance.get()}); if(!circlesCurrent(g))return;
+      circleEl('circleNewName').value='';naResetCircleUI();selectedSharedCircle=result.circle;circleEl('circlesOverview').classList.add('hide');circleEl('sharedCircleDetail').classList.remove('hide');await loadSharedDetail(g);circlesMessage(g,'Circle created. Invite your people!');
+    });
+  });
+  circleEl('circleRenameForm').addEventListener('submit', event => {
+    event.preventDefault(); if (!selectedCircle) return;
+    const name = circleEl('circleEditName').value.trim(), circleId = selectedCircle.id; if (!name) return;
+    circlesRun(async g => {
+      const result = await identityRequest('circles/rename', {circleId,name}); if (!circlesCurrent(g)) return;
+      selectedCircle = {...selectedCircle, ...result.circle}; circleEl('circleEditName').value = selectedCircle.name;
+      circlesMessage(g,'Circle renamed.');
+    });
+  });
+  circleEl('deleteCircle').addEventListener('click', () => {
+    if (!selectedCircle || !window.confirm('Delete this circle? Your People connections will remain.')) return;
+    const circleId = selectedCircle.id;
+    circlesRun(async g => {
+      await identityRequest('circles/delete', {circleId}); if (!circlesCurrent(g)) return;
+      selectedCircle = null; await loadCircles(g); circlesMessage(g,'Circle deleted.');
+    });
+  });
+  // Shared Circles UI v1 — reuse the account-guarded private Circles dialog.
+  let selectedSharedCircle = null;
+  let sharedOffsets = {list:null,incoming:null,outgoing:null,people:null};
+  let sharedMemberIds = new Set();
+  function clearSharedCircleUI() {
+    naCloseCircleSettings();
+    naClearInlineInvite();
+    selectedSharedCircle = null;
+    sharedOffsets = {list:null,incoming:null,outgoing:null,people:null};
+    sharedMemberIds.clear();
+    for (const id of ['sharedCircleList','sharedIncoming','sharedOutgoing','sharedMembers','sharedAvailable']) circleEl(id).replaceChildren();
+    for (const id of ['sharedCircleMore','sharedIncomingMore','sharedOutgoingMore','sharedPeopleMore','sharedCircleDetail']) circleEl(id).classList.add('hide');
+    circleEl('sharedCircleHeading').textContent=''; circleEl('sharedCircleRole').textContent=''; circleEl('sharedEditName').value='';
+  }
+  function sharedCall(action,data={}) { return identityRequest('shared-circles/'+action,data); }
+  function sharedAction(action,data,refresh,message,confirmation) {
+    if(confirmation && !window.confirm(confirmation)) return;
+    circlesRun(async g=>{
+      await sharedCall(action,data);
+      if(!circlesCurrent(g)) return;
+      try { await refresh(g); circlesMessage(g,message); }
+      catch(error) { if(error.status===401) throw error; circlesMessage(g,'Change saved. Refresh to see updated information.'); }
+    });
+  }
+  async function loadSharedPage(g,kind,append=false) {
+    if(!circlesCurrent(g)) return;
+    const target = {list:'sharedCircleList',incoming:'sharedIncoming',outgoing:'sharedOutgoing'}[kind];
+    const more = {list:'sharedCircleMore',incoming:'sharedIncomingMore',outgoing:'sharedOutgoingMore'}[kind];
+    const offset=append?sharedOffsets[kind]:0;
+    if(offset===null) return;
+    const result=await sharedCall(kind==='list'?'list':'invitations',kind==='list'?{offset}:{category:kind,offset});
+    if(!circlesCurrent(g)) return;
+    const list=circleEl(target); if(!append) list.replaceChildren();
+    for(const item of result.items) {
+      if(kind==='list') {
+        const card=naCircleButton('',()=>circlesRun(async generation=>{
+          naResetCircleUI();selectedSharedCircle=item;
+          circleEl('circlesOverview').classList.add('hide');circleEl('sharedCircleDetail').classList.remove('hide');await loadSharedDetail(generation);
+        }));card.className='na-circle-tile';naCircleTheme(card,item.color);
+        const top=document.createElement('span');top.className='na-circle-tile-top';top.append(naCircleIcon(item.icon),polishIcon('chevron'));
+        card.append(top,naCircleText('strong',item.name),naCircleText('small',(item.memberCount===null?'Member':item.memberCount+' '+(item.memberCount===1?'member':'members'))+(item.muted?' · Muted':'')));list.append(card);
+      } else {
+        if(kind==='outgoing' && selectedSharedCircle?.id!==item.circleId)continue;
+        const {card,actions}=peopleCard(item.person);
+        const title=document.createElement('strong'); title.textContent=item.circleName; actions.before(title);
+        if(kind==='incoming') {
+          peopleButton(actions,'Accept',()=>sharedAction('respond',{invitationId:item.invitationId,decision:'accept'},loadCircles,'Invitation accepted.'),true);
+          peopleButton(actions,'Decline',()=>sharedAction('respond',{invitationId:item.invitationId,decision:'decline'},loadCircles,'Invitation declined.','Decline this invitation?'));
+        } else peopleButton(actions,'Cancel invitation',()=>sharedAction('cancel-invitation',{invitationId:item.invitationId},g=>loadSharedPage(g,'outgoing'),'Invitation canceled.','Cancel this invitation?'));
+        list.append(card);
+      }
+    }
+    if(!list.childElementCount) peopleMessage(list,kind==='list'?'Create your first circle and bring your people together.':'No invitations on this page.');
+    sharedOffsets[kind]=result.hasMore?result.nextOffset:null;
+    circleEl(more).classList.toggle('hide',sharedOffsets[kind]===null);
+  }
+  async function loadSharedOverview(g) {
+    try {
+      await loadSharedPage(g,'list');
+    } catch(error) {
+      if(error.status!==404) throw error;
+      if(!circlesCurrent(g)) return;
+      for(const id of ['sharedCircleList','sharedIncoming','sharedOutgoing']) circleEl(id).replaceChildren();
+      peopleMessage(circleEl('sharedCircleList'),'Circles are not enabled on this server yet.');
+    }
+  }
+  async function loadSharedDetail(g) {
+    if(!selectedSharedCircle||!circlesCurrent(g)) return;
+    const circleId=selectedSharedCircle.id;
+    const members=circleEl('sharedMembers'); members.replaceChildren();
+    circleEl('sharedAvailable').replaceChildren(); circleEl('sharedInvitePanel').classList.add('hide');
+    circleEl('sharedPeopleMore').classList.add('hide');
+    for(const id of ['sharedRenameForm','sharedDelete','sharedLeave','sharedMute','sharedMuteHelp']) circleEl(id).classList.add('hide');
+    circleEl('sharedCircleHeading').textContent=''; circleEl('sharedCircleRole').textContent='';
+    sharedMemberIds.clear(); sharedOffsets.people=null;
+    let offset=0, first=true, owner=false;
+    // Roster capped at 101 by backend; pages of 50. Refuse unexpected cursor loops.
+    for(let page=0;page<4&&offset!==null;page++) {
+      const result=await sharedCall('members',{circleId,offset});
+      if(!circlesCurrent(g)) return;
+      if(first) {
+        first=false; owner=result.role==='owner';
+        selectedSharedCircle={...selectedSharedCircle,name:result.circleName,role:result.role,muted:result.muted===true};
+        renderSharedMute();
+        circleEl('sharedCircleHeading').textContent=result.circleName;
+        circleEl('sharedCircleRole').textContent=`${result.visibleMemberCount} ${result.visibleMemberCount===1?'member':'members'} visible to you`;
+        circleEl('sharedEditName').value=result.circleName;naShowCircleIdentity(result);
+        circleEl('sharedRenameForm').classList.toggle('hide',!owner); circleEl('sharedDelete').classList.toggle('hide',!owner);
+        circleEl('sharedLeave').classList.toggle('hide',owner);
+      }
+      for(const item of result.items) {
+        sharedMemberIds.add(item.person.id);
+        const {card,actions}=peopleCard(item.person);
+        peopleMessage(actions,(item.role==='owner'?'Creator':'Member')+(item.isSelf?' · You':''));
+        if(owner&&!item.isSelf&&item.membershipId) peopleButton(actions,'Remove',()=>sharedAction('remove-member',{circleId,membershipId:item.membershipId},loadSharedDetail,'Member removed.','Remove this member from the circle?'));
+        members.append(card);
+      }
+      offset=result.hasMore?result.nextOffset:null;
+    }
+    if(offset!==null) throw new Error('Member list could not be fully loaded. Refresh members.');
+    if(owner) {circleEl('sharedInvitePanel').classList.remove('hide'); await loadSharedPeople(g);}
+    circlesMessage(g,'');
+  }
+  async function loadSharedPeople(g,append=false) {
+    if(!selectedSharedCircle||selectedSharedCircle.role!=='owner'||!circlesCurrent(g)) return;
+    const circleId=selectedSharedCircle.id, offset=append?sharedOffsets.people:0;
+    if(offset===null) return;
+    const result=await identityRequest('people/list',{category:'connected',offset});
+    if(!circlesCurrent(g)) return;
+    const list=circleEl('sharedAvailable'); if(!append) list.replaceChildren();
+    for(const item of result.items) {
+      if(sharedMemberIds.has(item.person.id)) continue;
+      const {card,actions}=peopleCard(item.person);
+      peopleButton(actions,'Invite',()=>sharedAction('invite',{circleId,connectionId:item.connectionId},async generation=>{
+        if(circlesCurrent(generation)) {actions.replaceChildren(); peopleMessage(actions,'Invitation sent.');}
+      },'Invitation sent.'),true);
+      list.append(card);
+    }
+    if(!list.childElementCount&&!result.hasMore) peopleMessage(list,'No more eligible connections.');
+    sharedOffsets.people=result.hasMore?result.nextOffset:null;
+    circleEl('sharedPeopleMore').classList.toggle('hide',sharedOffsets.people===null);
+  }
+  circleEl('sharedCircleMore').addEventListener('click',()=>circlesRun(g=>loadSharedPage(g,'list',true)));
+  circleEl('sharedIncomingMore').addEventListener('click',()=>circlesRun(g=>loadSharedPage(g,'incoming',true)));
+  circleEl('sharedOutgoingMore').addEventListener('click',()=>circlesRun(g=>loadSharedPage(g,'outgoing',true)));
+  circleEl('sharedPeopleMore').addEventListener('click',()=>circlesRun(g=>loadSharedPeople(g,true)));
+  circleEl('sharedBack').addEventListener('click',()=>{if(naSharedDetail.dataset.naSettings==='open'){if(!circlesBusy)naCloseCircleSettings(true);}else circlesRun(loadCircles);});
+  circleEl('sharedRefresh').addEventListener('click',()=>circlesRun(loadSharedDetail));
+  circleEl('sharedRenameForm').addEventListener('submit',event=>{
+    event.preventDefault(); if(!selectedSharedCircle||selectedSharedCircle.role!=='owner') return;
+    const name=circleEl('sharedEditName').value.trim(); if(!name) return;
+    sharedAction('rename',{circleId:selectedSharedCircle.id,name,...naEditAppearance.get()},loadSharedDetail,'Circle updated.');
+  });
+  circleEl('sharedDelete').addEventListener('click',()=>{
+    if(selectedSharedCircle&&selectedSharedCircle.role==='owner') sharedAction('delete',{circleId:selectedSharedCircle.id},loadCircles,'Shared circle deleted.','Delete this shared circle for everyone? Your People connections will remain.');
+  });
+  circleEl('sharedLeave').addEventListener('click',()=>{
+    if(selectedSharedCircle&&selectedSharedCircle.role==='member') sharedAction('leave',{circleId:selectedSharedCircle.id},loadCircles,'You left the circle.','Leave this shared circle? Your People connections will remain.');
+  });
+  function renderSharedMute() {
+    const button=circleEl('sharedMute');
+    const muted=selectedSharedCircle?.muted===true;
+    button.textContent=muted?'Unmute circle push alerts':'Mute circle push alerts';
+    button.setAttribute('aria-pressed',String(muted));
+    button.classList.remove('hide'); circleEl('sharedMuteHelp').classList.remove('hide');
+  }
+  circleEl('sharedMute').addEventListener('click',()=>{
+    if(!selectedSharedCircle) return;
+    const circleId=selectedSharedCircle.id, muted=!selectedSharedCircle.muted;
+    circlesRun(async g=>{
+      const result=await sharedCall('mute',{circleId,muted});
+      if(!circlesCurrent(g)||selectedSharedCircle?.id!==circleId) return;
+      selectedSharedCircle.muted=result.muted===true;
+      renderSharedMute();
+      circlesMessage(g,result.muted?'Circle mute preference saved.':'Circle unmute preference saved.');
+    });
+  });
+  // End Shared Circles UI v1
+  // Approved People and Circles layout polish; reuse all existing API handlers.
+  function polishIcon(name) {
+    const paths={users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8m6 10v-2a4 4 0 0 0-3-3.9"/><circle cx="9" cy="7" r="4"/>',lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',send:'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 6-6M9 6l6 6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',refresh:'<path d="M20 7a9 9 0 1 0 1 9M20 3v5h-5"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',chevron:'<path d="m9 18 6-6-6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18c2 0 3-1 2-3s0-3 2-3h2a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/><path d="M7 10h.1M11 7h.1M16 8h.1"/>',language:'<path d="M3 5h12M9 3v2M5 5c0 5 3 8 8 10M13 5c0 5-3 8-8 10M13 21l4-10 4 10M14.5 18h5"/>',archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v12h14V8M10 12h4"/>'};
+    const span=document.createElement('span'); span.className='na-polish-icon'; span.setAttribute('aria-hidden','true');
+    span.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';
+    return span;
+  }
+  function polishIconButton(button,icon,label) {
+    button.replaceChildren(polishIcon(icon)); button.classList.add('na-icon-button'); button.setAttribute('aria-label',label); button.title=label;
+  }
+  function polishConnectedCard(card,actions) {
+    card.classList.add('na-connected-card');
+    const button=document.createElement('button'); button.type='button'; button.className='outline';
+    polishIconButton(button,'more','Connection options'); button.setAttribute('aria-expanded','false');
+    actions.classList.add('hide'); card.insertBefore(button,actions);
+    button.addEventListener('click',()=>{const open=actions.classList.toggle('hide')===false;button.setAttribute('aria-expanded',String(open));});
+  }
+  const polishPeopleHeading=peopleDialog.querySelector('.people-heading');
+  const polishRefreshPeople=circleEl('refreshPeople');
+  polishIconButton(polishRefreshPeople,'refresh','Refresh people');
+  polishPeopleHeading.insertBefore(polishRefreshPeople,circleEl('closePeople'));
+  polishIconButton(circleEl('closePeople'),'close','Close My People');
+  const polishPrivacy=circleEl('peoplePrivacy');
+  const polishBlockNote=[...peopleDialog.querySelectorAll('p')].find(p=>p.textContent.trim()==='Blocking affects People, not existing shared shopping lists.');
+  if(polishBlockNote) polishPrivacy.append(polishBlockNote);
+  peopleDialog.firstElementChild.append(polishPrivacy);
+  peopleDialog.firstElementChild.querySelector(':scope > p.muted').textContent='Good people. Better together.';
+  const polishCircleEntry=circleEl('openCircles');
+  const entryCopy=document.createElement('span'); entryCopy.className='na-circles-copy';
+  const entryTitle=document.createElement('strong'); entryTitle.textContent='My Circles';
+  const entryNote=document.createElement('small'); entryNote.textContent='Keep your people close.'; entryCopy.append(entryTitle,entryNote);
+  polishCircleEntry.replaceChildren(polishIcon('users'),entryCopy,polishIcon('chevron'));
+  circleEl('peopleSearchInput').placeholder='Find by @username';
+  // Accept the displayed @ prefix while retaining exact username validation.
+  const polishSearchButton=circleEl('peopleSearchForm').querySelector('button[type=submit]');
+  polishIconButton(polishSearchButton,'search','Search by username');
+  for(const button of peopleDialog.querySelectorAll('[data-people-category]')) {
+    const [icon,label]={connected:['users','People'],incoming:['mail','Incoming'],outgoing:['send','Sent'],blocked:['shield','Blocked']}[button.dataset.peopleCategory];
+    const span=document.createElement('span'); span.textContent=label; button.replaceChildren(polishIcon(icon),span);
+  }
+  const polishOverview=circleEl('circlesOverview');
+  const polishCircleHeading=circlesDialog.querySelector('.people-heading');
+  const polishRefreshCircle=circleEl('refreshCircles');
+  polishIconButton(polishRefreshCircle,'refresh','Refresh circles');
+  polishCircleHeading.insertBefore(polishRefreshCircle,circleEl('closeCircles'));
+  polishIconButton(circleEl('closeCircles'),'close','Close My Circles');
+  circlesDialog.firstElementChild.querySelector(':scope > p.muted').textContent='Life is better together.';
+  const polishTabs=document.createElement('div'); polishTabs.className='na-circle-tabs'; polishTabs.setAttribute('role','group'); polishTabs.setAttribute('aria-label','Circle categories');
+  const polishPanels={}; const polishTabButtons={};
+  const oldPrivateHeading=[...polishOverview.children].find(el=>el.tagName==='H3'&&el.textContent==='Private Circles');
+  const oldSharedHeading=[...polishOverview.children].find(el=>el.tagName==='H3'&&el.textContent==='Shared Circles');
+  const oldInvitesHeading=[...polishOverview.children].find(el=>el.tagName==='H3'&&el.textContent==='Circle invitations');
+  const sharedHelp=oldSharedHeading.nextElementSibling;
+  const incomingHeading=circleEl('sharedIncoming').previousElementSibling;
+  const outgoingHeading=circleEl('sharedOutgoing').previousElementSibling;
+  const privateHelp=document.createElement('p'); privateHelp.className='muted'; privateHelp.textContent='Your personal circles. Visible only to you.';
+  sharedHelp.textContent='Invite people you care about. They choose whether to join.';
+  for(const [key,label,icon,children] of [
+    ['private','Private','lock',[circleEl('circleList'),privateHelp]],
+    ['shared','Shared','users',[circleEl('sharedCircleList'),circleEl('sharedCircleMore'),sharedHelp]],
+    ['invites','Invites','mail',[incomingHeading,circleEl('sharedIncoming'),circleEl('sharedIncomingMore'),outgoingHeading,circleEl('sharedOutgoing'),circleEl('sharedOutgoingMore')]]]) {
+      const panel=document.createElement('section');panel.id='naCirclePanel-'+key;panel.className='na-circle-panel hide';panel.setAttribute('aria-label',label+' circles');panel.append(...children);polishPanels[key]=panel;
+      const button=document.createElement('button');button.type='button';button.className='outline';button.setAttribute('aria-controls',panel.id);button.setAttribute('aria-pressed','false');
+      const span=document.createElement('span');span.textContent=label;button.append(polishIcon(icon),span);button.addEventListener('click',()=>polishSelectCircleTab(key));polishTabs.append(button);polishTabButtons[key]=button;
+  }
+  oldPrivateHeading.remove();oldSharedHeading.remove();oldInvitesHeading.remove();
+  const polishCreate=document.createElement('details');polishCreate.className='na-new-circle';
+  const polishCreateSummary=document.createElement('summary');polishCreateSummary.append(polishIcon('plus'),document.createTextNode('New Circle'));
+  polishCreate.append(polishCreateSummary,circleEl('circleCreateForm'));
+  polishOverview.append(polishTabs,...Object.values(polishPanels),polishCreate);
+  function polishSelectCircleTab(key) {
+    for(const name of Object.keys(polishPanels)){polishPanels[name].classList.toggle('hide',name!==key);polishTabButtons[name].setAttribute('aria-pressed',String(name===key));}
+    polishCreate.classList.toggle('hide',key==='invites');
+    circleEl('circleType').value='shared';
+    polishCreate.open=false;
+  }
+  polishSelectCircleTab('shared');
+  circlesDialog.addEventListener('close',()=>{if(!circlesDialog.open)polishSelectCircleTab('shared');});
+  // Profile settings: move existing nodes, never duplicate their IDs or listeners.
+  const polishProfileSummary=memberPanel.querySelector('.identity-profile-summary');
+  memberPanel.prepend(polishProfileSummary);
+  const polishEmblemButton=circleEl('openEmblemEditor');
+  polishEmblemButton.prepend(polishIcon('palette'));
+  const polishLanguage=circleEl('languageSwitch'), polishBackup=circleEl('openBackup');
+  const languageHome=document.createComment('Original language control position');polishLanguage.before(languageHome);
+  const backupHome=document.createComment('Original backup control position');polishBackup.before(backupHome);
+  const settings=document.createElement('section');settings.className='na-profile-settings hide';settings.setAttribute('aria-label','Profile settings');
+  const languageRow=document.createElement('div');languageRow.className='na-setting-row';const languageLabel=document.createElement('span');languageLabel.textContent='Language';languageRow.append(polishIcon('language'),languageLabel);
+  const backupRow=document.createElement('div');backupRow.className='na-setting-row';backupRow.append(polishIcon('archive'));settings.append(languageRow,backupRow);
+  const signout=circleEl('identitySignOut');
+  function polishSettingsPlacement() {
+    const available=!profileButton.classList.contains('hide');
+    if(available){
+      if(settings.parentElement!==memberPanel&&!memberPanel.classList.contains('hide')) memberPanel.insertBefore(settings,signout);
+      else if(memberPanel.classList.contains('hide')&&settings.parentElement!==guestPanel)guestPanel.append(settings);
+      languageRow.append(polishLanguage);backupRow.append(polishBackup);settings.classList.remove('hide');
+    }else{languageHome.after(polishLanguage);backupHome.after(polishBackup);settings.classList.add('hide');}
+    profileButton.closest('header')?.classList.toggle('na-profile-settings-moved',available);
+    languageLabel.textContent=document.documentElement.lang==='es'?'Idioma':'Language';
+  }
+  const polishProfileObserver=new MutationObserver(polishSettingsPlacement);
+  for(const node of [profileButton,memberPanel])polishProfileObserver.observe(node,{attributes:true,attributeFilter:['class']});
+  polishProfileObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  polishSettingsPlacement();
+
+  // Unified circles: the old private data is retained for recovery, not rendered.
+  const naCirclePalette={lime:['#E5EDD8','#617C49'],ocean:['#DFE8EC','#567D91'],lavender:['#E9DFF2','#79569B'],sunshine:['#F6EBCB','#926D25'],peach:['#F3E0D7','#97583D'],slate:['#DCE3E8','#536A79']};
+  const naCirclePaths={house:'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',heart:'<path d="M20 5a5 5 0 0 0-8 2 5 5 0 0 0-8-2c-5 5 2 11 8 15 6-4 13-10 8-15Z"/>',coffee:'<path d="M3 8h15v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zm15 2h2a3 3 0 0 1 0 6h-2M7 3v2m5-2v2"/>',briefcase:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 13h18m-11 0v2h4v-2"/>',paw:'<ellipse cx="5" cy="9" rx="2" ry="3"/><ellipse cx="10" cy="5" rx="2" ry="3"/><ellipse cx="15" cy="5" rx="2" ry="3"/><ellipse cx="20" cy="9" rx="2" ry="3"/><path d="M5 17c0-4 4-6 7-6s7 2 7 6c0 5-4 3-7 3s-7 2-7-3Z"/>',music:'<path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="15" rx="3" ry="2"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>'};
+  function naCircleIcon(key){if(!Object.hasOwn(naCirclePaths,key))return polishIcon('users');const span=document.createElement('span');span.className='na-polish-icon';span.setAttribute('aria-hidden','true');span.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+naCirclePaths[key]+'</svg>';return span;}
+  function naCircleTheme(el,color){const palette=Object.hasOwn(naCirclePalette,color)?naCirclePalette[color]:naCirclePalette.lime;el.style.background=palette[0];el.style.setProperty('--na-circle-bg',palette[0]);el.style.setProperty('--na-circle-ink',palette[1]);}
+  function naCircleText(tag,text){const el=document.createElement(tag);el.textContent=text;return el;}
+  function naCircleButton(label,fn){const b=naCircleText('button',label);b.type='button';b.className='outline';b.addEventListener('click',fn);return b;}
+  function naCircleAppearance(parent,input){const wrap=document.createElement('div');wrap.className='na-circle-appearance';const hero=document.createElement('div');hero.className='na-circle-hero';const symbols=document.createElement('div');symbols.className='na-circle-choices';const colors=document.createElement('div');colors.className='na-circle-choices na-circle-colors';let draft={icon:'users',color:'lime'};
+    function render(){hero.replaceChildren(naCircleIcon(draft.icon),naCircleText('strong',input.value.trim()||'Your new circle'),naCircleText('small','A little space for your people.'));naCircleTheme(hero,draft.color);for(const b of symbols.children)b.setAttribute('aria-pressed',String(b.dataset.choice===draft.icon));for(const b of colors.children)b.setAttribute('aria-pressed',String(b.dataset.choice===draft.color));}
+    for(const key of ['users',...Object.keys(naCirclePaths)]){const b=naCircleButton(key,()=>{draft.icon=key;render();});b.replaceChildren(naCircleIcon(key));b.dataset.choice=key;b.setAttribute('aria-label',key==='paw'?'Paw print':key);b.title=b.getAttribute('aria-label');symbols.append(b);}
+    for(const [key,palette] of Object.entries(naCirclePalette)){const b=naCircleButton('',()=>{draft.color=key;render();});b.dataset.choice=key;b.title=key;b.setAttribute('aria-label',key);b.style.background=palette[0];colors.append(b);}
+    wrap.append(hero,naCircleText('strong','Make it yours'),symbols,colors);parent.insertBefore(wrap,input.closest('.row')||input);input.addEventListener('input',render);render();return {get:()=>({...draft}),set:(icon,color)=>{draft={icon:icon||'users',color:color||'lime'};render();}};}
+  const naNewAppearance=naCircleAppearance(circleEl('circleCreateForm'),circleEl('circleNewName'));
+  const naEditAppearance=naCircleAppearance(circleEl('sharedRenameForm'),circleEl('sharedEditName'));
+  const naSharedDetail=circleEl('sharedCircleDetail');
+  const naTools=document.createElement('div');naTools.className='na-circle-tools';
+  const naBack=circleEl('sharedBack');naBack.textContent='←';naBack.setAttribute('aria-label','Back to My Circles');
+  const naMenu=document.createElement('section');naMenu.id='naCircleSettingsView';naMenu.hidden=true;
+  const naHero=document.createElement('div');naHero.className='na-circle-hero';const naHeroIcon=document.createElement('div');naHero.append(naHeroIcon,circleEl('sharedCircleHeading'),circleEl('sharedCircleRole'));
+  const naManage=naCircleButton('Manage members',()=>{const open=circleEl('sharedMembers').classList.toggle('na-manage-members');naManage.textContent=open?'Done managing members':'Manage members';naManage.setAttribute('aria-pressed',String(open));});
+  const naSent=document.createElement('details');naSent.className='na-circle-options';naSent.append(naCircleText('summary','Sent invitations'),circleEl('sharedOutgoing'),circleEl('sharedOutgoingMore'));
+  const naInvites=document.createElement('section');naInvites.className='na-circle-inline-invite';naInvites.dataset.query='empty';naInvites.append(circleEl('sharedInvitePanel'));
+
+  // Compact settings: separate view, not a nested panel in the back-button row.
+  const naSettingsTitle=naCircleText('h3','Circle settings');
+  const naSettingsContext=naCircleText('p','');naSettingsContext.className='na-settings-context';
+  const naEditSection=document.createElement('details');naEditSection.className='na-circle-options';
+  naEditSection.append(naCircleText('summary','Edit circle'),circleEl('sharedRenameForm'));
+  const naManageSection=document.createElement('details');naManageSection.className='na-circle-options';
+  naManageSection.append(naCircleText('summary','Manage members'));
+  const naMembersAnchor=document.createComment('Circle roster original location');
+  const naRoster=circleEl('sharedMembers');naRoster.before(naMembersAnchor);
+  function naRestoreRoster(){naMembersAnchor.after(naRoster);naRoster.classList.remove('na-manage-members');}
+  naManageSection.addEventListener('toggle',()=>{
+    if(naManageSection.open&&naSharedDetail.dataset.naSettings==='open'&&selectedSharedCircle?.role==='owner'){
+      naManageSection.append(naRoster);naRoster.classList.add('na-manage-members');
+    }else naRestoreRoster();
+  });
+  const naSettingsButton=naCircleButton('Circle settings',()=>{
+    if(!selectedSharedCircle||circlesBusy)return;
+    naSharedDetail.dataset.naSettings='open';naMenu.hidden=false;naSettingsContext.textContent=selectedSharedCircle.name||'';
+    naBack.textContent='← Back to circle';naBack.setAttribute('aria-label','Back to circle');naBack.focus();
+    circlesDialog.scrollTop=0;
+  });
+  naSettingsButton.id='naCircleSettingsButton';
+  const naGear=document.createElement('span');naGear.className='na-polish-icon';naGear.setAttribute('aria-hidden','true');
+  naGear.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="M9 3h6l.7 2.7 2 .9 2.6-.7 2 3.5-1.9 2v2.2l1.9 2-2 3.5-2.6-.7-2 .9L15 22H9l-.7-2.7-2-.9-2.6.7-2-3.5 1.9-2v-2.2l-1.9-2 2-3.5 2.6.7 2-.9Z"/></svg>';
+  naSettingsButton.prepend(naGear);
+  function naCloseCircleSettings(focus=false){
+    delete naSharedDetail.dataset.naSettings;naMenu.hidden=true;naEditSection.open=false;naManageSection.open=false;naSent.open=false;naRestoreRoster();
+    naBack.textContent='← My Circles';naBack.setAttribute('aria-label','Back to My Circles');
+    if(focus){naSettingsButton.focus();}
+  }
+  naMenu.append(naSettingsTitle,naSettingsContext,naEditSection,naManageSection,naSent,circleEl('sharedMute'),circleEl('sharedMuteHelp'),circleEl('sharedRefresh'),circleEl('sharedLeave'),circleEl('sharedDelete'));
+  naTools.append(naBack);naSharedDetail.prepend(naTools,naHero);naSharedDetail.append(naInvites,naSettingsButton,naMenu);
+
+  for(const el of naSharedDetail.querySelectorAll(':scope > strong'))el.textContent='Our People';
+  // Keep old nodes and listeners intact, but do not offer private or invitation tabs.
+  polishTabs.hidden=true;polishSelectCircleTab('shared');circleEl('circleType').value='shared';
+  polishPanels.shared.querySelector(':scope > p')?.remove();
+  polishCreateSummary.replaceChildren(polishIcon('plus'),document.createTextNode('New Circle'));
+  const naNewCopy=naCircleText('p','Bring your favorite people together.');naNewCopy.className='muted';circleEl('circleCreateForm').prepend(naNewCopy);
+  function naResetCircleUI(){naCloseCircleSettings();naClearInlineInvite();naSent.open=false;circleEl('sharedMembers').classList.remove('na-manage-members');naManage.textContent='Manage members';naManage.setAttribute('aria-pressed','false');naNewAppearance.set('users','lime');}
+  function naShowCircleIdentity(result){naCircleTheme(naHero,result.color);naHeroIcon.replaceChildren(naCircleIcon(result.icon));naEditAppearance.set(result.icon,result.color);naManage.hidden=result.role!=='owner';naEditSection.hidden=result.role!=='owner';naManageSection.hidden=result.role!=='owner';naSettingsContext.textContent=result.circleName;naSent.hidden=result.role!=='owner';naInvites.hidden=result.role!=='owner';}
+  naSent.addEventListener('toggle',()=>{if(naSent.open&&selectedSharedCircle)circlesRun(g=>loadSharedPage(g,'outgoing'));});
+  // End unified circles
+  // End My Circles
+
+  // End My People
+
+  // Account notifications. Do not use list subscriptions or store notification data locally.
+  const noteEl = id => document.getElementById(id);
+  const noteDialog = noteEl('notificationDialog');
+  const noteBell = noteEl('openNotifications');
+  const noteItems = noteEl('notificationItems');
+  const notePrefs = noteEl('notificationPrefs');
+  const noteKeys = {
+    connectionRequests:'Connection requests', connectionAccepted:'Connection accepted',
+    circleInvitations:'Circle invitations', circleAccepted:'Circle invitation accepted',
+    quickAskRequests:'Quick Ask requests', quickAskResponses:'Quick Ask responses',
+    quickAskCompleted:'Quick Ask completed', showPreviews:'Show message previews on lock screen'
+  };
+  const noteInputs = {};
+  Object.entries(noteKeys).forEach(([key,label]) => {
+    const row = document.createElement('label'); row.className='notification-pref';
+    const copy = document.createElement('span'); copy.textContent=label;
+    const control=document.createElement('input'); control.type='checkbox'; control.disabled=true;
+    row.append(copy,control); noteEl('notificationPrefFields').append(row); noteInputs[key]=control;
+    control.addEventListener('change', noteControls);
+  });
+  let noteOwner=null, noteGeneration=0, noteBusy=false, noteReady=false;
+  let noteOffset=null, noteSaved=null, noteUnread=0;
+  let noteEpoch=0, notePrefsQueued=false;
+  function noteCurrent(g) { return g===noteGeneration && !!activeIdentity && activeIdentity.id===noteOwner; }
+  function noteOpen(g,e) { return noteCurrent(g) && noteDialog.open && e===noteEpoch; }
+  function noteBadge(value) {
+    noteUnread=value;
+    noteEl('notificationCount').textContent=value>99?'99+':String(value);
+    noteEl('notificationCount').classList.toggle('hide',value===0);
+    noteBell.setAttribute('aria-label', value ? `Notifications, ${value} unread` : 'Notifications');
+    noteEl('notificationSummary').textContent=value ? `${value} unread` : 'No unread notifications.';
+  }
+  function noteControls() {
+    noteDialog.querySelectorAll('button').forEach(b=>{ if(b.id!=='closeNotifications') b.disabled=noteBusy; });
+    noteEl('readAllNotifications').disabled=noteBusy || !noteUnread;
+    Object.values(noteInputs).forEach(el=>el.disabled=noteBusy || !noteSaved);
+    noteEl('saveNotificationPrefs').disabled=noteBusy || !noteSaved || !Object.keys(noteKeys).some(k=>noteInputs[k].checked!==noteSaved[k]);
+  }
+  function noteClearDialog() {
+    noteEpoch++; noteItems.replaceChildren(); noteOffset=null;
+    noteEl('moreNotifications').classList.add('hide');
+    noteEl('notificationStatus').textContent=''; noteEl('notificationPrefStatus').textContent='';
+    notePrefs.open=false; noteSaved=null; notePrefsQueued=false;
+    Object.values(noteInputs).forEach(el=>{el.checked=false;el.disabled=true;});
+    noteControls();
+  }
+  function syncNotificationAccount() {
+    const owner=activeIdentity ? activeIdentity.id : null;
+    if(owner===noteOwner) return;
+    noteOwner=owner; noteGeneration++; noteBusy=false; noteReady=false;
+    if(noteDialog.open) noteDialog.close();
+    noteClearDialog(); noteBadge(0); noteBell.classList.add('hide');
+    if(owner) void notePoll();
+  }
+  async function noteVerify(g) {
+    const me=await identityRequest('me');
+    if(!noteCurrent(g)) return false;
+    if(!me.identity || me.identity.id!==noteOwner) { renderIdentity(me.identity||null); return false; }
+    return true;
+  }
+  function noteError(error,g) {
+    if(!noteCurrent(g)) return;
+    if(error.status===401) { renderIdentity(null); return; }
+    if(error.status===404 && !noteDialog.open) {noteReady=false; noteBadge(0); noteBell.classList.add('hide');}
+    if(noteDialog.open) noteEl('notificationStatus').textContent=error.message || 'Could not load notifications.';
+  }
+  async function notePoll() {
+    if(!noteOwner || noteBusy || document.hidden || noteDialog.open) return;
+    const g=noteGeneration; noteBusy=true;
+    try {
+      if(!await noteVerify(g)) return;
+      const result=await identityRequest('notifications/list',{offset:0});
+      if(!noteCurrent(g) || !await noteVerify(g)) return;
+      noteReady=true; noteBadge(result.unreadCount); noteBell.classList.remove('hide');
+    } catch(error) { noteError(error,g); }
+    finally { if(noteCurrent(g)) {noteBusy=false;noteControls();} }
+  }
+  async function noteRun(work) {
+    if(noteBusy || !noteOwner || !noteDialog.open) return;
+    const g=noteGeneration,e=noteEpoch; noteBusy=true; noteControls();
+    noteEl('notificationStatus').textContent='Loading…';
+    try { if(await noteVerify(g) && noteOpen(g,e)) await work(g,e); }
+    catch(error) { if(noteOpen(g,e)) noteError(error,g); }
+    finally { if(noteCurrent(g)) { noteBusy=false; noteControls(); if(notePrefsQueued && noteDialog.open && notePrefs.open && !noteSaved) {notePrefsQueued=false; noteLoadPrefs();} } }
+  }
+  function noteButton(parent,label,action,primary=false) {
+    const b=document.createElement('button'); b.type='button'; b.className=primary?'primary':'outline'; b.textContent=label; b.addEventListener('click',action); parent.append(b);
+  }
+  // Direct list invitations. Keep the previous share-link action as a fallback.
+  const listInviteDialog=document.createElement('dialog');
+  listInviteDialog.id='listInviteDialog'; listInviteDialog.setAttribute('aria-labelledby','listInviteTitle');
+  listInviteDialog.innerHTML=`<div class="stack"><div class="people-heading"><h2 id="listInviteTitle">Invite to list</h2><button type="button" class="outline" id="listInviteClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><input type="search" id="listInviteQuery" placeholder="@username" aria-label="Find a connection by username" autocomplete="off" maxlength="25"><div id="listInviteResults" class="stack"></div><p class="muted" id="listInviteStatus" role="status" aria-live="polite"></p><button type="button" class="outline" id="listInviteLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>Share link</button></div>`;
+  document.body.append(listInviteDialog);
+  const liEl=id=>document.getElementById(id);
+  const liQuery=liEl('listInviteQuery'),liResults=liEl('listInviteResults'),liStatus=liEl('listInviteStatus');
+  const oldListShare=$('share').onclick;
+  let liEpoch=0,liSearch=0,liTimer=null,liOwner=null,liLink=null,liSending=false;
+  function liValid(epoch){return listInviteDialog.open&&epoch===liEpoch&&(!liOwner||activeIdentity?.id===liOwner)&&current===liLink?.id&&getLink()?.key===liLink?.key;}
+  function liClear(){liEpoch++;liSearch++;clearTimeout(liTimer);liOwner=null;liLink=null;liSending=false;liResults.replaceChildren();liStatus.textContent='';liQuery.value='';}
+  function liAccountChanged(){if(listInviteDialog.open&&liOwner!== (activeIdentity?.id||null)) listInviteDialog.close();}
+  async function liLoad(epoch){
+    const seq=++liSearch; const query=liQuery.value.trim().toLowerCase().replace(/^@/,'');
+    liResults.replaceChildren();
+    if(!liValid(epoch)||!liOwner) return;
+    if(!/^[a-z0-9_]{0,24}$/.test(query)){liStatus.textContent='Enter a valid @username.';return;}
+    liStatus.textContent='Loading…';
+    try{
+      const result=await identityRequest('list-invitations/search',{accountId:liOwner,query});
+      if(!liValid(epoch)||seq!==liSearch)return;
+      for(const item of result.items){
+        const {card,actions}=peopleCard(item.person);
+        peopleButton(actions,'Invite',async()=>{
+          if(!liValid(epoch)||liSending)return;
+          liSending=true;liQuery.disabled=true;liResults.querySelectorAll('button').forEach(b=>b.disabled=true);
+          try{
+            await identityRequest('list-invitations/send',{accountId:liOwner,connectionId:item.connectionId,listId:liLink.id,key:liLink.key});
+            if(liValid(epoch)){liStatus.textContent='Invitation sent to @'+item.person.username+'.';card.dataset.invited='yes';actions.querySelector('button').textContent='Invited';}
+          }catch(error){if(liValid(epoch))liStatus.textContent=error.message;}
+          finally{if(liValid(epoch)){liSending=false;liQuery.disabled=false;liResults.querySelectorAll('button').forEach(b=>b.disabled=!!b.closest('[data-invited]'));}}
+        },true);
+        liResults.append(card);
+      }
+      liStatus.textContent=result.items.length?(result.hasMore?'Type a username to narrow your search.':''):'No matching connections.';
+    }catch(error){if(liValid(epoch)&&seq===liSearch)liStatus.textContent=error.message;}
+  }
+  $('share').onclick=()=>{
+    const l=getLink();if(!l)return;
+    if(listInviteDialog.open)return;
+    liClear();liLink={id:l.id,key:l.key};liOwner=activeIdentity?.id||null;
+    liQuery.hidden=!liOwner;liQuery.disabled=false;
+    listInviteDialog.showModal();
+    if(liOwner)void liLoad(liEpoch);else liStatus.textContent='Sign in to invite your connections, or share a link.';
+  };
+  liEl('listInviteClose').onclick=()=>listInviteDialog.close();
+  listInviteDialog.addEventListener('close',liClear);
+  liQuery.addEventListener('input',()=>{if(liSending)return;clearTimeout(liTimer);liSearch++;liResults.replaceChildren();const epoch=liEpoch;liTimer=setTimeout(()=>liLoad(epoch),300);});
+  liEl('listInviteLink').onclick=()=>{if(liSending||!liValid(liEpoch))return;listInviteDialog.close();void oldListShare();};
+  async function liAccept(item,decision,g,e){
+    const owner=noteOwner;
+    const result=await identityRequest('list-invitations/respond',{accountId:owner,invitationId:item.listInvitationId,decision});
+    if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e))return;
+    if(decision==='decline'){await noteLoad(g,e);return;}
+    const l=result.link;
+    if(result.accountId!==owner||!l||typeof l.id!=='string'||typeof l.key!=='string')throw Error('Could not verify list access.');
+    const previous=state.links.slice();
+    state.links=state.links.filter(x=>x.id!==l.id);state.links.push({id:l.id,key:l.key,name:l.name});
+    try{save();}catch(error){state.links=previous;throw Error('Could not save the list on this device. Open the invitation again to retry.');}
+    noteDialog.close();current=l.id;render();
+    await refresh(false);await updateMemberActivity();loadMembers();
+    if(notificationPermission()==='granted')subscribeList(l).catch(()=>{});
+    toast('List added.');
+  }
+
+  function noteCard(item) {
+    const card=document.createElement('article'); card.className='notification-card'+(item.readAt?'':' unread');
+    const row=document.createElement('div'); row.className='notification-person';
+    const emblem=document.createElement('div'); emblem.className='people-badge'; emblem.setAttribute('aria-hidden','true');
+    const actor=item.actor, name="@"+actor.username;
+    paintEmblem(emblem,actor,actor.displayName||actor.username);
+    const copy=document.createElement('div');
+    const heading=document.createElement('strong'); heading.textContent=item.kind==='connection_request'?'New connection request':item.kind==='connection_accepted'?'Connection accepted':'New activity';
+    const desc=document.createElement('p'); desc.textContent=item.kind==='connection_request'?`${name} would like to connect with you.`:item.kind==='connection_accepted'?`${name} accepted your connection request.`:'Open the app to see more.';
+    if(item.kind==='circle_invitation') {heading.textContent='Circle invitation'; desc.textContent=`${name} invited you to join ${item.circleName||'a shared circle'}.`;}
+    if(item.kind==='circle_accepted') {heading.textContent='Invitation accepted'; desc.textContent=`${name} joined ${item.circleName||'your shared circle'}.`;}
+    if(item.kind==='list_invitation'){heading.textContent=item.listStatus==='accepted'?'Shopping list joined':'List invitation';desc.textContent=item.listStatus==='accepted'?`You joined ${item.listName||'a shopping list'}.`:`${name} invited you to ${item.listName||'a shopping list'}.`;}
+    if(item.kind==='list_accepted'){heading.textContent='List invitation accepted';desc.textContent=`${name} joined ${item.listName||'your shopping list'}.`;}
+    if(item.kind==='quick_ask_request'){heading.textContent='Quick Ask';desc.textContent=`${name} is asking if you need anything.`;}
+    if(item.kind==='quick_ask_response'){heading.textContent='Quick Ask response';desc.textContent=`${name} replied to your request.`;}
+    if(item.kind==='quick_ask_completed'){heading.textContent='Quick Ask completed';desc.textContent=`${name} completed a request.`;}
+    const time=document.createElement('small'); time.className='muted'; const date=new Date(item.createdAt); time.textContent=(item.readAt?'Read':'Unread') + (Number.isNaN(date.getTime())?'':' · '+date.toLocaleString());
+    copy.append(heading,desc,time); row.append(emblem,copy); card.append(row);
+    const actions=document.createElement('div'); actions.className='notification-actions';
+    if(item.kind==='connection_request'||item.kind==='connection_accepted') noteButton(actions,'View',()=>noteRun(async(g,e)=>{
+      if(!item.readAt) await identityRequest('notifications/read',{notificationId:item.id});
+      if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e)) return;
+      noteDialog.close();
+      if(!activeIdentity||peopleNav.disabled||peopleDialog.open) return;
+      peopleGeneration++; clearPeople(); setPeopleBusy(false);
+      selectPeopleCategory(item.kind==='connection_request'?'incoming':'connected');
+      peopleDialog.showModal(); peopleRun(generation=>loadPeople(generation));
+    }),true);
+    if(item.kind==='circle_invitation'&&item.invitationId) {
+      for(const [label,decision] of [['Accept','accept'],['Decline','decline']]) noteButton(actions,label,()=>{
+        if(decision==='decline'&&!window.confirm('Decline this circle invitation?')) return;
+        noteRun(async(g,e)=>{
+          await sharedCall('respond',{invitationId:item.invitationId,decision});
+          if(noteOpen(g,e)) {await noteLoad(g,e); if(noteOpen(g,e)) noteEl('notificationStatus').textContent=decision==='accept'?'Invitation accepted. Find your circle in Circles.':'Invitation declined.';}
+        });
+      },decision==='accept');
+    }
+    if(item.kind==='list_invitation'&&item.listInvitationId){
+      if(item.listStatus==='pending'){noteButton(actions,'Accept',()=>noteRun((g,e)=>liAccept(item,'accept',g,e)),true);noteButton(actions,'Decline',()=>noteRun((g,e)=>liAccept(item,'decline',g,e)));}
+      else if(item.listStatus==='accepted')noteButton(actions,'Open list',()=>noteRun((g,e)=>liAccept(item,'open',g,e)),true);
+    }
+    if(item.quickAskRecipientId&&['quick_ask_request','quick_ask_response','quick_ask_completed'].includes(item.kind)) noteButton(actions,'Open request',()=>noteRun(async(g,e)=>{
+      const direction=item.kind==='quick_ask_response'?'sent':'received';
+      const result=await identityRequest('quick-ask/list',{direction,offset:0,recipientId:item.quickAskRecipientId});
+      if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e))return;
+      if(!item.readAt)await identityRequest('notifications/read',{notificationId:item.id});
+      if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e))return;
+      if(!result.items?.length){await noteLoad(g,e);if(noteOpen(g,e))noteEl('notificationStatus').textContent='This request is no longer available.';return;}
+      if(qaDialog.open||qaNav.disabled){noteEl('notificationStatus').textContent='Close Quick Ask first and try again.';return;}
+      noteDialog.close();qaNav.click();if(!qaDialog.open)return;
+      qaDirection=direction;qaRows=[];qaPaged=false;qaOffset=0;qaEl('qaMoreHistory').hidden=true;
+      for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===direction));
+      const request=result.items[0];
+      if(direction==='received'&&request.status==='open'&&request.response==='pending'){qaOpenDetail(request);}
+      else{qaDetailId=request.recipientId;const host=qaEl('qaDetail');host.replaceChildren(qaHead(request),qaNode('p',request.message,'qa-message'),qaResult(request));qaShow('detail');}
+    }),true);
+    if(!item.readAt) noteButton(actions,'Mark as read',()=>noteRun(async(g,e)=>{
+      await identityRequest('notifications/read',{notificationId:item.id});
+      if(noteOpen(g,e)) await noteLoad(g,e);
+    }));
+    if(actions.childElementCount) card.append(actions);
+    return card;
+  }
+  async function noteLoad(g,e,append=false) {
+    const offset=append?noteOffset:0;
+    if(offset===null) return;
+    const result=await identityRequest('notifications/list',{offset});
+    if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e)) return;
+    if(!append) noteItems.replaceChildren();
+    for(const item of result.items) noteItems.append(noteCard(item));
+    if(!noteItems.childElementCount) { const p=document.createElement('p'); p.className='muted'; p.textContent='No notifications yet.'; noteItems.append(p); }
+    noteOffset=result.nextOffset; noteEl('moreNotifications').classList.toggle('hide',!result.hasMore);
+    noteBadge(result.unreadCount); noteEl('notificationStatus').textContent='';
+  }
+  function noteApplyPrefs(result) {
+    const values=result.preferences;
+    if(!values||!Object.keys(noteKeys).every(k=>typeof values[k]==='boolean')) throw new Error('Could not verify notification preferences.');
+    noteSaved={...values}; Object.keys(noteKeys).forEach(k=>noteInputs[k].checked=values[k]); noteControls();
+  }
+  noteBell.addEventListener('click',()=>{
+    if(!noteReady||!noteOwner||noteBusy||noteDialog.open) return;
+    noteClearDialog(); naNotificationView('inbox'); noteDialog.showModal(); noteRun(noteLoad);
+  });
+  noteEl('closeNotifications').addEventListener('click',()=>noteDialog.close());
+  noteDialog.addEventListener('close',()=>{ if(!noteDialog.open) {noteClearDialog(); if(!noteBusy) void notePoll();} });
+  noteEl('refreshNotifications').addEventListener('click',()=>noteRun(noteLoad));
+  noteEl('moreNotifications').addEventListener('click',()=>noteRun((g,e)=>noteLoad(g,e,true)));
+  noteEl('readAllNotifications').addEventListener('click',()=>noteRun(async(g,e)=>{
+    await identityRequest('notifications/read-all',{}); if(noteOpen(g,e)) await noteLoad(g,e);
+  }));
+  function noteLoadPrefs() {
+    if(!notePrefs.open||noteSaved||!noteDialog.open) return;
+    if(noteBusy) {notePrefsQueued=true; return;}
+    noteRun(async(g,e)=>{
+      const result=await identityRequest('notifications/preferences',{});
+      if(noteOpen(g,e)&&await noteVerify(g)&&noteOpen(g,e)) {noteApplyPrefs(result);noteEl('notificationStatus').textContent='';}
+    });
+  }
+  notePrefs.addEventListener('toggle',noteLoadPrefs);
+  noteEl('notificationPrefsForm').addEventListener('submit',event=>{
+    event.preventDefault(); if(!noteSaved||noteBusy) return;
+    const desired=Object.fromEntries(Object.keys(noteKeys).map(k=>[k,noteInputs[k].checked]));
+    noteRun(async(g,e)=>{
+      const result=await identityRequest('notifications/preferences/save',desired);
+      if(noteOpen(g,e)&&await noteVerify(g)&&noteOpen(g,e)) {
+        noteApplyPrefs(result); noteEl('notificationPrefStatus').textContent='Preferences saved.'; noteEl('notificationStatus').textContent='';
+      }
+    });
+  });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) void notePoll(); });
+  window.addEventListener('focus',()=>{ void notePoll(); });
+  setInterval(()=>{ void notePoll(); },30000);
+
+  // Primary navigation: Circles stands alone; People is a profile action.
+  const naCirclesNav=document.createElement('button');
+  naCirclesNav.type='button';naCirclesNav.id='navCircles';naCirclesNav.className='nav-button';naCirclesNav.disabled=true;
+  const naCirclesLabel=document.createElement('span');naCirclesLabel.textContent='Circles';
+  naCirclesNav.append(polishIcon('users'),naCirclesLabel);peopleNav.before(naCirclesNav);
+  const naPeopleRow=document.createElement('div');naPeopleRow.className='na-setting-row hide';naPeopleRow.id='naAddPeopleRow';
+  const naPeopleLabel=document.createElement('span');naPeopleLabel.textContent='Add People';
+  peopleNav.className='na-profile-action';peopleNav.replaceChildren(polishIcon('users'),naPeopleLabel,polishIcon('chevron'));naPeopleRow.append(peopleNav);settings.prepend(naPeopleRow);
+  const naNotifyRow=document.createElement('div');naNotifyRow.className='na-setting-row';naNotifyRow.id='naNotificationSettingsRow';
+  const naNotifyButton=document.createElement('button');naNotifyButton.type='button';naNotifyButton.id='naNotificationSettings';
+  const naBellIcon=document.createElement('span');naBellIcon.className='na-polish-icon';naBellIcon.setAttribute('aria-hidden','true');naBellIcon.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9M10 21h4"/></svg>';
+  const naNotifyLabel=document.createElement('span');naNotifyLabel.textContent='Notification Settings';naNotifyButton.append(naBellIcon,naNotifyLabel,polishIcon('chevron'));naNotifyRow.append(naNotifyButton);languageRow.after(naNotifyRow);
+  function naSyncNavigation(){naCirclesNav.disabled=!activeIdentity;naPeopleRow.classList.toggle('hide',!activeIdentity);}
+  naCirclesNav.addEventListener('click',()=>{
+    if(!activeIdentity||circlesDialog.open||peopleDialog.open)return;
+    clearCircles();circlesOwner=activeIdentity.id;circlesDialog.showModal();circlesRun(loadCircles);
+  });
+  // Use the existing list push permission control in the settings view, not in each list.
+  const naPushPanel=circleEl('pushPanel');const naPushHome=document.createComment('Original shopping alert position');naPushPanel.before(naPushHome);
+  notePrefs.before(naPushPanel);naPushPanel.querySelector('strong').textContent='Device notifications';
+  naPushPanel.querySelector('p').textContent='Shopping alerts on this device. Account push delivery is coming later.';
+  noteDialog.dataset.naView='inbox';
+  function naNotificationView(mode){
+    noteDialog.dataset.naView=mode;noteEl('notificationHeading').textContent=mode==='settings'?'Notification Settings':'Notifications';
+    notePrefs.hidden=mode!=='settings'||!activeIdentity;
+    if(mode==='settings'){if(naPushPanel.parentElement!==notePrefs.parentElement)notePrefs.before(naPushPanel);naPushPanel.classList.remove('hide');notePrefs.open=!!activeIdentity;}
+  }
+  naNotifyButton.addEventListener('click',()=>{
+    if(noteDialog.open||noteBusy){status.textContent='Please try opening notification settings again.';return;}
+    profileDialog.close();noteClearDialog();naNotificationView('settings');noteDialog.showModal();if(typeof updatePushPanel==='function')updatePushPanel();notePrefs.open=!!activeIdentity;
+    if(activeIdentity)noteLoadPrefs();
+  });
+  noteDialog.addEventListener('close',()=>{if(!noteDialog.open)naNotificationView('inbox');});
+  function naPushPlacement(){if(profileButton.classList.contains('hide'))naPushHome.after(naPushPanel);else if(naPushPanel.parentElement!==notePrefs.parentElement)notePrefs.before(naPushPanel);}
+  new MutationObserver(naPushPlacement).observe(profileButton,{attributes:true,attributeFilter:['class']});naPushPlacement();
+  // Compact circle creation: color remains editable through Circle settings.
+  naNewCopy.textContent='Bring your people together.';
+  const naCircleFilter=document.createElement('input');naCircleFilter.type='search';naCircleFilter.className='na-circle-filter';naCircleFilter.placeholder='@username';naCircleFilter.setAttribute('aria-label','Invite a connection by username');naCircleFilter.autocomplete='off';
+  const naFilterStatus=document.createElement('p');naFilterStatus.className='muted hide na-inline-invite-status';naFilterStatus.setAttribute('role','status');
+  circleEl('sharedAvailable').before(naCircleFilter);circleEl('sharedAvailable').after(naFilterStatus);
+  function naFilterCirclePeople(){
+    const q=naCircleFilter.value.trim().replace(/^@/,'').toLowerCase();
+    naInvites.dataset.query=q?'active':'empty';
+    let shown=0;
+    for(const card of circleEl('sharedAvailable').querySelectorAll('.people-person')){
+      const handle=(card.querySelector('.people-name')?.textContent||'').trim().replace(/^@/,'').toLowerCase();
+      const match=!!q&&handle.startsWith(q);
+      card.classList.toggle('na-circle-filtered',!match);
+      if(match)shown++;
+    }
+    naFilterStatus.classList.toggle('hide',!q||shown>0);
+    naFilterStatus.textContent=sharedOffsets.people!==null?'No matching connections on this page. Search more connections below.':'No matching eligible connections.';
+  }
+  naCircleFilter.addEventListener('input',naFilterCirclePeople);
+  // Re-filter after new connection cards or pagination state have been rendered.
+  new MutationObserver(naFilterCirclePeople).observe(circleEl('sharedAvailable'),{childList:true});
+  function naClearInlineInvite(){naCircleFilter.value='';naFilterCirclePeople();}
+  circleEl('sharedPeopleMore').textContent='Search more connections';
+  circleEl('sharedInvitePanel').querySelector('strong').textContent='Add people';
+  circleEl('sharedInvitePanel').querySelector('p').textContent='Choose a connection to invite.';
+  // End navigation refinement.
+
+  // End account notifications
+
+  // Quick Ask category-first interface (phase 11.2).
+  const qaNav=document.getElementById('navQuickAsk');
+  const qaDialog=document.getElementById('qaDialog');
+  const qaEl=id=>document.getElementById(id);
+  const qaCats=[['groceries','Groceries',"Getting groceries. What do you need?",'<g transform="translate(1.5 .35) scale(.21)" stroke-width="2.8"><g transform="rotate(19 68 38)"><rect x="58" y="5" width="18" height="67" rx="9"/><path d="M59 19l10 4 M59 30l10 4 M59 41l10 4"/></g><path d="M28 55Q9 47 13 28Q22 27 28 36Q13 14 29 12Q41 17 39 34Q47 20 52 29Q59 43 39 57Z"/><path d="M31 23L34 55M20 34L32 43M45 35L34 47"/><path class="qa-grocery-bag" d="M12 53L18 101H81L88 53L78 56L68 52L58 56L48 52L38 56L28 52L20 56Z"/><path d="M77 57L72 101M23 68L26 91"/></g>'],['food_drinks','Food & Drinks',"Grabbing food. What can I get you?",'<g transform="scale(.5)" stroke-width="2.2" fill="none"><path d="M5 20Q5 5 24 5Q43 5 43 20Z"/><path d="M5 25H43M5 30Q11 34 17 30Q23 26 29 30Q35 34 43 30"/><path d="M6 36H42Q42 43 34 43H14Q6 43 6 36Z"/><path d="M15 13L17 12M23 10L25 11M32 14L34 13"/></g>'],['shopping','Shopping',"Out shopping. Need me to grab anything?",'<g transform="scale(.375)" stroke-width="1.6"><path class="qa-grocery-bag" d="M25 19H52L57 52H24Z"/><path d="M32 19V13C32 3 45 3 45 13V19M50 20L49 52"/><path class="qa-grocery-bag" d="M8 29H37L41 59H4Z"/><path d="M15 33V24C15 13 30 13 30 24V33M10 39L8 54"/><circle cx="15" cy="33" r="1.1"/><circle cx="30" cy="33" r="1.1"/></g>'],['errands','Errands',"Out running errands. What do you need?",'<g transform="scale(.24)" stroke-width="2.4"><path d="M8 66L5 62V51Q6 45 15 44L25 42L36 27Q40 23 47 23H62Q70 23 78 34L85 43L92 46Q96 48 96 55V64L88 66H83M12 66H17M37 66H63"/><path d="M32 42L40 30H51V42ZM56 30H62Q68 30 76 42H56Z"/><path d="M53 46V61M32 46L30 53M60 49H67M8 51H15M86 49L94 51M42 59H59"/><circle cx="27" cy="66" r="10"/><circle cx="73" cy="66" r="10"/><circle cx="27" cy="66" r="4"/><circle cx="73" cy="66" r="4"/></g>'],['other','Something Else','Anything I can get for you?','<path d="M21 11a9 9 0 0 1-13 8l-5 2 1.5-5A9 9 0 1 1 21 11Z"/>']];
+  let qaCircleContext=null;
+  let qaEpoch=0,qaOwner=null,qaCategory=null,qaSelected=new Set(),qaCircle=null,qaBusy=false,qaDirection='new',qaOffset=0,qaPeopleOffset=0,qaCircleOffset=0;
+  const qaCurrent=e=>qaDialog.open&&e===qaEpoch&&!!activeIdentity&&activeIdentity.id===qaOwner;
+  const qaNode=(tag,copy,cls)=>{const n=document.createElement(tag);if(copy!==undefined)n.textContent=copy;if(cls)n.className=cls;return n;};
+  const qaIcon=path=>{const x=document.createElementNS('http://www.w3.org/2000/svg','svg');x.setAttribute('viewBox','0 0 24 24');x.setAttribute('fill','none');x.setAttribute('stroke','currentColor');x.setAttribute('stroke-width','1.65');x.setAttribute('stroke-linejoin','round');x.setAttribute('stroke-linecap','round');x.setAttribute('aria-hidden','true');x.innerHTML=path;return x;}; // fixed local artwork only
+  function qaButton(copy,fn,cls='outline'){const b=qaNode('button',copy,cls);b.type='button';b.addEventListener('click',fn);return b;}
+  function qaStatus(copy){qaEl('qaStatus').textContent=copy||'';}
+  function qaControls(){qaEl('qaSend').disabled=qaBusy||!qaCategory||(!qaSelected.size&&!qaCircle)||!qaEffectiveMessage();qaEl('qaDialog').querySelectorAll('[data-qa-mutation]').forEach(b=>b.disabled=qaBusy);}
+  async function qaRun(work){if(qaBusy||!qaDialog.open)return;const e=qaEpoch;qaBusy=true;qaStatus('');qaControls();try{await work(e);}catch(err){if(qaCurrent(e))qaStatus(err.message||'Please try again.');}finally{if(qaCurrent(e)){qaBusy=false;qaControls();}}}
+  function qaRenderChoices(){for(const b of qaEl('qaPeople').querySelectorAll('button[data-id]')){const selected=qaSelected.has(b.dataset.id);b.setAttribute('aria-pressed',String(selected));b.classList.toggle('qa-selected',selected);}for(const b of qaEl('qaCircles').querySelectorAll('button[data-id]')){const selected=qaCircle===b.dataset.id;b.setAttribute('aria-pressed',String(selected));b.classList.toggle('qa-selected',selected);}qaControls();}
+  function qaFilter(){const q=qaEl('qaSearch').value.trim().replace(/^@/,'').toLowerCase();for(const b of qaEl('qaPeople').querySelectorAll('button[data-id]'))b.hidden=!!q&&!(b.dataset.username||'').toLowerCase().startsWith(q);}
+  async function qaLoadChoices(e,kind,offset){const people=kind==='people';const r=await identityRequest(people?'people/list':'shared-circles/list',people?{category:'connected',offset}:{offset});if(!qaCurrent(e)||qaDirection!=='new'||!qaCategory)return;const host=qaEl(people?'qaPeople':'qaCircles');if(offset===0)host.replaceChildren();for(const item of r.items||[]){const id=people?item.connectionId:item.id;const b=qaButton(people?'@'+item.person.username:item.name,()=>{if(qaBusy)return;if(people){qaCircle=null;if(qaSelected.has(id))qaSelected.delete(id);else if(qaSelected.size<20)qaSelected.add(id);else qaStatus('Choose up to 20 people.');}else{qaSelected.clear();qaCircle=qaCircle===id?null:id;}qaRenderChoices();},'outline qa-choice');b.dataset.id=id;if(people){b.dataset.username=item.person.username;const badge=qaNode('span',undefined,'qa-person-emblem');badge.setAttribute('aria-hidden','true');paintEmblem(badge,item.person,item.person.displayName||item.person.username);const label=qaNode('span','@'+item.person.username,'qa-person-label');b.replaceChildren(badge,label);}host.append(b);}if(people)qaPeopleOffset=r.nextOffset;else qaCircleOffset=r.nextOffset;qaEl(people?'qaMorePeople':'qaMoreCircles').hidden=r.nextOffset==null;qaFilter();qaRenderChoices();}
+  let qaPaged=false,qaRows=[],qaView='home',qaDetailId=null,qaTimer=null;
+  const qaDestinations={groceries:'Grocery store',food_drinks:'Restaurant, coffee shop, etc.',shopping:'Store or shopping center',errands:'Store or destination',other:'Store or destination'};
+  function qaEffectiveMessage(){const custom=qaEl('qaMessage').value.trim();if(!qaEl('qaCustomWrap').hidden&&custom)return custom;const place=qaEl('qaDestination').value.trim();if(place&&qaCategory){const messages={groceries:`Heading to ${place}. What do you need?`,food_drinks:`Heading to ${place}. What can I get you?`,shopping:`Going to ${place}. Need me to grab anything?`,errands:`Stopping by ${place}. What do you need?`,other:`Heading to ${place}. Anything I can get for you?`};return messages[qaCategory]||'';}return qaCats.find(c=>c[0]===qaCategory)?.[2]||'';}
+  function qaSetCustom(open){qaEl('qaCustomWrap').hidden=!open;qaEl('qaEditMessage').setAttribute('aria-expanded',String(open));qaEl('qaEditLabel').textContent=open?'Use suggested message':'Personalize message';qaPreview();if(open)qaEl('qaMessage').focus();}
+  let qaCountFlight=null;
+  function qaDisplayCount(n,partial=false){const badge=qaEl('qaRequestCount');badge.hidden=!n;badge.textContent=n>99?'99+':n?String(n)+(partial?'+':''):'';qaEl('qaActivity').setAttribute('aria-label',n?`My Requests, ${partial?'at least ':''}${n} awaiting your response`:'My Requests');}
+  async function qaUpdateCount(){const e=qaEpoch;if(qaView!=='home'||!qaCurrent(e)||document.hidden||qaCountFlight!==null)return;const token={};qaCountFlight=token;try{let offset=0;const pending=new Set();let partial=false;for(let page=0;page<5;page++){const r=await identityRequest('quick-ask/list',{direction:'received',offset});if(!qaCurrent(e)||qaView!=='home'||qaCountFlight!==token)return;for(const item of r.items||[]){if(item.status==='open'&&item.response==='pending')pending.add(item.recipientId);}partial=r.nextOffset!=null;if(!partial)break;offset=r.nextOffset;if(pending.size>99)break;}if(qaCurrent(e)&&qaView==='home'&&qaCountFlight===token)qaDisplayCount(pending.size,partial);}catch(err){if(qaCurrent(e)&&qaCountFlight===token)qaDisplayCount(0);}finally{if(qaCountFlight===token)qaCountFlight=null;}}
+  function qaPreview(){qaEl('qaPreview').textContent=qaEffectiveMessage();qaControls();}
+  function qaResetDraft(){qaCategory=null;qaSelected.clear();qaCircle=qaCircleContext?.id||null;qaEl('qaMessage').value='';qaEl('qaDestination').value='';qaEl('qaCustomWrap').hidden=true;qaEl('qaEditMessage').setAttribute('aria-expanded','false');qaEl('qaEditLabel').textContent='Personalize message';qaEl('qaSearch').value='';qaEl('qaPeople').replaceChildren();qaEl('qaCircles').replaceChildren();qaEl('qaMorePeople').hidden=true;qaEl('qaMoreCircles').hidden=true;}
+  function qaShow(view){qaView=view;
+    qaEl('qaCircleLanding').hidden=!qaCircleContext;
+    qaEl('qaCircleLanding').textContent=qaCircleContext?'Asking '+qaCircleContext.name:'';
+    qaEl('qaCircleTarget').hidden=!qaCircleContext;
+    qaEl('qaCircleTarget').textContent=qaCircleContext?qaCircleContext.name+' · Eligible connected members':'';
+    qaEl('qaRecipientPicker').hidden=!!qaCircleContext;
+qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden=view!=='home';qaEl('qaCompose').hidden=view!=='compose';qaEl('qaHistory').hidden=view!=='history';qaEl('qaDetail').hidden=view!=='detail';qaEl('qaBack').hidden=view==='home';qaEl('qaActivity').hidden=view!=='home';qaEl('qaTitle').textContent=view==='compose'?qaLabel(qaCategory):view==='history'?'My Requests':'Quick Ask';qaDialog.scrollTop=0;if(view==='home')qaUpdateCount();}
+  function qaSwitch(direction){if(qaBusy)return;qaDirection=direction;qaOffset=0;qaPaged=false;qaStatus('');qaDetailId=null;qaEl('qaDetail').replaceChildren();if(direction==='new'){qaResetDraft();qaShow('home');return;}qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaEl('qaMoreHistory').hidden=true;qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===direction));qaRun(e=>qaLoadHistory(e,0));}
+  function qaLabel(key){return qaCats.find(c=>c[0]===key)?.[1]||'Quick Ask';}
+  function qaTime(item){const d=new Date(item.createdAt);return Number.isNaN(d.valueOf())?'':d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
+  function qaResponse(item){return item.response==='yes'?'Yes, please':item.response==='no'?"I'm good":item.status==='open'?'Waiting for response':'No response';}
+  function qaState(item){return item.status==='completed'?'Completed':item.status==='canceled'?'Canceled':item.status==='expired'?'Expired':'';}
+  function qaActive(item){return item.status==='open'&&(qaDirection==='sent'||item.response==='pending');}
+  function qaHead(item){const head=qaNode('div',undefined,'qa-card-head');const path=qaCats.find(c=>c[0]===item.category)?.[3];if(path)head.append(qaIcon(path));const title=qaNode('div');title.append(qaNode('strong',qaLabel(item.category)),qaNode('small',(qaDirection==='sent'?'To @':'From @')+item.username+' · '+qaTime(item)));head.append(title);return head;}
+  function qaResult(item){const box=qaNode('div',undefined,item.response==='yes'?'qa-result':'');box.append(qaNode('small',qaResponse(item),'muted'));if(item.responseText)box.append(qaNode('p',item.responseText,'qa-message'));if(qaState(item))box.append(qaNode('p',qaState(item),'muted qa-caption'));return box;}
+  function qaCloseAsk(item,decision){const label=decision==='completed'?'Complete':'Cancel';if(!confirm(label+' this request for everyone who received it?'))return;qaRun(async e=>{await identityRequest('quick-ask/close',{askId:item.askId,decision});if(qaCurrent(e))await qaLoadHistory(e,0);});}
+  function qaCard(item){const card=qaNode('article',undefined,'qa-request');const head=qaHead(item);card.append(head,qaNode('p',item.message,'qa-message'),qaResult(item));if(qaDirection==='sent'&&item.status==='open'){const menu=qaNode('details',undefined,'qa-menu');const summary=qaNode('summary','⋯');summary.setAttribute('aria-label','Request options');const cancel=qaButton('Cancel request',()=>qaCloseAsk(item,'canceled'));cancel.dataset.qaMutation='1';menu.append(summary,cancel);head.append(menu);const actions=qaNode('div',undefined,'qa-actions');const done=qaButton('Mark complete',()=>qaCloseAsk(item,'completed'),'primary');done.dataset.qaMutation='1';actions.append(done);card.append(actions);}if(qaDirection==='received'&&item.status==='open'&&item.response==='pending'){const open=qaButton('Open request',()=>qaOpenDetail(item),'primary full');card.append(open);}return card;}
+  function qaRenderHistory(){const host=qaEl('qaHistoryItems');const expanded=new Set([...host.querySelectorAll('details.qa-archive[open]')].map(x=>x.dataset.id));host.replaceChildren();if(!qaRows.length){host.append(qaNode('p',qaDirection==='received'?'No requests yet.':'Nothing sent yet.','muted'));return;}const active=qaRows.filter(qaActive),earlier=qaRows.filter(x=>!qaActive(x));if(active.length){host.append(qaNode('p','Active','qa-group'));for(const item of active)host.append(qaCard(item));}if(earlier.length){host.append(qaNode('p','Earlier','qa-group'));for(const item of earlier){const detail=qaNode('details',undefined,'qa-request qa-archive');detail.dataset.id=item.recipientId;detail.open=expanded.has(item.recipientId);const sum=qaNode('summary');sum.append(qaNode('strong',qaLabel(item.category)),qaNode('p','@'+item.username+' · '+(qaState(item)||qaResponse(item)),'muted qa-caption'));detail.append(sum,qaNode('p',item.message,'qa-message'),qaResult(item),qaNode('small',qaTime(item),'muted'));host.append(detail);}}qaControls();}
+  async function qaLoadHistory(e,offset){const direction=qaDirection;const r=await identityRequest('quick-ask/list',{direction,offset});if(!qaCurrent(e)||qaDirection!==direction)return;qaPaged=!!offset;const next=offset?[...qaRows,...r.items.filter(x=>!qaRows.some(y=>y.recipientId===x.recipientId))]:r.items;const changed=JSON.stringify(next)!==JSON.stringify(qaRows);qaRows=next;qaOffset=r.nextOffset;qaEl('qaMoreHistory').hidden=qaOffset==null;if(qaView==='history'&&(changed||!qaEl('qaHistoryItems').children.length))qaRenderHistory();}
+  function qaOpenDetail(item){if(qaBusy)return;qaDetailId=item.recipientId;const host=qaEl('qaDetail');host.replaceChildren();const intro=qaNode('div',undefined,'qa-incoming');const path=qaCats.find(c=>c[0]===item.category)?.[3];if(path)intro.append(qaIcon(path));intro.append(qaNode('h3','@'+item.username),qaNode('small',qaLabel(item.category)+' · '+qaTime(item),'muted'),qaNode('p',item.message,'qa-message'));host.append(intro);const actions=qaNode('div',undefined,'qa-actions');const reply=qaNode('div',undefined,'qa-reply');reply.hidden=true;const input=qaNode('textarea');input.placeholder='What would you like?';input.maxLength=1000;input.rows=2;input.setAttribute('aria-label','What would you like?');async function respond(e,decision){if(decision==='yes'&&!input.value.trim()){qaStatus('Enter what you would like.');return;}await identityRequest('quick-ask/respond',{recipientId:item.recipientId,decision,responseText:decision==='yes'?input.value.trim():''});if(!qaCurrent(e))return;qaDetailId=null;host.replaceChildren();qaShow('history');qaStatus('Response sent.');await qaLoadHistory(e,0);}
+  const yes=qaButton('Yes, please!',()=>{reply.hidden=false;input.focus();},'primary');const no=qaButton("I'm good",()=>qaRun(e=>respond(e,'no')));const send=qaButton('Send response',()=>qaRun(e=>respond(e,'yes')),'primary full');for(const b of [yes,no,send])b.dataset.qaMutation='1';actions.append(yes,no);reply.append(input,send);host.append(actions,reply);qaShow('detail');}
+  for(const [key,label,message,path] of qaCats){const b=qaButton(label,()=>{if(qaBusy)return;qaResetDraft();qaCategory=key;qaEl('qaDestination').placeholder=qaDestinations[key];qaShow('compose');qaPreview();if(!qaCircleContext)qaRun(async e=>{await qaLoadChoices(e,'people',0);if(qaCurrent(e))await qaLoadChoices(e,'circles',0);});},'outline qa-category');b.prepend(qaIcon(path));qaEl('qaCategories').append(b);}
+  for(const b of qaEl('qaTabs').querySelectorAll('button'))b.addEventListener('click',()=>qaSwitch(b.dataset.tab));
+  qaEl('qaMessage').addEventListener('input',qaPreview);qaEl('qaDestination').addEventListener('input',qaPreview);qaEl('qaEditMessage').onclick=()=>qaSetCustom(qaEl('qaCustomWrap').hidden);qaEl('qaSearch').addEventListener('input',qaFilter);
+  qaEl('qaMorePeople').onclick=()=>qaRun(e=>qaLoadChoices(e,'people',qaPeopleOffset));qaEl('qaMoreCircles').onclick=()=>qaRun(e=>qaLoadChoices(e,'circles',qaCircleOffset));
+  qaEl('qaMoreHistory').onclick=()=>qaRun(e=>qaLoadHistory(e,qaOffset));qaEl('qaRefresh').onclick=()=>qaRun(e=>qaLoadHistory(e,0));
+  qaEl('qaActivity').onclick=()=>qaSwitch('received');qaEl('qaBack').onclick=()=>{if(qaBusy)return;if(qaView==='detail'){qaDetailId=null;qaEl('qaDetail').replaceChildren();qaShow('history');qaRun(e=>qaLoadHistory(e,0));}else qaSwitch('new');};
+  qaEl('qaSend').onclick=()=>qaRun(async e=>{const result=await identityRequest('quick-ask/send',{category:qaCategory,message:qaEffectiveMessage(),connectionIds:[...qaSelected],circleId:qaCircle});if(!qaCurrent(e))return;qaResetDraft();qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus('Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));await qaLoadHistory(e,0);});
+  qaEl('qaClose').onclick=()=>qaDialog.close();qaDialog.addEventListener('close',()=>{qaEpoch++;qaBusy=false;qaOwner=null;qaCircleContext=null;qaCountFlight=null;qaDisplayCount(0);clearInterval(qaTimer);qaTimer=null;qaRows=[];qaDetailId=null;qaResetDraft();qaEl('qaDetail').replaceChildren();qaEl('qaHistoryItems').replaceChildren();qaStatus('');});
+  function qaAccountChanged(){qaNav.disabled=!activeIdentity;if(qaDialog.open&&qaOwner!==activeIdentity?.id){qaEpoch++;qaDialog.close();}}
+  function qaOpen(context=null){if(!activeIdentity||qaDialog.open)return;qaCircleContext=context;qaEpoch++;qaOwner=activeIdentity.id;qaBusy=false;qaResetDraft();qaDialog.showModal();qaSwitch('new');clearInterval(qaTimer);qaTimer=setInterval(async()=>{if(document.hidden)return;if(qaView==='home'){qaUpdateCount();return;}if(qaBusy||qaView!=='history'||qaPaged||qaEl('qaHistoryItems').querySelector('.qa-menu[open]'))return;const e=qaEpoch;qaBusy=true;try{await qaLoadHistory(e,0);}catch(err){/* manual update remains available */}finally{if(qaCurrent(e)){qaBusy=false;qaControls();}}},12000);}
+  qaNav.addEventListener('click',()=>qaOpen());
+  const qaCircleShortcut=qaButton('Quick Ask',()=>{
+    if(qaNav.disabled||qaDialog.open||circlesBusy||!circlesCurrent(circlesGeneration)||!selectedSharedCircle||naSharedDetail.dataset.naSettings==='open'||!circleEl('sharedCircleHeading').textContent)return;
+    qaOpen({id:selectedSharedCircle.id,name:selectedSharedCircle.name});
+  },'outline');
+  qaCircleShortcut.id='qaCircleShortcut';
+  qaCircleShortcut.prepend(qaIcon(qaCats.find(c=>c[0]==='other')[3]));
+  naHero.after(qaCircleShortcut);
+  // End Quick Ask category-first interface.
+
   async function identityRequest(path, data) {
     const options = {
       credentials: 'same-origin',
@@ -7991,6 +9718,11 @@ document.getElementById('saveMyEmblem')
 
   function renderIdentity(identity) {
     activeIdentity = identity || null;
+    liAccountChanged();
+    qaAccountChanged();
+    naSyncNavigation();
+    syncPeopleAccount();
+    syncNotificationAccount();
     document.getElementById('mainNavigation')
       .classList.toggle('hide', !activeIdentity);
     guestPanel.classList.toggle(

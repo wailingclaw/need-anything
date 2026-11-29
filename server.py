@@ -1287,6 +1287,196 @@ class ProtectedHTTPServer(ThreadingHTTPServer):
             REQUEST_SLOTS.release()
 
 
+# Quick Ask: all access is scoped to the signed-in identity.
+def qa_uuid(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', value):
+        raise ValueError('Invalid Quick Ask ID')
+    return value.lower()
+
+
+def qa_text(value, limit):
+    if not isinstance(value, str):
+        raise ValueError('Invalid message')
+    value = value.strip()
+    if not 1 <= len(value) <= limit or any(not (c.isprintable() or c == '\n') for c in value):
+        raise ValueError(f'Enter a message of 1 to {limit} characters')
+    return value
+
+
+def qa_circle_people(db, circle_id):
+    circle = db.execute('SELECT id,owner_id FROM public.identity_shared_circles WHERE id=%s', (circle_id,)).fetchone()
+    if circle is None:
+        return None, set()
+    rows = db.execute('''SELECT m.member_id FROM public.identity_shared_circle_members m
+        JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
+        WHERE m.circle_id=%s AND m.status='accepted'
+          AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id) OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+          AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))''', (circle_id,)).fetchall()
+    return circle, {circle['owner_id'], *(r['member_id'] for r in rows)}
+
+
+def qa_connections(db, actor):
+    return db.execute('''SELECT c.id, CASE WHEN c.requester_id=%(actor)s THEN c.recipient_id ELSE c.requester_id END AS person_id
+        FROM public.identity_connections c WHERE c.status='accepted' AND (c.requester_id=%(actor)s OR c.recipient_id=%(actor)s)
+        AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=c.requester_id AND b.blocked_id=c.recipient_id) OR (b.blocker_id=c.recipient_id AND b.blocked_id=c.requester_id))
+        ORDER BY c.id''', {'actor':actor}).fetchall()
+
+
+def qa_lock_accounts(db, ids, raw_token, actor):
+    ids = sorted(set(ids), key=str)
+    rows = db.execute('SELECT id FROM public.identities WHERE id=ANY(%s::uuid[]) ORDER BY id FOR UPDATE', ([str(i) for i in ids],)).fetchall()
+    return len(rows)==len(ids) and lock_identity_session(db, raw_token, actor) is not None
+
+
+def qa_notify(db, recipient_row_id, kind):
+    # Called inside the transaction for the corresponding Quick Ask action.
+    if os.environ.get('NOTIFICATIONS_ENABLED','false').lower()!='true': return
+    pref = {'quick_ask_request':'quick_ask_requests','quick_ask_response':'quick_ask_responses','quick_ask_completed':'quick_ask_completed'}[kind]
+    # Column interpolation is limited to the fixed mapping above.
+    response = kind == 'quick_ask_response'
+    db.execute(f"""INSERT INTO public.identity_notifications(recipient_id,actor_id,kind,quick_ask_recipient_id)
+      SELECT CASE WHEN %(response)s THEN r.sender_id ELSE r.recipient_id END,
+             CASE WHEN %(response)s THEN r.recipient_id ELSE r.sender_id END,%(kind)s,r.id
+      FROM public.identity_quick_ask_recipients r
+      JOIN public.identity_connections c ON c.id=r.connection_id AND c.status='accepted'
+      LEFT JOIN public.identity_notification_preferences p ON p.identity_id=CASE WHEN %(response)s THEN r.sender_id ELSE r.recipient_id END
+      WHERE r.id=%(rid)s AND COALESCE(p.{pref},true)
+      AND ((c.requester_id=r.sender_id AND c.recipient_id=r.recipient_id) OR (c.recipient_id=r.sender_id AND c.requester_id=r.recipient_id))
+      AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))
+      ON CONFLICT DO NOTHING""", {'response':response,'kind':kind,'rid':recipient_row_id})
+
+
+def qa_api(handler, action):
+    if not all(os.environ.get(f,'false').lower()=='true' for f in ('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')):
+        return handler.reply(404, {'error':'Not found'})
+    raw_token=handler.identity_session_token()
+    with connect() as db:
+        viewer=find_identity_session(db,raw_token)
+    if viewer is None:
+        return handler.reply(401,{'error':'Not signed in'})
+    actor=viewer['id']
+    if not persistent_identity_rate_allowed('quick-ask:'+action+':'+str(actor), 10 if action=='send' else 60, 3600 if action=='send' else 60):
+        return handler.reply(429,{'error':'Please try again later'})
+    data=handler.read_identity_json()
+    code=200
+    try:
+        with connect() as db:
+            current=find_identity_session(db,raw_token)
+            if current is None or current['id']!=actor:
+                return handler.reply(401,{'error':'Not signed in'})
+            if action=='send':
+                category=data.get('category')
+                if category not in ('groceries','food_drinks','shopping','errands','other'):
+                    raise ValueError('Choose a category')
+                message=qa_text(data.get('message'),500)
+                circle_id=data.get('circleId')
+                ids=data.get('connectionIds',[])
+                if not isinstance(ids,list) or len(ids)>20:
+                    raise ValueError('Select up to 20 people')
+                ids={qa_uuid(i) for i in ids}
+                if circle_id is not None:
+                    circle_id=qa_uuid(circle_id)
+                    if ids: raise ValueError('Choose people or one circle')
+                elif not ids: raise ValueError('Choose people to ask')
+                connections=qa_connections(db,actor)
+                circle=None
+                if circle_id:
+                    circle,members=qa_circle_people(db,circle_id)
+                    if circle is None or actor not in members:
+                        return handler.reply(404,{'error':'Circle unavailable'})
+                    targets=[c for c in connections if c['person_id'] in members]
+                else:
+                    targets=[c for c in connections if str(c['id']) in ids]
+                    if len(targets)!=len(ids): return handler.reply(409,{'error':'A connection is no longer available'})
+                if not targets: return handler.reply(409,{'error':'No eligible connected people to ask'})
+                if len(targets)>50: return handler.reply(409,{'error':'This circle exceeds the 50-recipient request limit'})
+                lock_ids=[actor]+[c['person_id'] for c in targets]+([circle['owner_id']] if circle else [])
+                if not qa_lock_accounts(db,lock_ids,raw_token,actor): return handler.reply(401,{'error':'Account unavailable'})
+                if circle_id:
+                    if db.execute('SELECT id FROM public.identity_shared_circles WHERE id=%s FOR UPDATE',(circle_id,)).fetchone() is None:
+                        return handler.reply(404,{'error':'Circle unavailable'})
+                    circle,members=qa_circle_people(db,circle_id)
+                    if circle is None or actor not in members: return handler.reply(404,{'error':'Circle unavailable'})
+                latest=qa_connections(db,actor)
+                eligible=[c for c in latest if (c['person_id'] in members if circle_id else str(c['id']) in ids)]
+                if {c['id'] for c in targets}!={c['id'] for c in eligible}:
+                    return handler.reply(409,{'error':'Recipients changed. Please try again.'})
+                # Bound outstanding requests; expiry is enforced by reads and writes.
+                count=db.execute("SELECT count(*) AS n FROM public.identity_quick_asks WHERE sender_id=%s AND status='open' AND expires_at>now()",(actor,)).fetchone()['n']
+                if count>=20: return handler.reply(409,{'error':'Complete or cancel an open Quick Ask first'})
+                ask=db.execute('''INSERT INTO public.identity_quick_asks(sender_id,category,message,target_kind,shared_circle_id)
+                    VALUES(%s,%s,%s,%s,%s) RETURNING id,expires_at''',(actor,category,message,'shared_circle' if circle_id else 'people',circle_id)).fetchone()
+                for c in eligible:
+                    recipient=db.execute('INSERT INTO public.identity_quick_ask_recipients(ask_id,sender_id,recipient_id,connection_id) VALUES(%s,%s,%s,%s) RETURNING id',(ask['id'],actor,c['person_id'],c['id'])).fetchone()
+                    qa_notify(db,recipient['id'],'quick_ask_request')
+                result={'askId':str(ask['id']),'recipientCount':len(eligible),'expiresAt':ask['expires_at'].isoformat()};code=201
+            elif action=='list':
+                direction=data.get('direction')
+                offset=data.get('offset',0)
+                if direction not in ('received','sent') or type(offset) is not int or not 0<=offset<=100000:
+                    raise ValueError('Invalid request list')
+                rid=qa_uuid(data['recipientId']) if data.get('recipientId') is not None else None
+                rows=db.execute('''SELECT a.id,a.sender_id,a.category,a.message,a.status,a.expires_at,a.created_at,a.shared_circle_id,i.username AS sender,
+                    r.id AS recipient_row,r.status AS response,r.response_text,r.recipient_id,j.username AS recipient,
+                    (a.expires_at<=now()) AS expired
+                    FROM public.identity_quick_asks a JOIN public.identity_quick_ask_recipients r ON r.ask_id=a.id
+                    JOIN public.identities i ON i.id=a.sender_id JOIN public.identities j ON j.id=r.recipient_id
+                    JOIN public.identity_connections c ON c.id=r.connection_id AND c.status='accepted'
+                    WHERE ((%(direction)s='received' AND r.recipient_id=%(actor)s) OR (%(direction)s='sent' AND a.sender_id=%(actor)s))
+                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=a.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=a.sender_id))
+                    AND (%(rid)s::uuid IS NULL OR r.id=%(rid)s::uuid)
+                    ORDER BY a.created_at DESC,a.id DESC,r.id LIMIT 51 OFFSET %(offset)s''',{'direction':direction,'actor':actor,'offset':offset,'rid':rid}).fetchall()
+                items=[]; circles={}
+                for r in rows[:50]:
+                    if r['shared_circle_id']:
+                        cid=r['shared_circle_id']
+                        if cid not in circles: circles[cid]=qa_circle_people(db,cid)[1]
+                        if not {r['sender_id'],r['recipient_id']} <= circles[cid]: continue
+                    items.append({'askId':str(r['id']),'recipientId':str(r['recipient_row']),'category':r['category'],'message':r['message'],'status':'expired' if r['status']=='open' and r['expired'] else r['status'],'response':r['response'],'responseText':r['response_text'],'username':r['sender'] if direction=='received' else r['recipient'],'createdAt':r['created_at'].isoformat()})
+                result={'items':items,'nextOffset':offset+50 if len(rows)>50 else None}
+            elif action=='respond':
+                rid=qa_uuid(data.get('recipientId')); decision=data.get('decision')
+                if decision not in ('yes','no'): raise ValueError('Invalid response')
+                message=qa_text(data.get('responseText'),1000) if decision=='yes' else None
+                r=db.execute('''SELECT r.*,a.shared_circle_id FROM public.identity_quick_ask_recipients r JOIN public.identity_quick_asks a ON a.id=r.ask_id WHERE r.id=%s AND r.recipient_id=%s''',(rid,actor)).fetchone()
+                if r is None: return handler.reply(404,{'error':'Request unavailable'})
+                ids=[actor,r['sender_id']]
+                if r['shared_circle_id']:
+                    circle,members=qa_circle_people(db,r['shared_circle_id'])
+                    if not circle or not set(ids)<=members: return handler.reply(404,{'error':'Request unavailable'})
+                    ids.append(circle['owner_id'])
+                if not qa_lock_accounts(db,ids,raw_token,actor): return handler.reply(401,{'error':'Account unavailable'})
+                if r['shared_circle_id']:
+                    if db.execute('SELECT id FROM public.identity_shared_circles WHERE id=%s FOR UPDATE',(r['shared_circle_id'],)).fetchone() is None: return handler.reply(404,{'error':'Request unavailable'})
+                    _,members=qa_circle_people(db,r['shared_circle_id'])
+                    if not {actor,r['sender_id']}<=members: return handler.reply(404,{'error':'Request unavailable'})
+                if not any(c['id']==r['connection_id'] for c in qa_connections(db,actor)): return handler.reply(404,{'error':'Request unavailable'})
+                ask=db.execute("SELECT id FROM public.identity_quick_asks WHERE id=%s AND status='open' AND expires_at>clock_timestamp() FOR UPDATE",(r['ask_id'],)).fetchone()
+                if ask is None: return handler.reply(409,{'error':'Request is closed or expired'})
+                updated=db.execute("UPDATE public.identity_quick_ask_recipients SET status=%s,response_text=%s,responded_at=now() WHERE id=%s AND recipient_id=%s AND status='pending' RETURNING id",(decision,message,rid,actor)).fetchone()
+                if updated is None: return handler.reply(409,{'error':'Already responded or request unavailable'})
+                if os.environ.get('NOTIFICATIONS_ENABLED','false').lower()=='true':
+                    db.execute("UPDATE public.identity_notifications SET read_at=COALESCE(read_at,now()) WHERE quick_ask_recipient_id=%s AND recipient_id=%s AND kind='quick_ask_request'",(rid,actor))
+                qa_notify(db,rid,'quick_ask_response')
+                result={'status':decision}
+            elif action=='close':
+                aid=qa_uuid(data.get('askId')); decision=data.get('decision')
+                if decision not in ('completed','canceled'): raise ValueError('Invalid status')
+                if not qa_lock_accounts(db,[actor],raw_token,actor): return handler.reply(401,{'error':'Not signed in'})
+                row=db.execute("UPDATE public.identity_quick_asks SET status=%s,closed_at=now() WHERE id=%s AND sender_id=%s AND status='open' AND expires_at>clock_timestamp() RETURNING id",(decision,aid,actor)).fetchone()
+                if row is None: return handler.reply(404,{'error':'Open request unavailable'})
+                if os.environ.get('NOTIFICATIONS_ENABLED','false').lower()=='true':
+                    db.execute("UPDATE public.identity_notifications n SET read_at=COALESCE(n.read_at,now()) FROM public.identity_quick_ask_recipients r WHERE r.ask_id=%s AND n.quick_ask_recipient_id=r.id AND n.kind='quick_ask_request'",(aid,))
+                    if decision=='completed':
+                        for recipient in db.execute('SELECT id FROM public.identity_quick_ask_recipients WHERE ask_id=%s',(aid,)).fetchall():
+                            qa_notify(db,recipient['id'],'quick_ask_completed')
+                result={'status':decision}
+            else: return handler.reply(404,{'error':'Not found'})
+    except (psycopg.errors.CheckViolation,psycopg.errors.ForeignKeyViolation,psycopg.errors.SerializationFailure,psycopg.errors.DeadlockDetected):
+        return handler.reply(409,{'error':'Request changed. Refresh and try again.'})
+    return handler.reply(code,result)
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
@@ -1617,6 +1807,1912 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(429, {
                         'error': 'Too many requests. Try again shortly.'
                     })
+
+
+                if u.path in tuple("/api/identity/quick-ask/"+a for a in ("send","list","respond","close")):
+                    return qa_api(self,u.path.rsplit("/",1)[-1])
+
+                # People - Private Username Search
+
+                if u.path == '/api/identity/people/search':
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    viewer_id = str(viewer['id'])
+
+                    if not persistent_identity_rate_allowed(
+                        'people:search:' + viewer_id, 20, 60
+                    ):
+                        return self.reply(429, {
+                            'error': 'Please try again later'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:search:daily:' + viewer_id, 100, 86400
+                    ):
+                        return self.reply(429, {
+                            'error': 'Daily search limit reached'
+                        })
+
+                    data = self.read_identity_json()
+                    username = normalize_username(data.get('username'))
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                        if viewer is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        person = db.execute(
+                            """
+                            SELECT
+                                i.id,
+                                i.username,
+                                i.display_name,
+                                i.emblem,
+                                i.emblem_color,
+                                i.emblem_collection,
+                                i.allow_requests
+                            FROM public.identities AS i
+                            WHERE i.username = %s
+                                AND i.discoverable = TRUE
+                                AND i.id <> %s
+                                AND NOT EXISTS (
+                                    SELECT 1
+                                    FROM public.identity_blocks AS b
+                                    WHERE
+                                        (b.blocker_id = %s
+                                         AND b.blocked_id = i.id)
+                                        OR
+                                        (b.blocker_id = i.id
+                                         AND b.blocked_id = %s)
+                                )
+                            """,
+                            (
+                                username,
+                                viewer['id'],
+                                viewer['id'],
+                                viewer['id']
+                            )
+                        ).fetchone()
+
+                    if person is None:
+                        return self.reply(200, {
+                            'person': None
+                        })
+
+                    return self.reply(200, {
+                        'person': public_identity(person),
+                        'allowRequests': person['allow_requests']
+                    })
+
+                # End People - Private Username Search
+
+
+                # People - Send Connection Request
+
+                if u.path == '/api/identity/people/request':
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:request:' + str(viewer['id']),
+                        15, 3600
+                    ):
+                        return self.reply(429, {
+                            'error': 'Request limit reached'
+                        })
+
+                    data = self.read_identity_json()
+                    username = normalize_username(data.get('username'))
+
+                    with connect() as db:
+                        target = db.execute(
+                            """
+                            SELECT id
+                            FROM public.identities
+                            WHERE username = %s
+                            """,
+                            (username,)
+                        ).fetchone()
+
+                        if target is None or target['id'] == viewer['id']:
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                        locked = db.execute(
+                            """
+                            SELECT id, discoverable, allow_requests
+                            FROM public.identities
+                            WHERE id IN (%s, %s)
+                            ORDER BY id
+                            FOR UPDATE
+                            """,
+                            (viewer['id'], target['id'])
+                        ).fetchall()
+
+                        if len(locked) != 2:
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                        if lock_identity_session(
+                            db, raw_token, viewer['id']
+                        ) is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        recipient = next(
+                            row for row in locked
+                            if row['id'] == target['id']
+                        )
+
+                        blocked = db.execute(
+                            """
+                            SELECT 1
+                            FROM public.identity_blocks
+                            WHERE
+                                (blocker_id = %s AND blocked_id = %s)
+                                OR
+                                (blocker_id = %s AND blocked_id = %s)
+                            """,
+                            (
+                                viewer['id'], target['id'],
+                                target['id'], viewer['id']
+                            )
+                        ).fetchone()
+
+                        if (
+                            blocked
+                            or not recipient['discoverable']
+                            or not recipient['allow_requests']
+                        ):
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                        connection = db.execute(
+                            """
+                            INSERT INTO public.identity_connections
+                                (requester_id, recipient_id)
+                            VALUES (%s, %s)
+                            ON CONFLICT DO NOTHING
+                            RETURNING id
+                            """,
+                            (viewer['id'], target['id'])
+                        ).fetchone()
+
+                        if connection is None:
+                            return self.reply(409, {
+                                'error': 'Connection unavailable or already exists'
+                            })
+
+                    return self.reply(201, {
+                        'connectionId': str(connection['id']),
+                        'status': 'pending'
+                    })
+
+                # End People - Send Connection Request
+
+
+                # People - Accept or Decline Request
+
+                if u.path == '/api/identity/people/respond':
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:respond:' + str(viewer['id']),
+                        60, 3600
+                    ):
+                        return self.reply(429, {
+                            'error': 'Please try again later'
+                        })
+
+                    data = self.read_identity_json()
+
+                    connection_id = data.get('connectionId')
+                    decision = data.get('decision')
+
+                    if not isinstance(connection_id, str) or not re.fullmatch(
+                        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+                        connection_id
+                    ):
+                        return self.reply(400, {
+                            'error': 'Invalid connection ID'
+                        })
+
+                    if decision not in ('accept', 'decline'):
+                        return self.reply(400, {
+                            'error': 'Invalid decision'
+                        })
+
+                    with connect() as db:
+                        connection = db.execute(
+                            """
+                            SELECT requester_id, recipient_id
+                            FROM public.identity_connections
+                            WHERE id = CAST(%s AS uuid)
+                                AND recipient_id = %s
+                                AND status = 'pending'
+                            """,
+                            (connection_id, viewer['id'])
+                        ).fetchone()
+
+                        if connection is None:
+                            return self.reply(404, {
+                                'error': 'Request unavailable'
+                            })
+
+                        requester_id = connection['requester_id']
+
+                        locked = db.execute(
+                            """
+                            SELECT id
+                            FROM public.identities
+                            WHERE id IN (%s, %s)
+                            ORDER BY id
+                            FOR UPDATE
+                            """,
+                            (viewer['id'], requester_id)
+                        ).fetchall()
+
+                        if len(locked) != 2:
+                            return self.reply(404, {
+                                'error': 'Request unavailable'
+                            })
+
+                        if lock_identity_session(
+                            db, raw_token, viewer['id']
+                        ) is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        blocked = db.execute(
+                            """
+                            SELECT 1
+                            FROM public.identity_blocks
+                            WHERE
+                                (blocker_id = %s AND blocked_id = %s)
+                                OR
+                                (blocker_id = %s AND blocked_id = %s)
+                            """,
+                            (
+                                viewer['id'], requester_id,
+                                requester_id, viewer['id']
+                            )
+                        ).fetchone()
+
+                        if blocked:
+                            return self.reply(404, {
+                                'error': 'Request unavailable'
+                            })
+
+                        status = (
+                            'accepted' if decision == 'accept'
+                            else 'declined'
+                        )
+
+                        updated = db.execute(
+                            """
+                            UPDATE public.identity_connections
+                            SET status = %s,
+                                responded_at = NOW()
+                            WHERE id = CAST(%s AS uuid)
+                                AND recipient_id = %s
+                                AND status = 'pending'
+                            RETURNING id
+                            """,
+                            (
+                                status,
+                                connection_id,
+                                viewer['id']
+                            )
+                        ).fetchone()
+
+                        if updated is None:
+                            return self.reply(404, {
+                                'error': 'Request unavailable'
+                            })
+
+                    return self.reply(200, {
+                        'connectionId': str(updated['id']),
+                        'status': status
+                    })
+
+                # End People - Accept or Decline Request
+
+
+                # People - Retrieve Connections and Requests
+
+                if u.path == '/api/identity/people/list':
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:list:' + str(viewer['id']),
+                        120, 60
+                    ):
+                        return self.reply(429, {
+                            'error': 'Please try again later'
+                        })
+
+                    data = self.read_identity_json()
+
+                    category = data.get('category', 'connected')
+                    offset = data.get('offset', 0)
+
+                    if category not in (
+                        'connected', 'incoming', 'outgoing'
+                    ):
+                        return self.reply(400, {
+                            'error': 'Invalid category'
+                        })
+
+                    if type(offset) is not int or not 0 <= offset <= 1000000:
+                        return self.reply(400, {
+                            'error': 'Invalid offset'
+                        })
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                        if viewer is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        rows = db.execute(
+                            """
+                            WITH viewer AS (
+                                SELECT CAST(%s AS uuid) AS id
+                            )
+                            SELECT
+                                c.id AS connection_id,
+                                c.status,
+                                c.created_at,
+                                c.responded_at,
+                                i.id,
+                                i.username,
+                                i.display_name,
+                                i.emblem,
+                                i.emblem_color,
+                                i.emblem_collection
+                            FROM public.identity_connections AS c
+                            CROSS JOIN viewer AS v
+                            JOIN public.identities AS i
+                                ON i.id = CASE
+                                    WHEN c.requester_id = v.id
+                                    THEN c.recipient_id
+                                    ELSE c.requester_id
+                                END
+                            WHERE (
+                                c.requester_id = v.id
+                                OR c.recipient_id = v.id
+                            )
+                            AND (
+                                (%s = 'connected'
+                                    AND c.status = 'accepted')
+                                OR
+                                (%s = 'incoming'
+                                    AND c.status = 'pending'
+                                    AND c.recipient_id = v.id)
+                                OR
+                                (%s = 'outgoing'
+                                    AND c.status = 'pending'
+                                    AND c.requester_id = v.id)
+                            )
+                            AND NOT EXISTS (
+                                SELECT 1
+                                FROM public.identity_blocks AS b
+                                WHERE
+                                    (b.blocker_id = v.id
+                                        AND b.blocked_id = i.id)
+                                    OR
+                                    (b.blocker_id = i.id
+                                        AND b.blocked_id = v.id)
+                            )
+                            ORDER BY
+                                COALESCE(
+                                    c.responded_at, c.created_at
+                                ) DESC,
+                                c.id DESC
+                            LIMIT 51 OFFSET %s
+                            """,
+                            (
+                                viewer['id'],
+                                category,
+                                category,
+                                category,
+                                offset
+                            )
+                        ).fetchall()
+
+                    items = []
+
+                    for row in rows[:50]:
+                        items.append({
+                            'connectionId': str(row['connection_id']),
+                            'status': row['status'],
+                            'person': public_identity(row),
+                            'createdAt': row['created_at'].isoformat(),
+                            'respondedAt': (
+                                row['responded_at'].isoformat()
+                                if row['responded_at']
+                                else None
+                            )
+                        })
+
+                    return self.reply(200, {
+                        'category': category,
+                        'items': items,
+                        'hasMore': len(rows) > 50,
+                        'nextOffset': (
+                            offset + 50 if len(rows) > 50
+                            else None
+                        )
+                    })
+
+                # End People - Retrieve Connections and Requests
+
+
+                # People - Cancel Request or Remove Connection
+
+                if u.path in (
+                    '/api/identity/people/cancel',
+                    '/api/identity/people/remove'
+                ):
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:remove:' + str(viewer['id']),
+                        60, 3600
+                    ):
+                        return self.reply(429, {
+                            'error': 'Please try again later'
+                        })
+
+                    data = self.read_identity_json()
+                    connection_id = data.get('connectionId')
+
+                    if not isinstance(connection_id, str) or not re.fullmatch(
+                        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+                        connection_id
+                    ):
+                        return self.reply(400, {
+                            'error': 'Invalid connection ID'
+                        })
+
+                    cancelling = (
+                        u.path == '/api/identity/people/cancel'
+                    )
+
+                    required_status = (
+                        'pending' if cancelling else 'accepted'
+                    )
+
+                    with connect() as db:
+                        connection = db.execute(
+                            """
+                            SELECT requester_id, recipient_id
+                            FROM public.identity_connections
+                            WHERE id = CAST(%s AS uuid)
+                                AND status = %s
+                                AND (
+                                    requester_id = %s
+                                    OR recipient_id = %s
+                                )
+                            """,
+                            (
+                                connection_id,
+                                required_status,
+                                viewer['id'],
+                                viewer['id']
+                            )
+                        ).fetchone()
+
+                        if connection is None:
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                        if cancelling and (
+                            connection['requester_id'] != viewer['id']
+                        ):
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                        locked = db.execute(
+                            """
+                            SELECT id
+                            FROM public.identities
+                            WHERE id IN (%s, %s)
+                            ORDER BY id
+                            FOR UPDATE
+                            """,
+                            (
+                                connection['requester_id'],
+                                connection['recipient_id']
+                            )
+                        ).fetchall()
+
+                        if len(locked) != 2:
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                        if lock_identity_session(
+                            db, raw_token, viewer['id']
+                        ) is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        deleted = db.execute(
+                            """
+                            DELETE FROM public.identity_connections
+                            WHERE id = CAST(%s AS uuid)
+                                AND status = %s
+                                AND (
+                                    requester_id = %s
+                                    OR (
+                                        %s = FALSE
+                                        AND recipient_id = %s
+                                    )
+                                )
+                            RETURNING id
+                            """,
+                            (
+                                connection_id,
+                                required_status,
+                                viewer['id'],
+                                cancelling,
+                                viewer['id']
+                            )
+                        ).fetchone()
+
+                        if deleted is None:
+                            return self.reply(404, {
+                                'error': 'Connection unavailable'
+                            })
+
+                    return self.reply(200, {
+                        'connectionId': str(deleted['id']),
+                        'status': (
+                            'cancelled' if cancelling
+                            else 'removed'
+                        )
+                    })
+
+                # End People - Cancel or Remove
+
+
+                # People - Block and Unblock
+
+                if u.path in (
+                    '/api/identity/people/block',
+                    '/api/identity/people/unblock'
+                ):
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:block:' + str(viewer['id']),
+                        60, 3600
+                    ):
+                        return self.reply(429, {
+                            'error': 'Please try again later'
+                        })
+
+                    data = self.read_identity_json()
+                    person_id = data.get('personId')
+
+                    if not isinstance(person_id, str) or not re.fullmatch(
+                        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+                        person_id
+                    ):
+                        return self.reply(400, {
+                            'error': 'Invalid person ID'
+                        })
+
+                    person_id = person_id.lower()
+
+                    if person_id == str(viewer['id']):
+                        return self.reply(400, {
+                            'error': 'Invalid person'
+                        })
+
+                    blocking = (
+                        u.path == '/api/identity/people/block'
+                    )
+
+                    with connect() as db:
+                        locked = db.execute(
+                            """
+                            SELECT id, discoverable
+                            FROM public.identities
+                            WHERE id IN (
+                                %s, CAST(%s AS uuid)
+                            )
+                            ORDER BY id
+                            FOR UPDATE
+                            """,
+                            (viewer['id'], person_id)
+                        ).fetchall()
+
+                        if len(locked) != 2:
+                            return self.reply(404, {
+                                'error': 'Person unavailable'
+                            })
+
+                        if lock_identity_session(
+                            db, raw_token, viewer['id']
+                        ) is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        target = next(
+                            row for row in locked
+                            if str(row['id']) == person_id
+                        )
+
+                        target_id = target['id']
+
+                        if blocking:
+
+                            own_block = db.execute(
+                                """
+                                SELECT 1
+                                FROM public.identity_blocks
+                                WHERE blocker_id = %s
+                                    AND blocked_id = %s
+                                """,
+                                (viewer['id'], target_id)
+                            ).fetchone()
+
+                            known_connection = db.execute(
+                                """
+                                SELECT 1
+                                FROM public.identity_connections
+                                WHERE
+                                    (requester_id = %s
+                                        AND recipient_id = %s)
+                                    OR
+                                    (requester_id = %s
+                                        AND recipient_id = %s)
+                                """,
+                                (
+                                    viewer['id'], target_id,
+                                    target_id, viewer['id']
+                                )
+                            ).fetchone()
+
+                            reverse_block = db.execute(
+                                """
+                                SELECT 1
+                                FROM public.identity_blocks
+                                WHERE blocker_id = %s
+                                    AND blocked_id = %s
+                                """,
+                                (target_id, viewer['id'])
+                            ).fetchone()
+
+                            if not (
+                                own_block
+                                or known_connection
+                                or (
+                                    target['discoverable']
+                                    and not reverse_block
+                                )
+                            ):
+                                return self.reply(404, {
+                                    'error': 'Person unavailable'
+                                })
+
+                            db.execute(
+                                """
+                                INSERT INTO public.identity_blocks
+                                    (blocker_id, blocked_id)
+                                VALUES (%s, %s)
+                                ON CONFLICT DO NOTHING
+                                """,
+                                (viewer['id'], target_id)
+                            )
+
+                            db.execute(
+                                """
+                                DELETE FROM public.identity_connections
+                                WHERE status IN (
+                                    'pending', 'accepted'
+                                )
+                                AND (
+                                    (requester_id = %s
+                                        AND recipient_id = %s)
+                                    OR
+                                    (requester_id = %s
+                                        AND recipient_id = %s)
+                                )
+                                """,
+                                (
+                                    viewer['id'], target_id,
+                                    target_id, viewer['id']
+                                )
+                            )
+
+                        else:
+
+                            removed = db.execute(
+                                """
+                                DELETE FROM public.identity_blocks
+                                WHERE blocker_id = %s
+                                    AND blocked_id = %s
+                                RETURNING blocked_id
+                                """,
+                                (viewer['id'], target_id)
+                            ).fetchone()
+
+                            if removed is None:
+                                return self.reply(404, {
+                                    'error': 'Person unavailable'
+                                })
+
+                    return self.reply(200, {
+                        'personId': person_id,
+                        'status': (
+                            'blocked' if blocking
+                            else 'unblocked'
+                        )
+                    })
+
+                # People - Retrieve Private Blocked List
+
+                if u.path == '/api/identity/people/blocked':
+
+                    if os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true':
+                        return self.reply(404, {
+                            'error': 'Not found'
+                        })
+
+                    raw_token = self.identity_session_token()
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                    if viewer is None:
+                        return self.reply(401, {
+                            'error': 'Not signed in'
+                        })
+
+                    if not persistent_identity_rate_allowed(
+                        'people:blocked:' + str(viewer['id']),
+                        120, 60
+                    ):
+                        return self.reply(429, {
+                            'error': 'Please try again later'
+                        })
+
+                    data = self.read_identity_json()
+                    offset = data.get('offset', 0)
+
+                    if type(offset) is not int or not 0 <= offset <= 1000000:
+                        return self.reply(400, {
+                            'error': 'Invalid offset'
+                        })
+
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+
+                        if viewer is None:
+                            return self.reply(401, {
+                                'error': 'Not signed in'
+                            })
+
+                        rows = db.execute(
+                            """
+                            SELECT
+                                i.id,
+                                i.username,
+                                i.display_name,
+                                i.emblem,
+                                i.emblem_color,
+                                i.emblem_collection,
+                                b.created_at AS blocked_at
+                            FROM public.identity_blocks AS b
+                            JOIN public.identities AS i
+                                ON i.id = b.blocked_id
+                            WHERE b.blocker_id = %s
+                            ORDER BY
+                                b.created_at DESC,
+                                b.blocked_id DESC
+                            LIMIT 51 OFFSET %s
+                            """,
+                            (viewer['id'], offset)
+                        ).fetchall()
+
+                    return self.reply(200, {
+                        'items': [
+                            {
+                                'person': public_identity(row),
+                                'blockedAt': row['blocked_at'].isoformat()
+                            }
+                            for row in rows[:50]
+                        ],
+                        'hasMore': len(rows) > 50,
+                        'nextOffset': (
+                            offset + 50 if len(rows) > 50
+                            else None
+                        )
+                    })
+
+                # End People - Blocking
+
+
+                if u.path.startswith('/api/identity/circles/') and os.environ.get('LEGACY_PRIVATE_CIRCLES_ENABLED', 'false').lower() != 'true':
+                    return self.reply(404, {'error': 'Not found'})
+                # Circles - Private management
+                if u.path in (
+                    '/api/identity/circles/list',
+                    '/api/identity/circles/create',
+                    '/api/identity/circles/rename',
+                    '/api/identity/circles/delete'
+                ):
+                    if (os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true'
+                        or os.environ.get('CIRCLES_ENABLED', 'false').lower() != 'true'):
+                        return self.reply(404, {'error': 'Not found'})
+
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error': 'Not signed in'})
+
+                    if not persistent_identity_rate_allowed(
+                        'circles:manage:' + str(viewer['id']), 60, 60
+                    ):
+                        return self.reply(429, {'error': 'Please try again later'})
+
+                    data = self.read_identity_json()
+                    action = u.path.rsplit('/', 1)[-1]
+                    owner = viewer['id']
+                    name = None
+                    circle_id = None
+                    if action in ('create', 'rename'):
+                        name = data.get('name')
+                        if not isinstance(name, str):
+                            return self.reply(400, {'error': 'Invalid circle name'})
+                        name = name.strip()
+                        if not 1 <= len(name) <= 60 or any(ord(ch) < 32 or 127 <= ord(ch) <= 159 or 0xD800 <= ord(ch) <= 0xDFFF for ch in name):
+                            return self.reply(400, {'error': 'Invalid circle name'})
+                    if action in ('rename', 'delete'):
+                        circle_id = data.get('circleId')
+                        if not isinstance(circle_id, str) or not re.fullmatch(
+                            r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', circle_id
+                        ):
+                            return self.reply(400, {'error': 'Invalid circle ID'})
+
+                    with connect() as db:
+                        # Serialize circle changes by owner, before session and circle locks.
+                        if action != 'list':
+                            locked = db.execute(
+                                'SELECT id FROM public.identities WHERE id = %s FOR UPDATE',
+                                (owner,)
+                            ).fetchone()
+                            if locked is None or lock_identity_session(db, raw_token, owner) is None:
+                                return self.reply(401, {'error': 'Not signed in'})
+                        else:
+                            current = find_identity_session(db, raw_token)
+                            if current is None or current['id'] != owner:
+                                return self.reply(401, {'error': 'Not signed in'})
+
+                        if action == 'list':
+                            rows = db.execute(
+                                """
+                                SELECT c.id, c.name, c.created_at, c.updated_at,
+                                    (SELECT count(*) FROM public.identity_circle_members m
+                                     JOIN public.identity_connections k ON k.id = m.connection_id
+                                     WHERE m.circle_id = c.id AND k.status = 'accepted'
+                                       AND (k.requester_id = c.owner_id OR k.recipient_id = c.owner_id)
+                                       AND NOT EXISTS (
+                                           SELECT 1 FROM public.identity_blocks b
+                                           WHERE (b.blocker_id = k.requester_id AND b.blocked_id = k.recipient_id)
+                                              OR (b.blocker_id = k.recipient_id AND b.blocked_id = k.requester_id)
+                                       )) AS member_count
+                                FROM public.identity_circles c
+                                WHERE c.owner_id = %s
+                                ORDER BY lower(c.name), c.id
+                                """, (owner,)
+                            ).fetchall()
+                            result = {'items': [
+                                {'id': str(row['id']), 'name': row['name'],
+                                 'memberCount': row['member_count'],
+                                 'createdAt': row['created_at'].isoformat(),
+                                 'updatedAt': row['updated_at'].isoformat()}
+                                for row in rows
+                            ]}
+                            code = 200
+                        elif action == 'create':
+                            count = db.execute(
+                                'SELECT count(*) AS n FROM public.identity_circles WHERE owner_id = %s',
+                                (owner,)
+                            ).fetchone()['n']
+                            if count >= 50:
+                                return self.reply(409, {'error': 'Circle limit reached'})
+                            row = db.execute(
+                                """INSERT INTO public.identity_circles (owner_id, name)
+                                   VALUES (%s, %s) ON CONFLICT DO NOTHING RETURNING id, name""",
+                                (owner, name)
+                            ).fetchone()
+                            if row is None:
+                                return self.reply(409, {'error': 'A circle with that name already exists'})
+                            result = {'circle': {'id': str(row['id']), 'name': row['name'], 'memberCount': 0}}
+                            code = 201
+                        else:
+                            row = db.execute(
+                                """SELECT id FROM public.identity_circles
+                                   WHERE id = CAST(%s AS uuid) AND owner_id = %s FOR UPDATE""",
+                                (circle_id, owner)
+                            ).fetchone()
+                            if row is None:
+                                return self.reply(404, {'error': 'Circle unavailable'})
+                            if action == 'rename':
+                                duplicate = db.execute(
+                                    """SELECT 1 FROM public.identity_circles
+                                       WHERE owner_id = %s AND lower(name) = lower(%s)
+                                         AND id <> CAST(%s AS uuid)""",
+                                    (owner, name, circle_id)
+                                ).fetchone()
+                                if duplicate:
+                                    return self.reply(409, {'error': 'A circle with that name already exists'})
+                                row = db.execute(
+                                    """UPDATE public.identity_circles SET name = %s, updated_at = now()
+                                       WHERE id = CAST(%s AS uuid) AND owner_id = %s RETURNING id, name""",
+                                    (name, circle_id, owner)
+                                ).fetchone()
+                                result = {'circle': {'id': str(row['id']), 'name': row['name']}}
+                            else:
+                                db.execute(
+                                    'DELETE FROM public.identity_circles WHERE id = CAST(%s AS uuid) AND owner_id = %s',
+                                    (circle_id, owner)
+                                )
+                                result = {'circleId': str(row['id']), 'status': 'deleted'}
+                            code = 200
+                    return self.reply(code, result)
+
+                # End Circles - Private management
+
+
+                # Circles - Private membership management
+                if u.path in (
+                    '/api/identity/circles/members',
+                    '/api/identity/circles/add',
+                    '/api/identity/circles/remove'
+                ):
+                    if (os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true'
+                        or os.environ.get('CIRCLES_ENABLED', 'false').lower() != 'true'):
+                        return self.reply(404, {'error': 'Not found'})
+
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error': 'Not signed in'})
+                    owner = viewer['id']
+
+                    if not persistent_identity_rate_allowed(
+                        'circles:members:' + str(owner), 120, 60
+                    ):
+                        return self.reply(429, {'error': 'Please try again later'})
+
+                    data = self.read_identity_json()
+                    action = u.path.rsplit('/', 1)[-1]
+                    circle_id = data.get('circleId')
+                    connection_id = data.get('connectionId')
+                    uuid_pattern = r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+                    if not isinstance(circle_id, str) or not re.fullmatch(uuid_pattern, circle_id):
+                        return self.reply(400, {'error': 'Invalid circle ID'})
+                    if action != 'members' and (
+                        not isinstance(connection_id, str) or not re.fullmatch(uuid_pattern, connection_id)
+                    ):
+                        return self.reply(400, {'error': 'Invalid connection ID'})
+
+                    with connect() as db:
+                        if action == 'members':
+                            current = find_identity_session(db, raw_token)
+                            if current is None or current['id'] != owner:
+                                return self.reply(401, {'error': 'Not signed in'})
+                        elif action == 'add':
+                            # Check ownership before looking up a connection. Lock both identities
+                            # in the same order as People block/remove and then recheck eligibility.
+                            owned = db.execute(
+                                'SELECT id FROM public.identity_circles WHERE id = CAST(%s AS uuid) AND owner_id = %s',
+                                (circle_id, owner)
+                            ).fetchone()
+                            if owned is None:
+                                return self.reply(404, {'error': 'Circle unavailable'})
+                            pair = db.execute(
+                                """SELECT requester_id, recipient_id FROM public.identity_connections
+                                   WHERE id = CAST(%s AS uuid) AND status = 'accepted'
+                                     AND (requester_id = %s OR recipient_id = %s)""",
+                                (connection_id, owner, owner)
+                            ).fetchone()
+                            if pair is None:
+                                return self.reply(404, {'error': 'Connection unavailable'})
+                            locked = db.execute(
+                                'SELECT id FROM public.identities WHERE id IN (%s, %s) ORDER BY id FOR UPDATE',
+                                (pair['requester_id'], pair['recipient_id'])
+                            ).fetchall()
+                            if len(locked) != 2:
+                                return self.reply(404, {'error': 'Connection unavailable'})
+                            if lock_identity_session(db, raw_token, owner) is None:
+                                return self.reply(401, {'error': 'Not signed in'})
+                        else:
+                            locked = db.execute(
+                                'SELECT id FROM public.identities WHERE id = %s FOR UPDATE', (owner,)
+                            ).fetchone()
+                            if locked is None or lock_identity_session(db, raw_token, owner) is None:
+                                return self.reply(401, {'error': 'Not signed in'})
+
+                        circle_sql = 'SELECT id FROM public.identity_circles WHERE id = CAST(%s AS uuid) AND owner_id = %s'
+                        if action != 'members':
+                            circle_sql += ' FOR UPDATE'
+                        circle = db.execute(circle_sql, (circle_id, owner)).fetchone()
+                        if circle is None:
+                            return self.reply(404, {'error': 'Circle unavailable'})
+
+                        if action == 'members':
+                            rows = db.execute(
+                                """
+                                SELECT k.id AS connection_id, i.id, i.username,
+                                       i.display_name, i.emblem, i.emblem_color, i.emblem_collection
+                                FROM public.identity_circles c
+                                JOIN public.identity_circle_members m ON m.circle_id = c.id
+                                JOIN public.identity_connections k ON k.id = m.connection_id
+                                JOIN public.identities i ON i.id = CASE
+                                    WHEN k.requester_id = c.owner_id THEN k.recipient_id
+                                    ELSE k.requester_id END
+                                WHERE c.id = CAST(%s AS uuid) AND c.owner_id = %s
+                                  AND k.status = 'accepted'
+                                  AND (k.requester_id = c.owner_id OR k.recipient_id = c.owner_id)
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM public.identity_blocks b
+                                      WHERE (b.blocker_id = k.requester_id AND b.blocked_id = k.recipient_id)
+                                         OR (b.blocker_id = k.recipient_id AND b.blocked_id = k.requester_id)
+                                  )
+                                ORDER BY lower(i.display_name), i.id
+                                """, (circle_id, owner)
+                            ).fetchall()
+                            result = {'circleId': str(circle['id']), 'items': [
+                                {'connectionId': str(row['connection_id']), 'person': public_identity(row)}
+                                for row in rows
+                            ]}
+                        elif action == 'add':
+                            eligible = db.execute(
+                                """
+                                SELECT k.id FROM public.identity_connections k
+                                WHERE k.id = CAST(%s AS uuid) AND k.status = 'accepted'
+                                  AND (k.requester_id = %s OR k.recipient_id = %s)
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM public.identity_blocks b
+                                      WHERE (b.blocker_id = k.requester_id AND b.blocked_id = k.recipient_id)
+                                         OR (b.blocker_id = k.recipient_id AND b.blocked_id = k.requester_id)
+                                  )
+                                """, (connection_id, owner, owner)
+                            ).fetchone()
+                            if eligible is None:
+                                return self.reply(404, {'error': 'Connection unavailable'})
+                            exists = db.execute(
+                                'SELECT 1 FROM public.identity_circle_members WHERE circle_id = %s AND connection_id = %s',
+                                (circle['id'], eligible['id'])
+                            ).fetchone()
+                            if exists is None:
+                                count = db.execute(
+                                    'SELECT count(*) AS n FROM public.identity_circle_members WHERE circle_id = %s',
+                                    (circle['id'],)
+                                ).fetchone()['n']
+                                if count >= 100:
+                                    return self.reply(409, {'error': 'Circle member limit reached'})
+                                db.execute(
+                                    'INSERT INTO public.identity_circle_members (circle_id, connection_id) VALUES (%s, %s)',
+                                    (circle['id'], eligible['id'])
+                                )
+                                db.execute('UPDATE public.identity_circles SET updated_at = now() WHERE id = %s', (circle['id'],))
+                            result = {'circleId': str(circle['id']), 'connectionId': str(eligible['id']), 'status': 'added'}
+                        else:
+                            removed = db.execute(
+                                """DELETE FROM public.identity_circle_members
+                                   WHERE circle_id = %s AND connection_id = CAST(%s AS uuid)
+                                   RETURNING connection_id""", (circle['id'], connection_id)
+                            ).fetchone()
+                            if removed is None:
+                                return self.reply(404, {'error': 'Circle member unavailable'})
+                            db.execute('UPDATE public.identity_circles SET updated_at = now() WHERE id = %s', (circle['id'],))
+                            result = {'circleId': str(circle['id']), 'connectionId': str(removed['connection_id']), 'status': 'removed'}
+                    return self.reply(200, result)
+
+                # End Circles - Private membership management
+
+
+                # List invitations - account-scoped consent, existing list access model.
+                if u.path in ('/api/identity/list-invitations/search', '/api/identity/list-invitations/send', '/api/identity/list-invitations/respond'):
+                    if not all(os.environ.get(flag,'false').lower()=='true' for flag in ('PEOPLE_ENABLED','NOTIFICATIONS_ENABLED')) or os.environ.get('LIST_INVITATIONS_ENABLED','true').lower()!='true':
+                        return self.reply(404, {'error':'List invitations unavailable'})
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error':'Not signed in'})
+                    actor = viewer['id']
+                    action = u.path.rsplit('/',1)[-1]
+                    data = self.read_identity_json()
+                    if data.get('accountId') != str(actor):
+                        return self.reply(403, {'error':'Account changed. Reopen invitations.'})
+                    if not persistent_identity_rate_allowed('list-invitations:'+action+':'+str(actor), 60 if action=='search' else 30, 60 if action=='search' else 3600):
+                        return self.reply(429, {'error':'Please try again later'})
+                    uuid_pattern = r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+                    with connect() as db:
+                        if action=='search':
+                            query=data.get('query','')
+                            if not isinstance(query,str) or not re.fullmatch(r'[a-z0-9_]{0,24}',query):
+                                return self.reply(400, {'error':'Invalid username search'})
+                            current=find_identity_session(db,raw_token)
+                            if current is None or current['id']!=actor:
+                                return self.reply(401, {'error':'Not signed in'})
+                            rows=db.execute("""SELECT c.id AS connection_id,i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection
+                                FROM public.identity_connections c JOIN public.identities i ON i.id=CASE WHEN c.requester_id=%s THEN c.recipient_id ELSE c.requester_id END
+                                WHERE c.status='accepted' AND (c.requester_id=%s OR c.recipient_id=%s)
+                                AND left(i.username,length(%s))=%s
+                                AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=%s AND b.blocked_id=i.id) OR (b.blocker_id=i.id AND b.blocked_id=%s))
+                                ORDER BY i.username LIMIT 31""",(actor,actor,actor,query,query,actor,actor)).fetchall()
+                            return self.reply(200, {'items':[{'connectionId':str(r['connection_id']),'person':public_identity(r)} for r in rows[:30]],'hasMore':len(rows)>30})
+                        if action=='send':
+                            cid=data.get('connectionId'); lid=data.get('listId'); key=data.get('key')
+                            if not isinstance(cid,str) or not re.fullmatch(uuid_pattern,cid) or not all(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9_-]{32}',v) for v in (lid,key)):
+                                return self.reply(400, {'error':'Invalid invitation details'})
+                            c=db.execute("""SELECT id,requester_id,recipient_id FROM public.identity_connections WHERE id=CAST(%s AS uuid) AND status='accepted' AND (requester_id=%s OR recipient_id=%s)""",(cid,actor,actor)).fetchone()
+                            if c is None:
+                                return self.reply(404, {'error':'Connection unavailable'})
+                            sender=actor; recipient=c['recipient_id'] if c['requester_id']==actor else c['requester_id']; connection_id=c['id']
+                        else:
+                            iid=data.get('invitationId'); decision=data.get('decision')
+                            if not isinstance(iid,str) or not re.fullmatch(uuid_pattern,iid) or decision not in ('accept','decline','open'):
+                                return self.reply(400, {'error':'Invalid invitation response'})
+                            inv=db.execute("""SELECT * FROM public.identity_list_invitations WHERE id=CAST(%s AS uuid) AND recipient_id=%s AND expires_at>now()""",(iid,actor)).fetchone()
+                            if inv is None:
+                                return self.reply(404, {'error':'Invitation unavailable'})
+                            sender,recipient,connection_id,lid=(inv[k] for k in ('sender_id','recipient_id','connection_id','list_id'))
+                        # Use the same identity lock order as People blocking and removal.
+                        locked=db.execute('SELECT id FROM public.identities WHERE id IN (%s,%s) ORDER BY id FOR UPDATE',(sender,recipient)).fetchall()
+                        if len(locked)!=2 or lock_identity_session(db,raw_token,actor) is None:
+                            return self.reply(401, {'error':'Not signed in'})
+                        conn=db.execute("""SELECT id FROM public.identity_connections c WHERE c.id=%s AND c.status='accepted'
+                            AND ((c.requester_id=%s AND c.recipient_id=%s) OR (c.requester_id=%s AND c.recipient_id=%s))
+                            AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=%s AND b.blocked_id=%s) OR (b.blocker_id=%s AND b.blocked_id=%s)) FOR UPDATE OF c""",(connection_id,sender,recipient,recipient,sender,sender,recipient,recipient,sender)).fetchone()
+                        if conn is None:
+                            return self.reply(404, {'error':'Invitation unavailable'})
+                        row=db.execute('SELECT secret,data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
+                        if row is None:
+                            return self.reply(404, {'error':'List unavailable'})
+                        if action=='send':
+                            if not secrets.compare_digest(row['secret'],key):
+                                return self.reply(404, {'error':'List unavailable'})
+                            # An expired pending invite may be replaced; declined/accepted invitations are not spammed.
+                            db.execute("DELETE FROM public.identity_list_invitations WHERE list_id=%s AND sender_id=%s AND recipient_id=%s AND status='pending' AND expires_at<=now()",(lid,sender,recipient))
+                            inv=db.execute("""INSERT INTO public.identity_list_invitations(list_id,sender_id,recipient_id,connection_id,key_hash)
+                                VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",(lid,sender,recipient,connection_id,identity_secret_hash(key))).fetchone()
+                            if inv is None:
+                                return self.reply(409, {'error':'An invitation already exists for this person and list.'})
+                            db.execute("INSERT INTO public.identity_notifications(recipient_id,actor_id,kind,list_invitation_id) VALUES(%s,%s,'list_invitation',%s)",(recipient,sender,inv['id']))
+                            result={'status':'pending','invitationId':str(inv['id'])}; code=201
+                        else:
+                            inv=db.execute("SELECT * FROM public.identity_list_invitations WHERE id=CAST(%s AS uuid) AND recipient_id=%s AND expires_at>now() FOR UPDATE",(iid,actor)).fetchone()
+                            if inv is None or not secrets.compare_digest(inv['key_hash'],identity_secret_hash(row['secret'])):
+                                return self.reply(404, {'error':'Invitation unavailable'})
+                            if decision=='decline' and inv['status']=='pending':
+                                db.execute("UPDATE public.identity_list_invitations SET status='declined',responded_at=now() WHERE id=%s",(inv['id'],))
+                                db.execute('DELETE FROM public.identity_notifications WHERE list_invitation_id=%s',(inv['id'],))
+                                result={'status':'declined'}; code=200
+                            elif (decision=='accept' and inv['status'] in ('pending','accepted')) or (decision=='open' and inv['status']=='accepted'):
+                                if inv['status']=='pending':
+                                    db.execute("UPDATE public.identity_list_invitations SET status='accepted',responded_at=now() WHERE id=%s",(inv['id'],))
+                                    db.execute("UPDATE public.identity_notifications SET read_at=now() WHERE list_invitation_id=%s AND recipient_id=%s",(inv['id'],recipient))
+                                    db.execute("INSERT INTO public.identity_notifications(recipient_id,actor_id,kind,list_invitation_id) VALUES(%s,%s,'list_accepted',%s)",(sender,recipient,inv['id']))
+                                obj=json.loads(row['data'])
+                                result={'status':'accepted','accountId':str(actor),'link':{'id':lid,'key':row['secret'],'name':obj.get('name','Shared list')}}; code=200
+                            else:
+                                return self.reply(404, {'error':'Invitation unavailable'})
+                    return self.reply(code,result)
+
+                # Notifications - account inbox and future push preferences
+                if u.path in (
+                    '/api/identity/notifications/list',
+                    '/api/identity/notifications/read',
+                    '/api/identity/notifications/read-all',
+                    '/api/identity/notifications/preferences',
+                    '/api/identity/notifications/preferences/save'
+                ):
+                    if (os.environ.get('NOTIFICATIONS_ENABLED', 'false').lower() != 'true'
+                        or os.environ.get('PEOPLE_ENABLED', 'false').lower() != 'true'):
+                        return self.reply(404, {'error': 'Not found'})
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error': 'Not signed in'})
+                    if not persistent_identity_rate_allowed(
+                        'notifications:' + str(viewer['id']), 60, 60
+                    ):
+                        return self.reply(429, {'error': 'Please try again later'})
+                    data = self.read_identity_json()
+                    action = u.path.split('/notifications/', 1)[1]
+                    owner = viewer['id']
+                    fields = {
+                        'connectionRequests': 'connection_requests',
+                        'connectionAccepted': 'connection_accepted',
+                        'circleInvitations': 'circle_invitations',
+                        'circleAccepted': 'circle_accepted',
+                        'quickAskRequests': 'quick_ask_requests',
+                        'quickAskResponses': 'quick_ask_responses',
+                        'quickAskCompleted': 'quick_ask_completed',
+                        'showPreviews': 'show_previews'
+                    }
+                    with connect() as db:
+                        if action in ('read', 'read-all', 'preferences/save'):
+                            locked = db.execute(
+                                'SELECT id FROM public.identities WHERE id = %s FOR UPDATE',
+                                (owner,)
+                            ).fetchone()
+                            if locked is None or lock_identity_session(db, raw_token, owner) is None:
+                                return self.reply(401, {'error': 'Not signed in'})
+                        else:
+                            current = find_identity_session(db, raw_token)
+                            if current is None or current['id'] != owner:
+                                return self.reply(401, {'error': 'Not signed in'})
+                        if action == 'list':
+                            offset = data.get('offset', 0)
+                            if type(offset) is not int or not 0 <= offset <= 1000000:
+                                return self.reply(400, {'error': 'Invalid offset'})
+                            # Never return notifications between blocked users, even if
+                            # a block was created outside the normal People endpoint.
+                            rows = db.execute(
+                                """
+                                WITH visible AS (
+                                  SELECT n.id, n.kind, n.connection_id, n.created_at, n.read_at,
+                                         NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,
+                                         NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,
+                                         i.id AS actor_id, i.username, i.display_name,
+                                         i.emblem, i.emblem_color, i.emblem_collection, NULL::uuid AS quick_ask_recipient_id
+                                  FROM public.identity_notifications n
+                                  JOIN public.identities i ON i.id = n.actor_id
+                                  JOIN public.identity_connections c ON c.id = n.connection_id
+                                  WHERE n.recipient_id = %s
+                                    AND ((n.kind = 'connection_request' AND c.status = 'pending'
+                                          AND c.recipient_id = n.recipient_id AND c.requester_id = n.actor_id)
+                                      OR (n.kind = 'connection_accepted' AND c.status = 'accepted'
+                                          AND c.requester_id = n.recipient_id AND c.recipient_id = n.actor_id))
+                                    AND NOT EXISTS (
+                                      SELECT 1 FROM public.identity_blocks b
+                                      WHERE (b.blocker_id = n.recipient_id AND b.blocked_id = n.actor_id)
+                                         OR (b.blocker_id = n.actor_id AND b.blocked_id = n.recipient_id)
+                                    )
+                                  UNION ALL
+                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
+                                         m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,
+                                         i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid
+                                  FROM public.identity_notifications n
+                                  JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id
+                                  JOIN public.identity_shared_circles c ON c.id=m.circle_id
+                                  JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
+                                  JOIN public.identities i ON i.id=n.actor_id
+                                  WHERE %s AND n.recipient_id=%s
+                                    AND ((n.kind='circle_invitation' AND m.status='pending' AND n.recipient_id=m.member_id AND n.actor_id=m.owner_id)
+                                      OR (n.kind='circle_accepted' AND m.status='accepted' AND n.recipient_id=m.owner_id AND n.actor_id=m.member_id))
+                                    AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)
+                                      OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                      WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
+                                         OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))
+                                  UNION ALL
+                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
+                                         NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,
+                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid
+                                  FROM public.identity_notifications n
+                                  JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id
+                                  JOIN public.lists l ON l.id=v.list_id
+                                  JOIN public.identity_connections k ON k.id=v.connection_id AND k.status='accepted'
+                                  JOIN public.identities i ON i.id=n.actor_id
+                                  WHERE %s AND n.recipient_id=%s AND v.expires_at>now()
+                                    AND ((n.kind='list_invitation' AND v.status IN ('pending','accepted') AND n.recipient_id=v.recipient_id AND n.actor_id=v.sender_id)
+                                      OR (n.kind='list_accepted' AND v.status='accepted' AND n.recipient_id=v.sender_id AND n.actor_id=v.recipient_id))
+                                    AND ((k.requester_id=v.sender_id AND k.recipient_id=v.recipient_id) OR (k.recipient_id=v.sender_id AND k.requester_id=v.recipient_id))
+                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))
+                                  UNION ALL
+                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
+                                         NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,
+                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,r.id
+                                  FROM public.identity_notifications n
+                                  JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id
+                                  JOIN public.identity_quick_asks a ON a.id=r.ask_id
+                                  JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'
+                                  JOIN public.identities i ON i.id=n.actor_id
+                                  WHERE %s AND n.recipient_id=%s
+                                    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now() AND r.status='pending')
+                                      OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no'))
+                                      OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))
+                                    AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))
+                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))
+                                    AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))
+                                ), page AS (
+                                  SELECT * FROM visible ORDER BY created_at DESC, id DESC LIMIT 51 OFFSET %s
+                                )
+                                SELECT (SELECT count(*) FROM visible WHERE read_at IS NULL) AS unread_count,
+                                  COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC, p.id DESC)
+                                            FROM page p), '[]'::jsonb) AS items
+                                """, (owner, all(os.environ.get(flag,'false').lower()=='true' for flag in ('CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')), owner, os.environ.get('LIST_INVITATIONS_ENABLED','true').lower()=='true', owner, all(os.environ.get(f,'false').lower()=='true' for f in ('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')), owner, offset)
+                            ).fetchone()
+                            items = []
+                            for row in rows['items'][:50]:
+                                person = dict(row, id=row['actor_id'])
+                                items.append({
+                                    'id': str(row['id']), 'kind': row['kind'],
+                                    'connectionId': str(row['connection_id']) if row['connection_id'] is not None else None,
+                                    'invitationId': row['shared_invitation_id'], 'circleId': row['circle_id'], 'circleName': row['circle_name'],
+                                    'listInvitationId': row['list_invitation_id'], 'listName': row['list_name'], 'listStatus': row['list_status'],
+                                    'quickAskRecipientId': row['quick_ask_recipient_id'],
+                                    'actor': public_identity(person),
+                                    'createdAt': row['created_at'], 'readAt': row['read_at']
+                                })
+                            result = {'items': items, 'unreadCount': rows['unread_count'],
+                                      'hasMore': len(rows['items']) > 50,
+                                      'nextOffset': offset + 50 if len(rows['items']) > 50 else None}
+                        elif action == 'read':
+                            nid = data.get('notificationId')
+                            if not isinstance(nid, str) or not re.fullmatch(
+                                r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', nid
+                            ):
+                                return self.reply(400, {'error': 'Invalid notification ID'})
+                            row = db.execute(
+                                """UPDATE public.identity_notifications
+                                   SET read_at = COALESCE(read_at, now())
+                                   WHERE id = CAST(%s AS uuid) AND recipient_id = %s
+                                   RETURNING id""", (nid, owner)
+                            ).fetchone()
+                            if row is None:
+                                return self.reply(404, {'error': 'Notification unavailable'})
+                            result = {'status': 'read', 'notificationId': str(row['id'])}
+                        elif action == 'read-all':
+                            db.execute(
+                                """UPDATE public.identity_notifications SET read_at = now()
+                                   WHERE recipient_id = %s AND read_at IS NULL""", (owner,)
+                            )
+                            result = {'status': 'read'}
+                        else:
+                            if action == 'preferences/save':
+                                # Require a complete, strictly boolean settings object.
+                                if set(data) != set(fields) or any(type(data[k]) is not bool for k in fields):
+                                    return self.reply(400, {'error': 'Invalid notification preferences'})
+                                db.execute(
+                                    """INSERT INTO public.identity_notification_preferences
+                                       (identity_id, connection_requests, connection_accepted,
+                                        circle_invitations, circle_accepted, quick_ask_requests,
+                                        quick_ask_responses, quick_ask_completed, show_previews)
+                                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                                       ON CONFLICT (identity_id) DO UPDATE SET
+                                         connection_requests = EXCLUDED.connection_requests,
+                                         connection_accepted = EXCLUDED.connection_accepted,
+                                         circle_invitations = EXCLUDED.circle_invitations,
+                                         circle_accepted = EXCLUDED.circle_accepted,
+                                         quick_ask_requests = EXCLUDED.quick_ask_requests,
+                                         quick_ask_responses = EXCLUDED.quick_ask_responses,
+                                         quick_ask_completed = EXCLUDED.quick_ask_completed,
+                                         show_previews = EXCLUDED.show_previews,
+                                         updated_at = now()""",
+                                    (owner, *(data[k] for k in fields))
+                                )
+                            row = db.execute(
+                                'SELECT * FROM public.identity_notification_preferences WHERE identity_id = %s',
+                                (owner,)
+                            ).fetchone()
+                            result = {'preferences': {
+                                k: row[col] if row is not None else k != 'showPreviews'
+                                for k, col in fields.items()
+                            }}
+                    return self.reply(200, result)
+                # End Notifications - account inbox and future push preferences
+
+
+                # Shared Circles - management v1
+                if u.path in (
+                    '/api/identity/shared-circles/list',
+                    '/api/identity/shared-circles/create',
+                    '/api/identity/shared-circles/rename',
+                    '/api/identity/shared-circles/delete'
+                ):
+                    if not all(os.environ.get(flag, 'false').lower() == 'true'
+                               for flag in ('PEOPLE_ENABLED', 'CIRCLES_ENABLED', 'SHARED_CIRCLES_ENABLED')):
+                        return self.reply(404, {'error': 'Not found'})
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error': 'Not signed in'})
+                    actor = viewer['id']
+                    if not persistent_identity_rate_allowed('shared-circles:manage:' + str(actor), 60, 60):
+                        return self.reply(429, {'error': 'Please try again later'})
+                    data = self.read_identity_json()
+                    action = u.path.rsplit('/', 1)[-1]
+                    name = None
+                    circle_id = None
+                    offset = 0
+                    if action in ('create', 'rename'):
+                        name = data.get('name')
+                        if not isinstance(name, str):
+                            return self.reply(400, {'error': 'Invalid circle name'})
+                        name = name.strip()
+                        if not 1 <= len(name) <= 60 or any(ord(ch) < 32 or 127 <= ord(ch) <= 159 or 0xD800 <= ord(ch) <= 0xDFFF for ch in name):
+                            return self.reply(400, {'error': 'Invalid circle name'})
+                    icon = data.get('icon', 'users' if action == 'create' else None)
+                    color = data.get('color', 'lime' if action == 'create' else None)
+                    if action in ('create', 'rename') and ((icon is not None and icon not in ('users', 'house', 'heart', 'coffee', 'briefcase', 'paw', 'music', 'sun')) or (color is not None and color not in ('lime', 'ocean', 'lavender', 'sunshine', 'peach', 'slate')) or (action == 'create' and (icon is None or color is None))):
+                        return self.reply(400, {'error': 'Invalid circle appearance'})
+                    if action in ('rename', 'delete'):
+                        circle_id = data.get('circleId')
+                        if not isinstance(circle_id, str) or not re.fullmatch(
+                            r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', circle_id
+                        ):
+                            return self.reply(400, {'error': 'Invalid circle ID'})
+                    if action == 'list':
+                        offset = data.get('offset', 0)
+                        if type(offset) is not int or not 0 <= offset <= 1000000:
+                            return self.reply(400, {'error': 'Invalid offset'})
+                    with connect() as db:
+                        if action == 'list':
+                            current = find_identity_session(db, raw_token)
+                            if current is None or current['id'] != actor:
+                                return self.reply(401, {'error': 'Not signed in'})
+                            rows = db.execute(
+                                """SELECT c.id, c.name, c.created_at, c.updated_at, c.appearance_icon, c.appearance_color,
+                                      CASE WHEN c.owner_id = %(actor)s THEN 'owner' ELSE 'member' END AS role,
+                                      CASE WHEN c.owner_id = %(actor)s THEN c.owner_muted ELSE COALESCE(m.muted, false) END AS muted,
+                                      CASE WHEN c.owner_id = %(actor)s THEN 1 + (
+                                        SELECT count(*) FROM public.identity_shared_circle_members v
+                                        JOIN public.identity_connections k ON k.id = v.connection_id
+                                        WHERE v.circle_id = c.id AND v.status = 'accepted'
+                                          AND k.status = 'accepted'
+                                          AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                            WHERE (b.blocker_id = v.owner_id AND b.blocked_id = v.member_id)
+                                               OR (b.blocker_id = v.member_id AND b.blocked_id = v.owner_id))
+                                      ) ELSE NULL END AS member_count
+                                   FROM public.identity_shared_circles c
+                                   LEFT JOIN public.identity_shared_circle_members m
+                                     ON m.circle_id = c.id AND m.member_id = %(actor)s AND m.status = 'accepted'
+                                   LEFT JOIN public.identity_connections k ON k.id = m.connection_id
+                                   WHERE c.owner_id = %(actor)s OR (
+                                     m.id IS NOT NULL AND k.status = 'accepted'
+                                     AND ((k.requester_id = c.owner_id AND k.recipient_id = %(actor)s)
+                                       OR (k.recipient_id = c.owner_id AND k.requester_id = %(actor)s))
+                                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                       WHERE (b.blocker_id = c.owner_id AND b.blocked_id = %(actor)s)
+                                          OR (b.blocker_id = %(actor)s AND b.blocked_id = c.owner_id))
+                                   ) ORDER BY lower(c.name), c.id LIMIT 51 OFFSET %(offset)s""",
+                                {'actor': actor, 'offset': offset}
+                            ).fetchall()
+                            result = {'items': [
+                                {'id': str(row['id']), 'name': row['name'], 'type': 'shared',
+                                 'role': row['role'], 'muted': row['muted'], 'memberCount': row['member_count'], 'icon': row['appearance_icon'], 'color': row['appearance_color'],
+                                 'createdAt': row['created_at'].isoformat(), 'updatedAt': row['updated_at'].isoformat()}
+                                for row in rows[:50]], 'hasMore': len(rows) > 50,
+                                'nextOffset': offset + 50 if len(rows) > 50 else None}
+                            code = 200
+                        else:
+                            # Same owner/session lock order as private circles. Serialize limits and names.
+                            locked = db.execute('SELECT id FROM public.identities WHERE id = %s FOR UPDATE', (actor,)).fetchone()
+                            if locked is None or lock_identity_session(db, raw_token, actor) is None:
+                                return self.reply(401, {'error': 'Not signed in'})
+                            if action == 'create':
+                                count = db.execute('SELECT count(*) AS n FROM public.identity_shared_circles WHERE owner_id = %s', (actor,)).fetchone()['n']
+                                if count >= 50:
+                                    return self.reply(409, {'error': 'Shared circle limit reached'})
+                                row = db.execute(
+                                    """INSERT INTO public.identity_shared_circles (owner_id, name, appearance_icon, appearance_color)
+                                       VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING id, name""", (actor, name, icon, color)
+                                ).fetchone()
+                                if row is None:
+                                    return self.reply(409, {'error': 'A shared circle with that name already exists'})
+                                result = {'circle': {'id': str(row['id']), 'name': row['name'], 'type': 'shared', 'role': 'owner', 'memberCount': 1, 'muted': False}}
+                                code = 201
+                            else:
+                                row = db.execute('SELECT id FROM public.identity_shared_circles WHERE id = CAST(%s AS uuid) AND owner_id = %s FOR UPDATE', (circle_id, actor)).fetchone()
+                                if row is None:
+                                    return self.reply(404, {'error': 'Circle unavailable'})
+                                if action == 'rename':
+                                    duplicate = db.execute(
+                                        """SELECT 1 FROM public.identity_shared_circles WHERE owner_id = %s
+                                           AND lower(name) = lower(%s) AND id <> CAST(%s AS uuid)""", (actor, name, circle_id)
+                                    ).fetchone()
+                                    if duplicate:
+                                        return self.reply(409, {'error': 'A shared circle with that name already exists'})
+                                    row = db.execute('UPDATE public.identity_shared_circles SET name = %s, appearance_icon = COALESCE(%s, appearance_icon), appearance_color = COALESCE(%s, appearance_color), updated_at = now() WHERE id = CAST(%s AS uuid) AND owner_id = %s RETURNING id, name', (name, icon, color, circle_id, actor)).fetchone()
+                                    result = {'circle': {'id': str(row['id']), 'name': row['name'], 'type': 'shared', 'role': 'owner'}}
+                                else:
+                                    db.execute('DELETE FROM public.identity_shared_circles WHERE id = CAST(%s AS uuid) AND owner_id = %s', (circle_id, actor))
+                                    result = {'circleId': str(row['id']), 'status': 'deleted'}
+                                code = 200
+                    return self.reply(code, result)
+                # End Shared Circles - management v1
+
+                # Shared Circles - invitations v1
+                if u.path in (
+                    '/api/identity/shared-circles/invite',
+                    '/api/identity/shared-circles/invitations',
+                    '/api/identity/shared-circles/respond',
+                    '/api/identity/shared-circles/cancel-invitation'
+                ):
+                    if not all(os.environ.get(flag, 'false').lower() == 'true'
+                               for flag in ('PEOPLE_ENABLED', 'CIRCLES_ENABLED', 'SHARED_CIRCLES_ENABLED', 'NOTIFICATIONS_ENABLED')):
+                        return self.reply(404, {'error': 'Not found'})
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error': 'Not signed in'})
+                    actor = viewer['id']
+                    action = u.path.rsplit('/', 1)[-1]
+                    limit = 60 if action == 'invitations' else 30
+                    if not persistent_identity_rate_allowed('shared-circles:invite:' + action + ':' + str(actor), limit, 60 if action == 'invitations' else 3600):
+                        return self.reply(429, {'error': 'Please try again later'})
+                    data = self.read_identity_json()
+                    uuid_pattern = r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+                    if action == 'invitations':
+                        category = data.get('category', 'incoming')
+                        offset = data.get('offset', 0)
+                        if category not in ('incoming', 'outgoing') or type(offset) is not int or not 0 <= offset <= 1000000:
+                            return self.reply(400, {'error': 'Invalid invitation filter'})
+                        with connect() as db:
+                            current = find_identity_session(db, raw_token)
+                            if current is None or current['id'] != actor:
+                                return self.reply(401, {'error': 'Not signed in'})
+                            rows = db.execute(
+                                """SELECT m.id AS invitation_id,m.circle_id,c.name,m.invited_at,
+                                          i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection
+                                   FROM public.identity_shared_circle_members m
+                                   JOIN public.identity_shared_circles c ON c.id=m.circle_id
+                                   JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
+                                   JOIN public.identities i ON i.id=CASE WHEN %(category)s='incoming' THEN m.owner_id ELSE m.member_id END
+                                   WHERE m.status='pending'
+                                     AND ((%(category)s='incoming' AND m.member_id=%(actor)s)
+                                       OR (%(category)s='outgoing' AND m.owner_id=%(actor)s))
+                                     AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)
+                                       OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+                                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                       WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
+                                          OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))
+                                   ORDER BY m.invited_at DESC,m.id DESC LIMIT 51 OFFSET %(offset)s""",
+                                {'actor':actor,'category':category,'offset':offset}).fetchall()
+                            result = {'category':category,'items':[{'invitationId':str(r['invitation_id']),
+                                'circleId':str(r['circle_id']),'circleName':r['name'],'person':public_identity(r),
+                                'invitedAt':r['invited_at'].isoformat()} for r in rows[:50]],
+                                'hasMore':len(rows)>50,'nextOffset':offset+50 if len(rows)>50 else None}
+                        return self.reply(200,result)
+                    keys = ('circleId','connectionId') if action == 'invite' else ('invitationId',)
+                    if any(not isinstance(data.get(k),str) or not re.fullmatch(uuid_pattern,data[k]) for k in keys):
+                        return self.reply(400, {'error':'Invalid invitation details'})
+                    if action == 'respond' and data.get('decision') not in ('accept','decline'):
+                        return self.reply(400, {'error':'Invalid decision'})
+                    with connect() as db:
+                        # Discover only a connection or invitation the caller is entitled to address.
+                        if action == 'invite':
+                            row = db.execute("""SELECT id,requester_id,recipient_id FROM public.identity_connections
+                                WHERE id=CAST(%s AS uuid) AND status='accepted' AND (requester_id=%s OR recipient_id=%s)""",
+                                (data['connectionId'],actor,actor)).fetchone()
+                            if row is None:
+                                return self.reply(404, {'error':'Invitation unavailable'})
+                            owner = actor
+                            member = row['recipient_id'] if row['requester_id']==actor else row['requester_id']
+                            circle_id = data['circleId']
+                            connection_id = row['id']
+                        else:
+                            row = db.execute("""SELECT id,owner_id,member_id,circle_id,connection_id FROM public.identity_shared_circle_members
+                                WHERE id=CAST(%s AS uuid) AND status='pending'
+                                  AND ((%s='respond' AND member_id=%s) OR (%s='cancel-invitation' AND owner_id=%s))""",
+                                (data['invitationId'],action,actor,action,actor)).fetchone()
+                            if row is None:
+                                return self.reply(404, {'error':'Invitation unavailable'})
+                            owner,member,circle_id,connection_id = (row[k] for k in ('owner_id','member_id','circle_id','connection_id'))
+                        # Consistent lock order with People; owner lock serializes circle management.
+                        locked = db.execute('SELECT id FROM public.identities WHERE id IN (%s,%s) ORDER BY id FOR UPDATE',(owner,member)).fetchall()
+                        if len(locked)!=2 or lock_identity_session(db,raw_token,actor) is None:
+                            return self.reply(401, {'error':'Not signed in'})
+                        circle = db.execute('SELECT id FROM public.identity_shared_circles WHERE id=CAST(%s AS uuid) AND owner_id=%s FOR UPDATE',(circle_id,owner)).fetchone()
+                        connection = db.execute("""SELECT k.id FROM public.identity_connections k
+                            WHERE k.id=%s AND k.status='accepted'
+                              AND ((k.requester_id=%s AND k.recipient_id=%s) OR (k.requester_id=%s AND k.recipient_id=%s))
+                              AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                WHERE (b.blocker_id=%s AND b.blocked_id=%s) OR (b.blocker_id=%s AND b.blocked_id=%s)) FOR UPDATE OF k""",
+                            (connection_id,owner,member,member,owner,owner,member,member,owner)).fetchone()
+                        if circle is None or connection is None:
+                            return self.reply(404, {'error':'Invitation unavailable'})
+                        if action == 'invite':
+                            count = db.execute('SELECT count(*) AS n FROM public.identity_shared_circle_members WHERE circle_id=CAST(%s AS uuid)',(circle_id,)).fetchone()['n']
+                            if count>=100:
+                                return self.reply(409, {'error':'Circle invitation/member limit reached'})
+                            invitation = db.execute("""INSERT INTO public.identity_shared_circle_members(circle_id,owner_id,member_id,connection_id)
+                                VALUES (CAST(%s AS uuid),%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",(circle_id,owner,member,connection_id)).fetchone()
+                            if invitation is None:
+                                return self.reply(409, {'error':'Invitation unavailable'})
+                            result={'invitationId':str(invitation['id']),'circleId':str(circle_id),'status':'pending'}
+                            code=201
+                        else:
+                            if action == 'respond':
+                                status='accepted' if data['decision']=='accept' else 'declined'
+                                invitation=db.execute("""UPDATE public.identity_shared_circle_members SET status=%s,responded_at=now()
+                                    WHERE id=CAST(%s AS uuid) AND member_id=%s AND status='pending' RETURNING id""",(status,data['invitationId'],actor)).fetchone()
+                            else:
+                                status='canceled'
+                                invitation=db.execute("""DELETE FROM public.identity_shared_circle_members WHERE id=CAST(%s AS uuid)
+                                    AND owner_id=%s AND status='pending' RETURNING id""",(data['invitationId'],actor)).fetchone()
+                            if invitation is None:
+                                return self.reply(404, {'error':'Invitation unavailable'})
+                            result={'invitationId':str(invitation['id']),'circleId':str(circle_id),'status':status}
+                            code=200
+                    return self.reply(code,result)
+                # End Shared Circles - invitations v1
+
+                # Shared Circles - membership v1
+                if u.path in (
+                    '/api/identity/shared-circles/members',
+                    '/api/identity/shared-circles/leave',
+                    '/api/identity/shared-circles/remove-member'
+                ):
+                    if not all(os.environ.get(flag, 'false').lower() == 'true'
+                               for flag in ('PEOPLE_ENABLED', 'CIRCLES_ENABLED', 'SHARED_CIRCLES_ENABLED', 'NOTIFICATIONS_ENABLED')):
+                        return self.reply(404, {'error': 'Not found'})
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db, raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error': 'Not signed in'})
+                    actor = viewer['id']
+                    action = u.path.rsplit('/', 1)[-1]
+                    if not persistent_identity_rate_allowed('shared-circles:members:' + ('list:' if action == 'members' else 'write:') + str(actor), 120 if action == 'members' else 60, 60 if action == 'members' else 3600):
+                        return self.reply(429, {'error': 'Please try again later'})
+                    data = self.read_identity_json()
+                    keys = ('circleId', 'membershipId') if action == 'remove-member' else ('circleId',)
+                    if any(not isinstance(data.get(k), str) or not re.fullmatch(
+                        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', data[k]) for k in keys):
+                        return self.reply(400, {'error': 'Invalid circle membership details'})
+                    circle_id = data['circleId']
+                    with connect() as db:
+                        if action == 'members':
+                            offset = data.get('offset', 0)
+                            if type(offset) is not int or not 0 <= offset <= 1000000:
+                                return self.reply(400, {'error': 'Invalid offset'})
+                            current = find_identity_session(db, raw_token)
+                            if current is None or current['id'] != actor:
+                                return self.reply(401, {'error': 'Not signed in'})
+                            # One snapshot for authorization, roster and visible count.
+                            result_row = db.execute(
+                                """WITH valid_members AS (
+                                    SELECT m.id, m.member_id, m.owner_id, m.circle_id, m.muted
+                                    FROM public.identity_shared_circle_members m
+                                    JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
+                                    WHERE m.circle_id=CAST(%(circle)s AS uuid) AND m.status='accepted'
+                                      AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)
+                                        OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+                                      AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                        WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
+                                           OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))
+                                ), authorized AS (
+                                    SELECT c.id,c.owner_id,c.name,c.appearance_icon,c.appearance_color,
+                                           CASE WHEN c.owner_id=%(actor)s THEN 'owner' ELSE 'member' END AS role,
+                                           CASE WHEN c.owner_id=%(actor)s THEN c.owner_muted ELSE COALESCE((SELECT v.muted FROM valid_members v WHERE v.member_id=%(actor)s AND v.owner_id=c.owner_id),false) END AS muted
+                                    FROM public.identity_shared_circles c
+                                    WHERE c.id=CAST(%(circle)s AS uuid)
+                                      AND (c.owner_id=%(actor)s OR EXISTS (
+                                        SELECT 1 FROM valid_members v WHERE v.member_id=%(actor)s AND v.owner_id=c.owner_id))
+                                ), candidates AS (
+                                    SELECT a.owner_id AS person_id,NULL::uuid AS membership_id,'owner' AS role
+                                    FROM authorized a
+                                    UNION ALL
+                                    SELECT v.member_id,v.id,'member' FROM valid_members v JOIN authorized a ON a.id=v.circle_id
+                                ), visible AS (
+                                    SELECT i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,
+                                           p.role, CASE WHEN a.role='owner' THEN p.membership_id ELSE NULL END AS membership_id,
+                                           k.id AS connection_id, (p.person_id=%(actor)s) AS is_self
+                                    FROM candidates p CROSS JOIN authorized a
+                                    JOIN public.identities i ON i.id=p.person_id
+                                    LEFT JOIN public.identity_connections k ON k.status='accepted'
+                                      AND ((k.requester_id=%(actor)s AND k.recipient_id=p.person_id)
+                                        OR (k.recipient_id=%(actor)s AND k.requester_id=p.person_id))
+                                    WHERE (p.person_id=%(actor)s OR k.id IS NOT NULL)
+                                      AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                        WHERE (b.blocker_id=%(actor)s AND b.blocked_id=p.person_id)
+                                           OR (b.blocker_id=p.person_id AND b.blocked_id=%(actor)s))
+                                ), page AS (
+                                    SELECT * FROM visible ORDER BY (role='owner') DESC, lower(display_name),id LIMIT 51 OFFSET %(offset)s
+                                ) SELECT a.id,a.name,a.role,a.muted,a.appearance_icon,a.appearance_color,(SELECT count(*) FROM visible) AS visible_count,
+                                  COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY (p.role='owner') DESC,lower(p.display_name),p.id) FROM page p),'[]'::jsonb) AS items
+                                FROM authorized a""", {'circle':circle_id,'actor':actor,'offset':offset}).fetchone()
+                            if result_row is None:
+                                return self.reply(404, {'error': 'Circle unavailable'})
+                            rows = result_row['items']
+                            result = {'circleId':str(result_row['id']), 'circleName':result_row['name'], 'role':result_row['role'],
+                                      'visibleMemberCount':result_row['visible_count'], 'muted':result_row['muted'], 'icon':result_row['appearance_icon'], 'color':result_row['appearance_color'],
+                                      'items':[{'person':public_identity(row),'role':row['role'], 'isSelf':row['is_self'],
+                                                'membershipId':row['membership_id'], 'connectionId':row['connection_id']}
+                                               for row in rows[:50]], 'hasMore':len(rows)>50,
+                                      'nextOffset':offset+50 if len(rows)>50 else None}
+                        else:
+                            # Only a member may leave their own accepted membership. Only the owner may remove another.
+                            if action == 'leave':
+                                row = db.execute("""SELECT id,owner_id,member_id,connection_id FROM public.identity_shared_circle_members
+                                    WHERE circle_id=CAST(%s AS uuid) AND member_id=%s AND status='accepted'""", (circle_id,actor)).fetchone()
+                            else:
+                                row = db.execute("""SELECT id,owner_id,member_id,connection_id FROM public.identity_shared_circle_members
+                                    WHERE circle_id=CAST(%s AS uuid) AND id=CAST(%s AS uuid) AND owner_id=%s AND status='accepted'""",
+                                    (circle_id,data['membershipId'],actor)).fetchone()
+                            if row is None:
+                                return self.reply(404, {'error': 'Membership unavailable'})
+                            owner,member = row['owner_id'],row['member_id']
+                            locked = db.execute('SELECT id FROM public.identities WHERE id IN (%s,%s) ORDER BY id FOR UPDATE', (owner,member)).fetchall()
+                            if len(locked)!=2 or lock_identity_session(db,raw_token,actor) is None:
+                                return self.reply(401, {'error': 'Not signed in'})
+                            circle = db.execute('SELECT id FROM public.identity_shared_circles WHERE id=CAST(%s AS uuid) AND owner_id=%s FOR UPDATE',(circle_id,owner)).fetchone()
+                            if circle is None:
+                                return self.reply(404, {'error': 'Membership unavailable'})
+                            # Recheck the original row after locking; never delete a later reinvitation.
+                            removed = db.execute("""DELETE FROM public.identity_shared_circle_members
+                                WHERE id=%s AND circle_id=CAST(%s AS uuid) AND owner_id=%s AND member_id=%s
+                                  AND connection_id=%s AND status='accepted' RETURNING id""",
+                                (row['id'],circle_id,owner,member,row['connection_id'])).fetchone()
+                            if removed is None:
+                                return self.reply(404, {'error':'Membership unavailable'})
+                            result = {'circleId':str(circle['id']), 'status':'left' if action=='leave' else 'removed'}
+                    return self.reply(200,result)
+                # End Shared Circles - membership v1
+
+                # Shared Circles - personal mute v1
+                if u.path == '/api/identity/shared-circles/mute':
+                    if not all(os.environ.get(flag, 'false').lower() == 'true'
+                               for flag in ('PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED','NOTIFICATIONS_ENABLED')):
+                        return self.reply(404, {'error':'Not found'})
+                    raw_token = self.identity_session_token()
+                    with connect() as db:
+                        viewer = find_identity_session(db,raw_token)
+                    if viewer is None:
+                        return self.reply(401, {'error':'Not signed in'})
+                    actor = viewer['id']
+                    if not persistent_identity_rate_allowed('shared-circles:mute:'+str(actor),60,60):
+                        return self.reply(429, {'error':'Please try again later'})
+                    data = self.read_identity_json()
+                    circle_id, muted = data.get('circleId'), data.get('muted')
+                    if type(muted) is not bool or not isinstance(circle_id,str) or not re.fullmatch(
+                        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',circle_id):
+                        return self.reply(400, {'error':'Invalid mute preference'})
+                    with connect() as db:
+                        # Discover a circle only if the caller is its owner or accepted member.
+                        row = db.execute("""SELECT c.owner_id FROM public.identity_shared_circles c
+                            WHERE c.id=CAST(%s AS uuid) AND (c.owner_id=%s OR EXISTS (
+                                SELECT 1 FROM public.identity_shared_circle_members m
+                                WHERE m.circle_id=c.id AND m.member_id=%s AND m.status='accepted'))""",(circle_id,actor,actor)).fetchone()
+                        if row is None:
+                            return self.reply(404, {'error':'Circle unavailable'})
+                        owner = row['owner_id']
+                        # Match invitation and removal lock ordering, then recheck access.
+                        locked = db.execute('SELECT id FROM public.identities WHERE id IN (%s,%s) ORDER BY id FOR UPDATE',(owner,actor)).fetchall()
+                        if len(locked)!=(1 if owner==actor else 2) or lock_identity_session(db,raw_token,actor) is None:
+                            return self.reply(401, {'error':'Not signed in'})
+                        circle = db.execute('SELECT id FROM public.identity_shared_circles WHERE id=CAST(%s AS uuid) AND owner_id=%s FOR UPDATE',(circle_id,owner)).fetchone()
+                        if circle is None:
+                            return self.reply(404, {'error':'Circle unavailable'})
+                        if actor==owner:
+                            row = db.execute('UPDATE public.identity_shared_circles SET owner_muted=%s WHERE id=%s AND owner_id=%s RETURNING owner_muted AS muted',(muted,circle['id'],actor)).fetchone()
+                        else:
+                            row = db.execute("""UPDATE public.identity_shared_circle_members m SET muted=%s
+                                FROM public.identity_connections k
+                                WHERE m.circle_id=%s AND m.owner_id=%s AND m.member_id=%s AND m.status='accepted'
+                                  AND k.id=m.connection_id AND k.status='accepted'
+                                  AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)
+                                    OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+                                  AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+                                    WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
+                                       OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))
+                                RETURNING m.muted""",(muted,circle['id'],owner,actor)).fetchone()
+                        if row is None:
+                            return self.reply(404, {'error':'Circle unavailable'})
+                        result = {'circleId':str(circle['id']),'muted':row['muted']}
+                    return self.reply(200,result)
+                # End Shared Circles - personal mute v1
+
+
+
+
+
 
                 if u.path == '/api/identity/register':
                     if not IDENTITY_REGISTRATION_ENABLED:
