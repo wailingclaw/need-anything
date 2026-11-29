@@ -230,9 +230,9 @@ def validate_identity_password(password):
     if not isinstance(password, str):
         raise ValueError('Invalid password')
 
-    if not 15 <= len(password) <= 128:
+    if not 8 <= len(password) <= 128:
         raise ValueError(
-            'Password must contain 15 to 128 characters'
+            'Password must contain 8 to 128 characters'
         )
 
     try:
