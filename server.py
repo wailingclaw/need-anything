@@ -207,6 +207,9 @@ def init():
             db.execute('SELECT 1 FROM public.identity_sessions LIMIT 1')
             db.execute('SELECT 1 FROM public.identity_recovery LIMIT 1')
             db.execute('SELECT 1 FROM public.identity_rate_limits LIMIT 1')
+    if ACCOUNT_PUSH_ENABLED:
+        with connect() as db: db.execute("SELECT 1 FROM public.identity_push_devices LIMIT 1")
+        start_account_push()
 def token():
     return secrets.token_urlsafe(24)
 # Private identity helpers
@@ -1055,6 +1058,123 @@ class PushRequestSession(requests.Session):
         kwargs['timeout'] = (5, 10)
 
         return super().request(method, url, **kwargs)
+
+# Account device push: no user content or list keys in lock-screen payloads.
+ACCOUNT_PUSH_ENABLED = os.environ.get('ACCOUNT_PUSH_ENABLED','false').lower()=='true'
+ACCOUNT_PUSH_VISIBILITY = "WITH visible AS (\n                                  SELECT n.id, n.kind, n.connection_id, n.created_at, n.read_at,\n                                         NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,\n                                         NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,\n                                         i.id AS actor_id, i.username, i.display_name,\n                                         i.emblem, i.emblem_color, i.emblem_collection, NULL::uuid AS quick_ask_recipient_id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identities i ON i.id = n.actor_id\n                                  JOIN public.identity_connections c ON c.id = n.connection_id\n                                  WHERE n.recipient_id = %s\n                                    AND ((n.kind = 'connection_request' AND c.status = 'pending'\n                                          AND c.recipient_id = n.recipient_id AND c.requester_id = n.actor_id)\n                                      OR (n.kind = 'connection_accepted' AND c.status = 'accepted'\n                                          AND c.requester_id = n.recipient_id AND c.recipient_id = n.actor_id))\n                                    AND NOT EXISTS (\n                                      SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id = n.recipient_id AND b.blocked_id = n.actor_id)\n                                         OR (b.blocker_id = n.actor_id AND b.blocked_id = n.recipient_id)\n                                    )\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,\n                                         i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id\n                                  JOIN public.identity_shared_circles c ON c.id=m.circle_id\n                                  JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='circle_invitation' AND m.status='pending' AND n.recipient_id=m.member_id AND n.actor_id=m.owner_id)\n                                      OR (n.kind='circle_accepted' AND m.status='accepted' AND n.recipient_id=m.owner_id AND n.actor_id=m.member_id))\n                                    AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)\n                                      OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)\n                                         OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id\n                                  JOIN public.lists l ON l.id=v.list_id\n                                  JOIN public.identity_connections k ON k.id=v.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s AND v.expires_at>now()\n                                    AND ((n.kind='list_invitation' AND v.status IN ('pending','accepted') AND n.recipient_id=v.recipient_id AND n.actor_id=v.sender_id)\n                                      OR (n.kind='list_accepted' AND v.status='accepted' AND n.recipient_id=v.sender_id AND n.actor_id=v.recipient_id))\n                                    AND ((k.requester_id=v.sender_id AND k.recipient_id=v.recipient_id) OR (k.recipient_id=v.sender_id AND k.requester_id=v.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,r.id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id\n                                  JOIN public.identity_quick_asks a ON a.id=r.ask_id\n                                  JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now() AND r.status='pending')\n                                      OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no'))\n                                      OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))\n                                    AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))\n                                    AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))\n                                ) SELECT kind FROM visible WHERE id=%s AND read_at IS NULL"
+ACCOUNT_PUSH_PREFS = {'connection_request':'connection_requests','connection_accepted':'connection_accepted','circle_invitation':'circle_invitations','circle_accepted':'circle_accepted','quick_ask_request':'quick_ask_requests','quick_ask_response':'quick_ask_responses','quick_ask_completed':'quick_ask_completed','list_invitation':'list_invitations','list_accepted':'list_accepted'}
+_account_push_thread = None
+
+def account_push_ready():
+    return ACCOUNT_PUSH_ENABLED and all(os.environ.get(k) for k in ('VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_CONTACT_EMAIL'))
+
+def account_push_api(handler,action):
+    if not ACCOUNT_PUSH_ENABLED or not IDENTITY_ENABLED:
+        return handler.reply(404,{'error':'Not found'})
+    raw=handler.identity_session_token()
+    with connect() as db:
+        viewer=find_identity_session(db,raw)
+    if not viewer: return handler.reply(401,{'error':'Not signed in'})
+    if not persistent_identity_rate_allowed('account-push:'+str(viewer['id']),30,60):
+        return handler.reply(429,{'error':'Please try again later'})
+    data=handler.read_identity_json()
+    if data.get('accountId')!=str(viewer['id']): return handler.reply(409,{'error':'Account changed'})
+    with connect() as db:
+        session=lock_identity_session(db,raw,viewer['id'])
+        if not session: return handler.reply(401,{'error':'Not signed in'})
+        sid=session['id']
+        if action=='enable':
+            if not account_push_ready(): return handler.reply(503,{'error':'Device push is not configured'})
+            sub=data.get('subscription'); lang=data.get('language')
+            if not isinstance(sub,dict) or lang not in ('en','es') or not valid_push_endpoint(sub.get('endpoint')):
+                return handler.reply(400,{'error':'Invalid subscription'})
+            keys=sub.get('keys'); endpoint=sub['endpoint']
+            if len(endpoint)>1500 or not isinstance(keys,dict): return handler.reply(400,{'error':'Invalid subscription'})
+            for key,size in (('p256dh',65),('auth',16)):
+                value=keys.get(key)
+                if not isinstance(value,str) or not re.fullmatch(r'[A-Za-z0-9_-]+={0,2}',value) or len(value)>100:
+                    return handler.reply(400,{'error':'Invalid subscription key'})
+                try: decoded=base64.urlsafe_b64decode(value+'='*((-len(value))%4))
+                except Exception: return handler.reply(400,{'error':'Invalid subscription key'})
+                if len(decoded)!=size or (key=='p256dh' and decoded[0]!=4): return handler.reply(400,{'error':'Invalid subscription key'})
+            sub={'endpoint':endpoint,'keys':{'p256dh':keys['p256dh'],'auth':keys['auth']}}
+            digest=hashlib.sha256(endpoint.encode()).hexdigest()
+            # Only the holder of the original subscription keys can transfer its endpoint.
+            row=db.execute("INSERT INTO public.identity_push_devices(endpoint_hash,session_id,subscription,language) VALUES(%s,%s,%s::jsonb,%s) ON CONFLICT(endpoint_hash) DO UPDATE SET session_id=excluded.session_id,language=excluded.language,enrolled_at=CASE WHEN identity_push_devices.session_id=excluded.session_id THEN identity_push_devices.enrolled_at ELSE clock_timestamp() END WHERE identity_push_devices.subscription=excluded.subscription RETURNING endpoint_hash",(digest,sid,json.dumps(sub),lang)).fetchone()
+            if not row: return handler.reply(409,{'error':'Subscription conflict'})
+            db.execute('DELETE FROM public.identity_push_devices WHERE session_id=%s AND endpoint_hash<>%s',(sid,digest))
+        elif action=='disable':
+            db.execute('DELETE FROM public.identity_push_devices WHERE session_id=%s',(sid,))
+        elif action=='language':
+            if data.get('language') not in ('en','es'): return handler.reply(400,{'error':'Invalid language'})
+            db.execute('UPDATE public.identity_push_devices SET language=%s WHERE session_id=%s',(data['language'],sid))
+        elif action!='status': return handler.reply(404,{'error':'Not found'})
+        enabled=bool(db.execute('SELECT 1 FROM public.identity_push_devices WHERE session_id=%s LIMIT 1',(sid,)).fetchone())
+    return handler.reply(200,{'enabled':enabled,'configured':bool(account_push_ready())})
+
+def account_push_batch():
+    if not account_push_ready() or os.environ.get('NOTIFICATIONS_ENABLED','false').lower()!='true' or os.environ.get('PEOPLE_ENABLED','false').lower()!='true': return
+    from pywebpush import webpush, WebPushException
+    # Only new, unread events after opt-in. Claim before network I/O; no duplicate retries.
+    with connect() as db:
+        rows=db.execute("""SELECT n.id AS notification_id,n.kind,n.recipient_id,d.endpoint_hash,d.session_id
+          FROM public.identity_notifications n JOIN public.identity_sessions s ON s.identity_id=n.recipient_id
+          JOIN public.identity_push_devices d ON d.session_id=s.id
+          WHERE s.revoked_at IS NULL AND s.expires_at>now() AND n.read_at IS NULL
+            AND n.created_at>=d.enrolled_at AND n.created_at>now()-interval '5 minutes'
+            AND NOT EXISTS(SELECT 1 FROM public.identity_push_attempts a WHERE a.notification_id=n.id AND a.endpoint_hash=d.endpoint_hash)
+          ORDER BY n.created_at LIMIT 30""").fetchall()
+    for row in rows:
+        with connect() as db:
+            device=db.execute('SELECT d.subscription,d.language FROM public.identity_push_devices d JOIN public.identity_sessions s ON s.id=d.session_id WHERE d.endpoint_hash=%s AND d.session_id=%s AND s.identity_id=%s AND s.revoked_at IS NULL AND s.expires_at>now() FOR UPDATE OF d',(row['endpoint_hash'],row['session_id'],row['recipient_id'])).fetchone()
+            if not device: continue
+            owner=row['recipient_id']
+            flags=lambda *names: all(os.environ.get(n,'false').lower()=='true' for n in names)
+            visible=db.execute(ACCOUNT_PUSH_VISIBILITY,(owner,flags('CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED'),owner,os.environ.get('LIST_INVITATIONS_ENABLED','true').lower()=='true',owner,flags('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED'),owner,row['notification_id'])).fetchone()
+            claim=db.execute('INSERT INTO public.identity_push_attempts(notification_id,endpoint_hash) SELECT id,%s FROM public.identity_notifications WHERE id=%s ON CONFLICT DO NOTHING RETURNING notification_id',(row['endpoint_hash'],row['notification_id'])).fetchone()
+            if not claim or not visible: continue
+            # Circle-specific mute applies to circle-originated Quick Ask and accepted circle notices.
+            muted=db.execute("""SELECT 1 FROM public.identity_notifications n
+                LEFT JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id
+                LEFT JOIN public.identity_quick_asks a ON a.id=r.ask_id
+                LEFT JOIN public.identity_shared_circle_members invite ON invite.id=n.shared_invitation_id
+                JOIN public.identity_shared_circles c ON c.id=COALESCE(a.shared_circle_id,invite.circle_id)
+                WHERE n.id=%s AND ((c.owner_id=%s AND c.owner_muted) OR EXISTS(SELECT 1 FROM public.identity_shared_circle_members m WHERE m.circle_id=c.id AND m.member_id=%s AND m.status='accepted' AND m.muted))""",(row['notification_id'],owner,owner)).fetchone()
+            if muted: continue
+            pref=ACCOUNT_PUSH_PREFS.get(visible['kind'])
+            if pref:
+                # Column name is from the constant allowlist above, never user input.
+                p=db.execute('SELECT '+pref+' AS enabled FROM public.identity_notification_preferences WHERE identity_id=%s',(owner,)).fetchone()
+                if p and not p['enabled']: continue
+        try:
+            sub=device['subscription']
+            if not valid_push_endpoint(sub.get('endpoint')): continue
+            body='Tienes una nueva notificación.' if device['language']=='es' else 'You have a new notification.'
+            with PushRequestSession() as session:
+                webpush(subscription_info=sub,data=json.dumps({'title':'Need Anything?','body':body,'url':'/'}),vapid_private_key=os.environ['VAPID_PRIVATE_KEY'],vapid_claims={'sub':'mailto:'+os.environ['VAPID_CONTACT_EMAIL']},ttl=120,timeout=10,requests_session=session)
+        except WebPushException as exc:
+            if getattr(getattr(exc,'response',None),'status_code',None) in (404,410):
+                with connect() as db: db.execute('DELETE FROM public.identity_push_devices WHERE endpoint_hash=%s AND session_id=%s',(row['endpoint_hash'],row['session_id']))
+            else: logging.warning('Account push delivery failed: %s',type(exc).__name__)
+        except Exception as exc: logging.warning('Account push error: %s',type(exc).__name__)
+
+def account_push_worker():
+    while True:
+        try:
+            if DB_POOL.closed: return
+            account_push_batch()
+            with connect() as db:
+                db.execute("DELETE FROM public.identity_push_devices d USING public.identity_sessions s WHERE d.session_id=s.id AND (s.revoked_at IS NOT NULL OR s.expires_at<=now())")
+                db.execute("DELETE FROM public.identity_push_attempts WHERE attempted_at<now()-interval '1 day'")
+        except Exception as exc: logging.warning('Account push worker: %s',type(exc).__name__)
+        time.sleep(8)
+
+def start_account_push():
+    global _account_push_thread
+    if account_push_ready() and _account_push_thread is None:
+        _account_push_thread=threading.Thread(target=account_push_worker,daemon=True,name='account-push')
+        _account_push_thread.start()
+
 def send_push(
     list_id,
     initiator_endpoint,
@@ -1808,6 +1928,9 @@ class Handler(SimpleHTTPRequestHandler):
                         'error': 'Too many requests. Try again shortly.'
                     })
 
+
+                if u.path in tuple('/api/identity/account-push/'+a for a in ('status','enable','disable','language')):
+                    return account_push_api(self,u.path.rsplit('/',1)[-1])
 
                 if u.path in tuple("/api/identity/quick-ask/"+a for a in ("send","list","respond","close")):
                     return qa_api(self,u.path.rsplit("/",1)[-1])
@@ -3139,7 +3262,7 @@ class Handler(SimpleHTTPRequestHandler):
                         'quickAskRequests': 'quick_ask_requests',
                         'quickAskResponses': 'quick_ask_responses',
                         'quickAskCompleted': 'quick_ask_completed',
-                        'showPreviews': 'show_previews'
+                        'showPreviews': 'show_previews', 'listInvitations': 'list_invitations', 'listAccepted': 'list_accepted'
                     }
                     with connect() as db:
                         if action in ('read', 'read-all', 'preferences/save'):
@@ -3280,8 +3403,8 @@ class Handler(SimpleHTTPRequestHandler):
                                     """INSERT INTO public.identity_notification_preferences
                                        (identity_id, connection_requests, connection_accepted,
                                         circle_invitations, circle_accepted, quick_ask_requests,
-                                        quick_ask_responses, quick_ask_completed, show_previews)
-                                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                                        quick_ask_responses, quick_ask_completed, show_previews, list_invitations, list_accepted)
+                                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                                        ON CONFLICT (identity_id) DO UPDATE SET
                                          connection_requests = EXCLUDED.connection_requests,
                                          connection_accepted = EXCLUDED.connection_accepted,
@@ -3291,6 +3414,7 @@ class Handler(SimpleHTTPRequestHandler):
                                          quick_ask_responses = EXCLUDED.quick_ask_responses,
                                          quick_ask_completed = EXCLUDED.quick_ask_completed,
                                          show_previews = EXCLUDED.show_previews,
+                                         list_invitations = EXCLUDED.list_invitations, list_accepted = EXCLUDED.list_accepted,
                                          updated_at = now()""",
                                     (owner, *(data[k] for k in fields))
                                 )
