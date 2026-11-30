@@ -1151,7 +1151,7 @@ def account_push_batch():
             if not valid_push_endpoint(sub.get('endpoint')): continue
             body='Tienes una nueva notificación.' if device['language']=='es' else 'You have a new notification.'
             with PushRequestSession() as session:
-                webpush(subscription_info=sub,data=json.dumps({'title':'Need Anything?','body':body,'url':'/'}),vapid_private_key=os.environ['VAPID_PRIVATE_KEY'],vapid_claims={'sub':'mailto:'+os.environ['VAPID_CONTACT_EMAIL']},ttl=120,timeout=10,requests_session=session)
+                webpush(subscription_info=sub,data=json.dumps({'title':'WhatNeed?','body':body,'url':'/'}),vapid_private_key=os.environ['VAPID_PRIVATE_KEY'],vapid_claims={'sub':'mailto:'+os.environ['VAPID_CONTACT_EMAIL']},ttl=120,timeout=10,requests_session=session)
         except WebPushException as exc:
             if getattr(getattr(exc,'response',None),'status_code',None) in (404,410):
                 with connect() as db: db.execute('DELETE FROM public.identity_push_devices WHERE endpoint_hash=%s AND session_id=%s',(row['endpoint_hash'],row['session_id']))
@@ -1236,7 +1236,7 @@ def send_push(
                 webpush(
                     subscription_info=subscription,
                     data=json.dumps({
-                        'title': 'Need Anything?',
+                        'title': 'WhatNeed?',
                         'body': body,
                         'url': url
                     }),
@@ -1710,6 +1710,10 @@ class Handler(SimpleHTTPRequestHandler):
             raise ValueError('Invalid request size')
         return json.loads(self.rfile.read(n))
     def do_HEAD(self):
+        path = urlparse(self.path).path
+        if path in ('/', '/index.html', '/whatneed-180.png', '/whatneed-192.png', '/whatneed-512.png'):
+            self.path = '/index.html' if path == '/' else path
+            return super().do_HEAD()
         self.send_response(405)
         self.send_header('Allow', 'GET, POST')
         self.send_header('Content-Length', '0')
@@ -1899,11 +1903,11 @@ class Handler(SimpleHTTPRequestHandler):
             '/', '/index.html', '/sw.js',
             '/manifest.webmanifest', '/icon.svg',
             '/needanything-logo.png',
-'/whatneed-pearl.png',
-'/whatneed-gold.png',
-'/whatneed-180.png',
-'/whatneed-192.png',
-'/whatneed-512.png'
+            '/whatneed-pearl.png',
+            '/whatneed-gold.png',
+            '/whatneed-180.png',
+            '/whatneed-192.png',
+            '/whatneed-512.png'
         }
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})

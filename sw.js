@@ -7,10 +7,10 @@ self.addEventListener('push', event => {
 
   event.waitUntil(
     self.registration.showNotification(
-      data.title || 'Need Anything?',
+      data.title || 'WhatNeed?',
       {
         body: data.body || 'Your list has an update',
-        icon: '/needanything-logo.png',
+        icon: '/whatneed-192.png',
         badge: '/icon.svg',
         data: {
           url: data.url || '/'
