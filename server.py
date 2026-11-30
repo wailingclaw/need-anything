@@ -1898,7 +1898,12 @@ class Handler(SimpleHTTPRequestHandler):
 
             '/', '/index.html', '/sw.js',
             '/manifest.webmanifest', '/icon.svg',
-            '/needanything-logo.png'
+            '/needanything-logo.png',
+'/whatneed-pearl.png',
+'/whatneed-gold.png',
+'/whatneed-180.png',
+'/whatneed-192.png',
+'/whatneed-512.png'
         }
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
