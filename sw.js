@@ -7,7 +7,7 @@ self.addEventListener('push', event => {
 
   event.waitUntil(
     self.registration.showNotification(
-      data.title || 'WhatNeed?',
+      data.title || 'WutNeed?',
       {
         body: data.body || 'Your list has an update',
         icon: '/whatneed-192.png',
@@ -15,7 +15,7 @@ self.addEventListener('push', event => {
         data: {
           url: data.url || '/'
         },
-        tag: 'need-anything-' + Date.now()
+        tag: typeof data.tag === 'string' ? data.tag.slice(0,128) : 'need-anything-' + Date.now()
       }
     )
   );
