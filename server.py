@@ -1485,6 +1485,9 @@ def qa_api(handler, action):
             if current is None or current['id']!=actor:
                 return handler.reply(401,{'error':'Not signed in'})
             if action=='send':
+                minutes=data.get('replyMinutes')
+                if minutes is not None and (type(minutes) is not int or minutes not in (5,15,30)):
+                    raise ValueError('Choose 5, 15 or 30 minutes')
                 category=data.get('category')
                 if category not in ('groceries','food_drinks','shopping','errands','other'):
                     raise ValueError('Choose a category')
@@ -1526,6 +1529,8 @@ def qa_api(handler, action):
                 if count>=20: return handler.reply(409,{'error':'Complete or cancel an open Quick Ask first'})
                 ask=db.execute('''INSERT INTO public.identity_quick_asks(sender_id,category,message,target_kind,shared_circle_id)
                     VALUES(%s,%s,%s,%s,%s) RETURNING id,expires_at''',(actor,category,message,'shared_circle' if circle_id else 'people',circle_id)).fetchone()
+                if minutes is not None:
+                    ask=db.execute("UPDATE public.identity_quick_asks SET expires_at=clock_timestamp()+(%s * interval '1 minute') WHERE id=%s RETURNING id,expires_at",(minutes,ask['id'])).fetchone()
                 for c in eligible:
                     recipient=db.execute('INSERT INTO public.identity_quick_ask_recipients(ask_id,sender_id,recipient_id,connection_id) VALUES(%s,%s,%s,%s) RETURNING id',(ask['id'],actor,c['person_id'],c['id'])).fetchone()
                     qa_notify(db,recipient['id'],'quick_ask_request')
@@ -1552,7 +1557,7 @@ def qa_api(handler, action):
                         cid=r['shared_circle_id']
                         if cid not in circles: circles[cid]=qa_circle_people(db,cid)[1]
                         if not {r['sender_id'],r['recipient_id']} <= circles[cid]: continue
-                    items.append({'askId':str(r['id']),'recipientId':str(r['recipient_row']),'category':r['category'],'message':r['message'],'status':'expired' if r['status']=='open' and r['expired'] else r['status'],'response':r['response'],'responseText':r['response_text'],'username':r['sender'] if direction=='received' else r['recipient'],'createdAt':r['created_at'].isoformat()})
+                    items.append({'askId':str(r['id']),'recipientId':str(r['recipient_row']),'category':r['category'],'message':r['message'],'status':'expired' if r['status']=='open' and r['expired'] else r['status'],'response':r['response'],'responseText':r['response_text'],'username':r['sender'] if direction=='received' else r['recipient'],'createdAt':r['created_at'].isoformat(),'expiresAt':r['expires_at'].isoformat()})
                 result={'items':items,'nextOffset':offset+50 if len(rows)>50 else None}
             elif action=='respond':
                 rid=qa_uuid(data.get('recipientId')); decision=data.get('decision')
