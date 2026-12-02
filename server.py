@@ -311,13 +311,15 @@ def verify_identity_password(password_hash, password):
     finally:
         IDENTITY_HASH_SLOTS.release()
 def public_identity(row):
+    # Preserve stored legacy choices without serving the retired collection.
+    retired = row['emblem_collection'] == 'artwork'
     return {
         'id': str(row['id']),
         'username': row['username'],
-        'displayName': row['display_name'],
-        'emblem': row['emblem'],
-        'emblemColor': row['emblem_color'],
-        'emblemCollection': row['emblem_collection']
+        'displayName': row['username'],  # Legacy response key; never expose the old display name.
+        'emblem': 'initials' if retired else row['emblem'],
+        'emblemColor': 'sand' if retired else row['emblem_color'],
+        'emblemCollection': 'nature' if retired else row['emblem_collection']
     }
 
 # Private identity rate limiting
@@ -440,8 +442,8 @@ def register_identity(username, display_name, password):
         identity = db.execute(
             '''
             INSERT INTO public.identities
-                (username, display_name, password_hash)
-            VALUES (%s, %s, %s)
+                (username, display_name, password_hash, emblem, emblem_collection, emblem_color)
+            VALUES (%s, %s, %s, 'initials', 'nature', 'sand')
             ON CONFLICT (username) DO NOTHING
             RETURNING *
             ''',
@@ -648,10 +650,7 @@ def recover_identity(username, recovery_key, new_password):
 # Private identity personalization
 
 def update_identity_profile(raw_token, data):
-    display_name = validate_display_name(
-        data.get('displayName')
-    )
-
+    # Public identity is the authenticated username, not a client-supplied name.
     emblem = data.get('emblem')
     collection = data.get('emblemCollection')
     color = data.get('emblemColor')
@@ -727,7 +726,7 @@ def update_identity_profile(raw_token, data):
             RETURNING *
             ''',
             (
-                display_name,
+                current['username'],
                 emblem,
                 color,
                 collection,
@@ -1541,6 +1540,45 @@ def qa_notify(db, recipient_row_id, kind):
       ON CONFLICT DO NOTHING""", {'response':response,'kind':kind,'rid':recipient_row_id})
 
 
+class QASelectionError(Exception):
+    def __init__(self, status, message):
+        self.status, self.message = status, message
+
+
+def qa_connected_plan(db, actor, ids, circle_ids):
+    """Resolve only accepted, unblocked connections; retain original group scope."""
+    connections = qa_connections(db, actor)
+    direct = [c for c in connections if str(c['id']) in ids]
+    if len(direct) != len(ids):
+        raise QASelectionError(409, 'A connection is no longer available')
+    scopes = [(None, direct)] if direct else []
+    owners = []
+    for cid in sorted(circle_ids):
+        circle, members = qa_circle_people(db, cid)
+        if circle is None or actor not in members:
+            raise QASelectionError(404, 'Group unavailable')
+        eligible = [c for c in connections if c['person_id'] in members]
+        if not eligible:
+            raise QASelectionError(409, 'A selected group has no eligible connected people')
+        owners.append(circle['owner_id'])
+        scopes.append((cid, eligible))
+    # Explicitly selected people take precedence; otherwise assign to the first
+    # sorted group. Each recipient keeps one valid scope and receives one message.
+    seen = set()
+    batches = []
+    for cid, rows in scopes:
+        unique = []
+        for row in rows:
+            if row['person_id'] not in seen:
+                seen.add(row['person_id'])
+                unique.append(row)
+        if unique:
+            batches.append((cid, unique))
+    if not seen or len(seen) > 50:
+        raise QASelectionError(409, 'Choose between 1 and 50 eligible recipients')
+    return scopes, owners, batches
+
+
 def qa_api(handler, action):
     if not all(os.environ.get(f,'false').lower()=='true' for f in ('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')):
         return handler.reply(404, {'error':'Not found'})
@@ -1550,7 +1588,8 @@ def qa_api(handler, action):
     if viewer is None:
         return handler.reply(401,{'error':'Not signed in'})
     actor=viewer['id']
-    if not persistent_identity_rate_allowed('quick-ask:'+action+':'+str(actor), 10 if action=='send' else 60, 3600 if action=='send' else 60):
+    rate_action = 'send' if action == 'send-connected' else action
+    if not persistent_identity_rate_allowed('quick-ask:'+rate_action+':'+str(actor), 10 if rate_action=='send' else 60, 3600 if rate_action=='send' else 60):
         return handler.reply(429,{'error':'Please try again later'})
     data=handler.read_identity_json()
     code=200
@@ -1610,6 +1649,54 @@ def qa_api(handler, action):
                     recipient=db.execute('INSERT INTO public.identity_quick_ask_recipients(ask_id,sender_id,recipient_id,connection_id) VALUES(%s,%s,%s,%s) RETURNING id',(ask['id'],actor,c['person_id'],c['id'])).fetchone()
                     qa_notify(db,recipient['id'],'quick_ask_request')
                 result={'askId':str(ask['id']),'recipientCount':len(eligible),'expiresAt':ask['expires_at'].isoformat()};code=201
+            elif action=='send-connected':
+                minutes=data.get('replyMinutes')
+                if minutes is not None and (type(minutes) is not int or minutes not in (5,15,30)):
+                    raise ValueError('Choose 5, 15 or 30 minutes')
+                category=data.get('category')
+                if category not in ('groceries','food_drinks','shopping','errands','other'):
+                    raise ValueError('Choose a category')
+                message=qa_text(data.get('message'),500)
+                raw_ids=data.get('connectionIds',[])
+                raw_groups=data.get('circleIds',[])
+                if not isinstance(raw_ids,list) or len(raw_ids)>20:
+                    raise ValueError('Select up to 20 people')
+                if not isinstance(raw_groups,list) or len(raw_groups)>5:
+                    raise ValueError('Select up to 5 groups')
+                if data.get('circleId') is not None:
+                    raise ValueError('Invalid group selection')
+                ids={qa_uuid(i) for i in raw_ids}
+                circle_ids={qa_uuid(i) for i in raw_groups}
+                if not ids and not circle_ids:
+                    raise ValueError('Choose people or groups')
+                scopes, owners, batches = qa_connected_plan(db,actor,ids,circle_ids)
+                lock_ids=[actor]+owners+[c['person_id'] for _, rows in scopes for c in rows]
+                if not qa_lock_accounts(db,lock_ids,raw_token,actor):
+                    return handler.reply(401,{'error':'Account unavailable'})
+                for cid in sorted(circle_ids):
+                    if db.execute('SELECT id FROM public.identity_shared_circles WHERE id=%s FOR UPDATE',(cid,)).fetchone() is None:
+                        return handler.reply(404,{'error':'Group unavailable'})
+                latest_scopes,latest_owners,latest_batches=qa_connected_plan(db,actor,ids,circle_ids)
+                if scopes!=latest_scopes or owners!=latest_owners:
+                    return handler.reply(409,{'error':'Recipients changed. Please try again.'})
+                count=db.execute("SELECT count(*) AS n FROM public.identity_quick_asks WHERE sender_id=%s AND status='open' AND expires_at>now()",(actor,)).fetchone()['n']
+                if count+len(latest_batches)>20:
+                    return handler.reply(409,{'error':'Complete or cancel an open request first'})
+                ask_ids=[]
+                recipient_count=0
+                # Every batch and notification commits together or rolls back together.
+                # Existing database constraints, triggers and read/response checks remain in force.
+                for cid,eligible in latest_batches:
+                    ask=db.execute("""INSERT INTO public.identity_quick_asks(sender_id,category,message,target_kind,shared_circle_id)
+                        VALUES(%s,%s,%s,%s,%s) RETURNING id,expires_at""",(actor,category,message,'shared_circle' if cid else 'people',cid)).fetchone()
+                    if minutes is not None:
+                        ask=db.execute("UPDATE public.identity_quick_asks SET expires_at=now()+(%s * interval '1 minute') WHERE id=%s RETURNING id,expires_at",(minutes,ask['id'])).fetchone()
+                    for c in eligible:
+                        recipient=db.execute('INSERT INTO public.identity_quick_ask_recipients(ask_id,sender_id,recipient_id,connection_id) VALUES(%s,%s,%s,%s) RETURNING id',(ask['id'],actor,c['person_id'],c['id'])).fetchone()
+                        qa_notify(db,recipient['id'],'quick_ask_request')
+                        recipient_count+=1
+                    ask_ids.append(str(ask['id']))
+                result={'askId':ask_ids[0],'askIds':ask_ids,'recipientCount':recipient_count,'batchCount':len(ask_ids),'expiresAt':ask['expires_at'].isoformat()};code=201
             elif action=='list':
                 direction=data.get('direction')
                 offset=data.get('offset',0)
@@ -1672,6 +1759,8 @@ def qa_api(handler, action):
                             qa_notify(db,recipient['id'],'quick_ask_completed')
                 result={'status':decision}
             else: return handler.reply(404,{'error':'Not found'})
+    except QASelectionError as exc:
+        return handler.reply(exc.status,{'error':exc.message})
     except (psycopg.errors.CheckViolation,psycopg.errors.ForeignKeyViolation,psycopg.errors.SerializationFailure,psycopg.errors.DeadlockDetected):
         return handler.reply(409,{'error':'Request changed. Refresh and try again.'})
     return handler.reply(code,result)
@@ -1989,6 +2078,81 @@ class Handler(SimpleHTTPRequestHandler):
             '/whatneed-192.png',
             '/whatneed-512.png'
         }
+        public_files.update({
+            '/assets/artwork/04a9f9a59c0a0dbcc89920a0.webp',
+            '/assets/artwork/10b61012670267dee6788320.webp',
+            '/assets/artwork/13dddf576c380f027458c437.png',
+            '/assets/artwork/16e347eae120dd4d16fe7923.webp',
+            '/assets/artwork/2bede3e4760cbeebbcfaf459.webp',
+            '/assets/artwork/2fba19fd837a93d06fb6ad2d.webp',
+            '/assets/artwork/3ec2cf5dcccd29713650f4f1.webp',
+            '/assets/artwork/4401abe47b9b5a562ff12b43.webp',
+            '/assets/artwork/452c8c0f3494bc55415eab99.png',
+            '/assets/artwork/45aed8fe8dfb2c8a44463c98.webp',
+            '/assets/artwork/4ef6dc37b464c5a363115f7f.webp',
+            '/assets/artwork/4f298114671ca0af09cfedbb.webp',
+            '/assets/artwork/546882c4c2591037f9b91d1d.webp',
+            '/assets/artwork/551bcf4ef86a91f768d40986.webp',
+            '/assets/artwork/5ab505ab3613c50555dcd61c.webp',
+            '/assets/artwork/635506313b36bd4a3a9fed5a.png',
+            '/assets/artwork/6589ad2273bce9590ccf67df.webp',
+            '/assets/artwork/6a2f14e249621795ec903650.png',
+            '/assets/artwork/6dc58219465f447183f370bf.webp',
+            '/assets/artwork/7493b0e0c2b5daa9865f1c26.webp',
+            '/assets/artwork/7b71b3678ea6e2ccd4e11693.webp',
+            '/assets/artwork/9aa3967e92fe4925f68b6e65.png',
+            '/assets/artwork/9c30af686c116d82eafa7e26.webp',
+            '/assets/artwork/9c317760abb451b8781ab48a.webp',
+            '/assets/artwork/9e465f18734bb390fd6bfb30.png',
+            '/assets/artwork/9e701cccb4f2433f7d797f40.webp',
+            '/assets/artwork/a09958df737dd4fc9eb53d73.webp',
+            '/assets/artwork/a49e15f5bef1271783412224.webp',
+            '/assets/artwork/a71344f7c3bd5d4e584c5517.webp',
+            '/assets/artwork/a900e402462cddc8f9b5618b.webp',
+            '/assets/artwork/a956c6d7e50011b88586b2bd.webp',
+            '/assets/artwork/ad51e1e225576a5c1cf2ac2c.webp',
+            '/assets/artwork/ae1cc3f414b1048a8799796e.webp',
+            '/assets/artwork/af594adfa76f6e9b3aabc736.webp',
+            '/assets/artwork/beace1c6300f0d7fa26f2179.webp',
+            '/assets/artwork/c6537a8e23feb59dd6bfb93a.webp',
+            '/assets/artwork/cc21ae43204f6532879f61d5.webp',
+            '/assets/artwork/d2bdd5647ff658cde29e6e37.webp',
+            '/assets/artwork/d2be50daac78079ac0eb29aa.webp',
+            '/assets/artwork/d53c80a96d6fcbe7d48cbbc6.webp',
+            '/assets/artwork/e1058b854e1410264d483e36.webp',
+            '/assets/artwork/e3177dbd8aac895d08497229.webp',
+            '/assets/artwork/e39681c8e1b1e0718c4319be.png',
+            '/assets/artwork/e729688b46d8235a5b196ec9.webp',
+            '/assets/artwork/e883ca614ef92eb0f8ff1f8a.webp',
+            '/assets/artwork/eead91d9b484d96c71426551.webp',
+            '/assets/artwork/f0c8d8002e4b8fb344d96c53.webp',
+            '/assets/artwork/f405f3e1be9d307237c03af1.png',
+            '/assets/artwork/fb3ad17764ee701d281e0bad.webp',
+            '/assets/artwork/fc1cfef02d02f66ef1879df4.webp',
+            '/assets/artwork/fd9580417f09ef0afad32c57.webp',
+            '/assets/fonts/28aa3569ad95f7f7b3638900.ttf',
+            '/assets/fonts/413e7357809ddd12fd80a96a.ttf',
+            '/assets/fonts/84ff7096ae3ec6c8be47d906.ttf',
+            '/assets/fonts/8a08d13f8a6c0d51be379a60.ttf',
+            '/assets/fonts/acad6de1fc93436f5c0f1f41.ttf',
+            '/assets/fonts/fc7287273e66929776e2ba54.ttf',
+            '/assets/logos/0d9671709a4affc1e946746d.webp',
+            '/assets/logos/1440eebc4eae5aefaf16c742.webp',
+            '/assets/logos/157b974b3fbc395d73b8678c.webp',
+            '/assets/logos/6b753f6e8e6b50e6f8ddcfdf.webp',
+            '/assets/logos/77be1576519d5bc477b55864.webp',
+            '/assets/logos/78c95bde5ec56d4cccb15487.webp',
+            '/assets/logos/8e25dc491928fe65156ae2d2.webp',
+            '/assets/logos/a563f89173f435f083c4979a.webp',
+            '/assets/logos/af2d3f8051d12ae82f46c42c.webp',
+            '/assets/logos/af3a32544f655e69330d8032.webp',
+            '/assets/logos/d015c339a07d4d3ca13189d5.webp',
+            '/assets/logos/e3e8d93fe6d8794a5876a5cc.webp',
+        })
+        public_files.update({
+            '/assets/notifications/blue.webp',
+            '/assets/notifications/gold.webp',
+        })
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
@@ -2021,7 +2185,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if u.path in tuple('/api/identity/account-push/'+a for a in ('status','enable','disable','language','test')):
                     return account_push_api(self,u.path.rsplit('/',1)[-1])
 
-                if u.path in tuple("/api/identity/quick-ask/"+a for a in ("send","list","respond","close")):
+                if u.path in tuple("/api/identity/quick-ask/"+a for a in ("send","send-connected","list","respond","close")):
                     return qa_api(self,u.path.rsplit("/",1)[-1])
 
                 # People - Private Username Search
