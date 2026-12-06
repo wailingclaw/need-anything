@@ -203,7 +203,9 @@ def init():
         db.execute('SELECT 1 FROM public.subscriptions LIMIT 1')
         db.execute('SELECT 1 FROM public.list_members LIMIT 1')
         if IDENTITY_ENABLED:
-            db.execute('SELECT 1 FROM public.identities LIMIT 1')
+            db.execute('SELECT personal_art FROM public.identities LIMIT 0')
+            if os.environ.get('SHARED_CIRCLES_ENABLED', 'false').lower() == 'true':
+                db.execute('SELECT group_art FROM public.identity_shared_circles LIMIT 0')
             db.execute('SELECT 1 FROM public.identity_sessions LIMIT 1')
             db.execute('SELECT 1 FROM public.identity_recovery LIMIT 1')
             db.execute('SELECT 1 FROM public.identity_rate_limits LIMIT 1')
@@ -310,6 +312,12 @@ def verify_identity_password(password_hash, password):
         return False
     finally:
         IDENTITY_HASH_SLOTS.release()
+PERSONAL_ART_IDS = frozenset(['personal/antlers', 'personal/artist', 'personal/bee', 'personal/books', 'personal/butterfly', 'personal/cactus', 'personal/chef', 'personal/coffee', 'personal/compass', 'personal/crystal', 'personal/dragonfly', 'personal/explorer', 'personal/fox', 'personal/galaxy', 'personal/gamer', 'personal/heart', 'personal/linked-hearts', 'personal/lotus', 'personal/maker', 'personal/moon-stars', 'personal/mountains', 'personal/music', 'personal/paw-print', 'personal/photography', 'personal/plant-lover', 'personal/rainbow', 'personal/sunflower', 'personal/sweet-treat', 'personal/turtle', 'personal/wave'])
+GROUP_ART_IDS = frozenset(['group-beach-life', 'group-books', 'group-care-support', 'group-celebrations', 'group-couples', 'group-crafts', 'group-family', 'group-fishing', 'group-fitness', 'group-friends', 'group-gaming', 'group-gardening', 'group-good-vibes', 'group-grill-cook', 'group-movie-night', 'group-music', 'group-neighborhood', 'group-outdoors', 'group-projects', 'group-rv-life', 'group-school', 'group-sports', 'group-volunteer-crew', 'group-work'])
+
+def valid_art(value, allowed):
+    return value is None or (isinstance(value, str) and value in allowed)
+
 def public_identity(row):
     # Preserve stored legacy choices without serving the retired collection.
     retired = row['emblem_collection'] == 'artwork'
@@ -319,7 +327,8 @@ def public_identity(row):
         'displayName': row['username'],  # Legacy response key; never expose the old display name.
         'emblem': 'initials' if retired else row['emblem'],
         'emblemColor': 'sand' if retired else row['emblem_color'],
-        'emblemCollection': 'nature' if retired else row['emblem_collection']
+        'emblemCollection': 'nature' if retired else row['emblem_collection'],
+        'personalArt': row.get('personal_art') if row.get('personal_art') in PERSONAL_ART_IDS else None
     }
 
 # Private identity rate limiting
@@ -650,6 +659,36 @@ def recover_identity(username, recovery_key, new_password):
 # Private identity personalization
 
 def update_identity_profile(raw_token, data):
+    # An emblem-only update cannot overwrite privacy or legacy settings.
+    if set(data) == {'personalArt'}:
+        choice = data['personalArt']
+        if not valid_art(choice, PERSONAL_ART_IDS):
+            raise ValueError('Invalid personal emblem')
+        with connect() as db:
+            identity = find_identity_session(db, raw_token)
+            if identity is None:
+                return None
+            current = db.execute('SELECT id FROM public.identities WHERE id=%s FOR UPDATE', (identity['id'],)).fetchone()
+            if current is None or lock_identity_session(db, raw_token, identity['id']) is None:
+                return None
+            updated = db.execute('UPDATE public.identities SET personal_art=%s, updated_at=NOW() WHERE id=%s RETURNING *', (choice, identity['id'])).fetchone()
+        return {'identity': public_identity(updated), 'metallicUnlocked': True,
+                'discoverable': updated['discoverable'], 'allowRequests': updated['allow_requests']}
+    # Privacy-only update cannot overwrite an emblem or other profile fields.
+    if set(data) == {'discoverable', 'allowRequests'}:
+        discoverable, allow_requests = data['discoverable'], data['allowRequests']
+        if type(discoverable) is not bool or type(allow_requests) is not bool:
+            raise ValueError('Invalid privacy preference')
+        with connect() as db:
+            identity = find_identity_session(db, raw_token)
+            if identity is None:
+                return None
+            current = db.execute('SELECT id FROM public.identities WHERE id=%s FOR UPDATE', (identity['id'],)).fetchone()
+            if current is None or lock_identity_session(db, raw_token, identity['id']) is None:
+                return None
+            updated = db.execute('UPDATE public.identities SET discoverable=%s, allow_requests=%s, updated_at=NOW() WHERE id=%s RETURNING *', (discoverable, allow_requests, identity['id'])).fetchone()
+        return {'identity': public_identity(updated), 'metallicUnlocked': True,
+                'discoverable': updated['discoverable'], 'allowRequests': updated['allow_requests']}
     # Public identity is the authenticated username, not a client-supplied name.
     emblem = data.get('emblem')
     collection = data.get('emblemCollection')
@@ -657,6 +696,9 @@ def update_identity_profile(raw_token, data):
 
     discoverable = data.get('discoverable')
     allow_requests = data.get('allowRequests')
+    personal_art = data.get('personalArt')
+    if not valid_art(personal_art, PERSONAL_ART_IDS):
+        raise ValueError('Invalid personal emblem')
 
     if not isinstance(emblem, str):
         raise ValueError('Invalid emblem')
@@ -719,6 +761,7 @@ def update_identity_profile(raw_token, data):
                 emblem = %s,
                 emblem_color = %s,
                 emblem_collection = %s,
+                personal_art = CASE WHEN %s THEN %s ELSE personal_art END,
                 discoverable = %s,
                 allow_requests = %s,
                 updated_at = NOW()
@@ -730,6 +773,7 @@ def update_identity_profile(raw_token, data):
                 emblem,
                 color,
                 collection,
+                'personalArt' in data, personal_art,
                 discoverable,
                 allow_requests,
                 identity['id']
@@ -890,7 +934,7 @@ def find_identity_session(db, raw_token):
             i.display_name,
             i.emblem,
             i.emblem_color,
-            i.emblem_collection,
+            i.emblem_collection, i.personal_art,
             i.metallic_unlocked,
             i.discoverable,
             i.allow_requests,
@@ -1065,7 +1109,7 @@ class PushRequestSession(requests.Session):
 
 # Account device push: no user content or list keys in lock-screen payloads.
 ACCOUNT_PUSH_ENABLED = os.environ.get('ACCOUNT_PUSH_ENABLED','false').lower()=='true'
-ACCOUNT_PUSH_VISIBILITY = "WITH visible AS (\n                                  SELECT n.id, n.kind, n.connection_id, n.created_at, n.read_at,\n                                         NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,\n                                         NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,\n                                         i.id AS actor_id, i.username, i.display_name,\n                                         i.emblem, i.emblem_color, i.emblem_collection, NULL::uuid AS quick_ask_recipient_id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identities i ON i.id = n.actor_id\n                                  JOIN public.identity_connections c ON c.id = n.connection_id\n                                  WHERE n.recipient_id = %s\n                                    AND ((n.kind = 'connection_request' AND c.status = 'pending'\n                                          AND c.recipient_id = n.recipient_id AND c.requester_id = n.actor_id)\n                                      OR (n.kind = 'connection_accepted' AND c.status = 'accepted'\n                                          AND c.requester_id = n.recipient_id AND c.recipient_id = n.actor_id))\n                                    AND NOT EXISTS (\n                                      SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id = n.recipient_id AND b.blocked_id = n.actor_id)\n                                         OR (b.blocker_id = n.actor_id AND b.blocked_id = n.recipient_id)\n                                    )\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,\n                                         i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id\n                                  JOIN public.identity_shared_circles c ON c.id=m.circle_id\n                                  JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='circle_invitation' AND m.status='pending' AND n.recipient_id=m.member_id AND n.actor_id=m.owner_id)\n                                      OR (n.kind='circle_accepted' AND m.status='accepted' AND n.recipient_id=m.owner_id AND n.actor_id=m.member_id))\n                                    AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)\n                                      OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)\n                                         OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id\n                                  JOIN public.lists l ON l.id=v.list_id\n                                  JOIN public.identity_connections k ON k.id=v.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s AND v.expires_at>now()\n                                    AND ((n.kind='list_invitation' AND v.status IN ('pending','accepted') AND n.recipient_id=v.recipient_id AND n.actor_id=v.sender_id)\n                                      OR (n.kind='list_accepted' AND v.status='accepted' AND n.recipient_id=v.sender_id AND n.actor_id=v.recipient_id))\n                                    AND ((k.requester_id=v.sender_id AND k.recipient_id=v.recipient_id) OR (k.recipient_id=v.sender_id AND k.requester_id=v.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,r.id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id\n                                  JOIN public.identity_quick_asks a ON a.id=r.ask_id\n                                  JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now() AND r.status='pending')\n                                      OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no'))\n                                      OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))\n                                    AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))\n                                    AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))\n                                ) SELECT v.kind FROM visible v JOIN public.identity_notifications n ON n.id=v.id WHERE v.id=%s AND n.dismissed_at IS NULL"
+ACCOUNT_PUSH_VISIBILITY = "WITH visible AS (\n                                  SELECT n.id, n.kind, n.connection_id, n.created_at, n.read_at,\n                                         NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,\n                                         NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,\n                                         i.id AS actor_id, i.username, i.display_name,\n                                         i.emblem, i.emblem_color, i.emblem_collection, i.personal_art, NULL::uuid AS quick_ask_recipient_id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identities i ON i.id = n.actor_id\n                                  JOIN public.identity_connections c ON c.id = n.connection_id\n                                  WHERE n.recipient_id = %s\n                                    AND ((n.kind = 'connection_request' AND c.status = 'pending'\n                                          AND c.recipient_id = n.recipient_id AND c.requester_id = n.actor_id)\n                                      OR (n.kind = 'connection_accepted' AND c.status = 'accepted'\n                                          AND c.requester_id = n.recipient_id AND c.recipient_id = n.actor_id))\n                                    AND NOT EXISTS (\n                                      SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id = n.recipient_id AND b.blocked_id = n.actor_id)\n                                         OR (b.blocker_id = n.actor_id AND b.blocked_id = n.recipient_id)\n                                    )\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,\n                                         i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id\n                                  JOIN public.identity_shared_circles c ON c.id=m.circle_id\n                                  JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='circle_invitation' AND m.status='pending' AND n.recipient_id=m.member_id AND n.actor_id=m.owner_id)\n                                      OR (n.kind='circle_accepted' AND m.status='accepted' AND n.recipient_id=m.owner_id AND n.actor_id=m.member_id))\n                                    AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)\n                                      OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)\n                                         OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id\n                                  JOIN public.lists l ON l.id=v.list_id\n                                  JOIN public.identity_connections k ON k.id=v.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s AND v.expires_at>now()\n                                    AND ((n.kind='list_invitation' AND v.status IN ('pending','accepted') AND n.recipient_id=v.recipient_id AND n.actor_id=v.sender_id)\n                                      OR (n.kind='list_accepted' AND v.status='accepted' AND n.recipient_id=v.sender_id AND n.actor_id=v.recipient_id))\n                                    AND ((k.requester_id=v.sender_id AND k.recipient_id=v.recipient_id) OR (k.recipient_id=v.sender_id AND k.requester_id=v.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,r.id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id\n                                  JOIN public.identity_quick_asks a ON a.id=r.ask_id\n                                  JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now() AND r.status='pending')\n                                      OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no'))\n                                      OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))\n                                    AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))\n                                    AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))\n                                ) SELECT v.kind FROM visible v JOIN public.identity_notifications n ON n.id=v.id WHERE v.id=%s AND n.dismissed_at IS NULL"
 ACCOUNT_PUSH_PREFS = {'connection_request':'connection_requests','connection_accepted':'connection_accepted','circle_invitation':'circle_invitations','circle_accepted':'circle_accepted','quick_ask_request':'quick_ask_requests','quick_ask_response':'quick_ask_responses','quick_ask_completed':'quick_ask_completed','list_invitation':'list_invitations','list_accepted':'list_accepted'}
 _account_push_thread = None
 
@@ -2242,7 +2286,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 i.display_name,
                                 i.emblem,
                                 i.emblem_color,
-                                i.emblem_collection,
+                                i.emblem_collection, i.personal_art,
                                 i.allow_requests
                             FROM public.identities AS i
                             WHERE i.username = %s
@@ -2610,7 +2654,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 i.display_name,
                                 i.emblem,
                                 i.emblem_color,
-                                i.emblem_collection
+                                i.emblem_collection, i.personal_art
                             FROM public.identity_connections AS c
                             CROSS JOIN viewer AS v
                             JOIN public.identities AS i
@@ -3077,7 +3121,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 i.display_name,
                                 i.emblem,
                                 i.emblem_color,
-                                i.emblem_collection,
+                                i.emblem_collection, i.personal_art,
                                 b.created_at AS blocked_at
                             FROM public.identity_blocks AS b
                             JOIN public.identities AS i
@@ -3325,7 +3369,7 @@ class Handler(SimpleHTTPRequestHandler):
                             rows = db.execute(
                                 """
                                 SELECT k.id AS connection_id, i.id, i.username,
-                                       i.display_name, i.emblem, i.emblem_color, i.emblem_collection
+                                       i.display_name, i.emblem, i.emblem_color, i.emblem_collection, i.personal_art
                                 FROM public.identity_circles c
                                 JOIN public.identity_circle_members m ON m.circle_id = c.id
                                 JOIN public.identity_connections k ON k.id = m.connection_id
@@ -3419,7 +3463,7 @@ class Handler(SimpleHTTPRequestHandler):
                             current=find_identity_session(db,raw_token)
                             if current is None or current['id']!=actor:
                                 return self.reply(401, {'error':'Not signed in'})
-                            rows=db.execute("""SELECT c.id AS connection_id,i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection
+                            rows=db.execute("""SELECT c.id AS connection_id,i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art
                                 FROM public.identity_connections c JOIN public.identities i ON i.id=CASE WHEN c.requester_id=%s THEN c.recipient_id ELSE c.requester_id END
                                 WHERE c.status='accepted' AND (c.requester_id=%s OR c.recipient_id=%s)
                                 AND left(i.username,length(%s))=%s
@@ -3543,7 +3587,7 @@ class Handler(SimpleHTTPRequestHandler):
                                          NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,
                                          NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,
                                          i.id AS actor_id, i.username, i.display_name,
-                                         i.emblem, i.emblem_color, i.emblem_collection, NULL::uuid AS quick_ask_recipient_id
+                                         i.emblem, i.emblem_color, i.emblem_collection, i.personal_art, NULL::uuid AS quick_ask_recipient_id
                                   FROM public.identity_notifications n
                                   JOIN public.identities i ON i.id = n.actor_id
                                   JOIN public.identity_connections c ON c.id = n.connection_id
@@ -3560,7 +3604,7 @@ class Handler(SimpleHTTPRequestHandler):
                                   UNION ALL
                                   SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
                                          m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,
-                                         i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid
+                                         i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid
                                   FROM public.identity_notifications n
                                   JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id
                                   JOIN public.identity_shared_circles c ON c.id=m.circle_id
@@ -3577,7 +3621,7 @@ class Handler(SimpleHTTPRequestHandler):
                                   UNION ALL
                                   SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
                                          NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,
-                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,NULL::uuid
+                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid
                                   FROM public.identity_notifications n
                                   JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id
                                   JOIN public.lists l ON l.id=v.list_id
@@ -3591,7 +3635,7 @@ class Handler(SimpleHTTPRequestHandler):
                                   UNION ALL
                                   SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
                                          NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,
-                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,r.id
+                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,r.id
                                   FROM public.identity_notifications n
                                   JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id
                                   JOIN public.identity_quick_asks a ON a.id=r.ask_id
@@ -3689,6 +3733,7 @@ class Handler(SimpleHTTPRequestHandler):
                     '/api/identity/shared-circles/list',
                     '/api/identity/shared-circles/create',
                     '/api/identity/shared-circles/rename',
+                    '/api/identity/shared-circles/emblem',
                     '/api/identity/shared-circles/delete'
                 ):
                     if not all(os.environ.get(flag, 'false').lower() == 'true'
@@ -3718,7 +3763,12 @@ class Handler(SimpleHTTPRequestHandler):
                     color = data.get('color', 'lime' if action == 'create' else None)
                     if action in ('create', 'rename') and ((icon is not None and icon not in ('users', 'house', 'heart', 'coffee', 'briefcase', 'paw', 'music', 'sun')) or (color is not None and color not in ('lime', 'ocean', 'lavender', 'sunshine', 'peach', 'slate')) or (action == 'create' and (icon is None or color is None))):
                         return self.reply(400, {'error': 'Invalid circle appearance'})
-                    if action in ('rename', 'delete'):
+                    group_art = data.get('groupArt')
+                    if action in ('create', 'emblem') and not valid_art(group_art, GROUP_ART_IDS):
+                        return self.reply(400, {'error': 'Invalid group emblem'})
+                    if action == 'emblem' and 'groupArt' not in data:
+                        return self.reply(400, {'error': 'Missing group emblem'})
+                    if action in ('rename', 'delete', 'emblem'):
                         circle_id = data.get('circleId')
                         if not isinstance(circle_id, str) or not re.fullmatch(
                             r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', circle_id
@@ -3734,7 +3784,7 @@ class Handler(SimpleHTTPRequestHandler):
                             if current is None or current['id'] != actor:
                                 return self.reply(401, {'error': 'Not signed in'})
                             rows = db.execute(
-                                """SELECT c.id, c.name, c.created_at, c.updated_at, c.appearance_icon, c.appearance_color,
+                                """SELECT c.id, c.name, c.created_at, c.updated_at, c.appearance_icon, c.appearance_color, c.group_art,
                                       CASE WHEN c.owner_id = %(actor)s THEN 'owner' ELSE 'member' END AS role,
                                       CASE WHEN c.owner_id = %(actor)s THEN c.owner_muted ELSE COALESCE(m.muted, false) END AS muted,
                                       CASE WHEN c.owner_id = %(actor)s THEN 1 + (
@@ -3762,7 +3812,7 @@ class Handler(SimpleHTTPRequestHandler):
                             ).fetchall()
                             result = {'items': [
                                 {'id': str(row['id']), 'name': row['name'], 'type': 'shared',
-                                 'role': row['role'], 'muted': row['muted'], 'memberCount': row['member_count'], 'icon': row['appearance_icon'], 'color': row['appearance_color'],
+                                 'role': row['role'], 'muted': row['muted'], 'memberCount': row['member_count'], 'icon': row['appearance_icon'], 'color': row['appearance_color'], 'groupArt': row['group_art'],
                                  'createdAt': row['created_at'].isoformat(), 'updatedAt': row['updated_at'].isoformat()}
                                 for row in rows[:50]], 'hasMore': len(rows) > 50,
                                 'nextOffset': offset + 50 if len(rows) > 50 else None}
@@ -3777,18 +3827,21 @@ class Handler(SimpleHTTPRequestHandler):
                                 if count >= 50:
                                     return self.reply(409, {'error': 'Shared circle limit reached'})
                                 row = db.execute(
-                                    """INSERT INTO public.identity_shared_circles (owner_id, name, appearance_icon, appearance_color)
-                                       VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING id, name""", (actor, name, icon, color)
+                                    """INSERT INTO public.identity_shared_circles (owner_id, name, appearance_icon, appearance_color, group_art)
+                                       VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING id, name, group_art""", (actor, name, icon, color, group_art)
                                 ).fetchone()
                                 if row is None:
                                     return self.reply(409, {'error': 'A shared circle with that name already exists'})
-                                result = {'circle': {'id': str(row['id']), 'name': row['name'], 'type': 'shared', 'role': 'owner', 'memberCount': 1, 'muted': False}}
+                                result = {'circle': {'id': str(row['id']), 'name': row['name'], 'type': 'shared', 'role': 'owner', 'memberCount': 1, 'muted': False, 'groupArt': row['group_art']}}
                                 code = 201
                             else:
                                 row = db.execute('SELECT id FROM public.identity_shared_circles WHERE id = CAST(%s AS uuid) AND owner_id = %s FOR UPDATE', (circle_id, actor)).fetchone()
                                 if row is None:
                                     return self.reply(404, {'error': 'Circle unavailable'})
-                                if action == 'rename':
+                                if action == 'emblem':
+                                    row = db.execute('UPDATE public.identity_shared_circles SET group_art=%s, updated_at=now() WHERE id=CAST(%s AS uuid) AND owner_id=%s RETURNING id, group_art', (group_art, circle_id, actor)).fetchone()
+                                    result = {'circle': {'id': str(row['id']), 'groupArt': row['group_art']}}
+                                elif action == 'rename':
                                     duplicate = db.execute(
                                         """SELECT 1 FROM public.identity_shared_circles WHERE owner_id = %s
                                            AND lower(name) = lower(%s) AND id <> CAST(%s AS uuid)""", (actor, name, circle_id)
@@ -3837,7 +3890,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 return self.reply(401, {'error': 'Not signed in'})
                             rows = db.execute(
                                 """SELECT m.id AS invitation_id,m.circle_id,c.name,m.invited_at,
-                                          i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection
+                                          i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art
                                    FROM public.identity_shared_circle_members m
                                    JOIN public.identity_shared_circles c ON c.id=m.circle_id
                                    JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
@@ -3966,7 +4019,7 @@ class Handler(SimpleHTTPRequestHandler):
                                         WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
                                            OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))
                                 ), authorized AS (
-                                    SELECT c.id,c.owner_id,c.name,c.appearance_icon,c.appearance_color,
+                                    SELECT c.id,c.owner_id,c.name,c.appearance_icon,c.appearance_color,c.group_art,
                                            CASE WHEN c.owner_id=%(actor)s THEN 'owner' ELSE 'member' END AS role,
                                            CASE WHEN c.owner_id=%(actor)s THEN c.owner_muted ELSE COALESCE((SELECT v.muted FROM valid_members v WHERE v.member_id=%(actor)s AND v.owner_id=c.owner_id),false) END AS muted
                                     FROM public.identity_shared_circles c
@@ -3979,7 +4032,7 @@ class Handler(SimpleHTTPRequestHandler):
                                     UNION ALL
                                     SELECT v.member_id,v.id,'member' FROM valid_members v JOIN authorized a ON a.id=v.circle_id
                                 ), visible AS (
-                                    SELECT i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection,
+                                    SELECT i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,
                                            p.role, CASE WHEN a.role='owner' THEN p.membership_id ELSE NULL END AS membership_id,
                                            k.id AS connection_id, (p.person_id=%(actor)s) AS is_self
                                     FROM candidates p CROSS JOIN authorized a
@@ -3993,14 +4046,14 @@ class Handler(SimpleHTTPRequestHandler):
                                            OR (b.blocker_id=p.person_id AND b.blocked_id=%(actor)s))
                                 ), page AS (
                                     SELECT * FROM visible ORDER BY (role='owner') DESC, lower(display_name),id LIMIT 51 OFFSET %(offset)s
-                                ) SELECT a.id,a.name,a.role,a.muted,a.appearance_icon,a.appearance_color,(SELECT count(*) FROM visible) AS visible_count,
+                                ) SELECT a.id,a.name,a.role,a.muted,a.appearance_icon,a.appearance_color,a.group_art,(SELECT count(*) FROM visible) AS visible_count,
                                   COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY (p.role='owner') DESC,lower(p.display_name),p.id) FROM page p),'[]'::jsonb) AS items
                                 FROM authorized a""", {'circle':circle_id,'actor':actor,'offset':offset}).fetchone()
                             if result_row is None:
                                 return self.reply(404, {'error': 'Circle unavailable'})
                             rows = result_row['items']
                             result = {'circleId':str(result_row['id']), 'circleName':result_row['name'], 'role':result_row['role'],
-                                      'visibleMemberCount':result_row['visible_count'], 'muted':result_row['muted'], 'icon':result_row['appearance_icon'], 'color':result_row['appearance_color'],
+                                      'visibleMemberCount':result_row['visible_count'], 'muted':result_row['muted'], 'icon':result_row['appearance_icon'], 'color':result_row['appearance_color'], 'groupArt':result_row['group_art'],
                                       'items':[{'person':public_identity(row),'role':row['role'], 'isSelf':row['is_self'],
                                                 'membershipId':row['membership_id'], 'connectionId':row['connection_id']}
                                                for row in rows[:50]], 'hasMore':len(rows)>50,
