@@ -1,5 +1,5 @@
 """Isolated public recipe reader. No app database, cookies, credentials or scripts."""
-import json, time, sys
+import json, time, sys, zlib, os
 import http.client as wn_http
 import socket as wn_socket
 import ssl as wn_ssl
@@ -10,7 +10,9 @@ from urllib.parse import urlsplit as wn_urlsplit, urljoin as wn_urljoin
 import re as wn_re
 
 WN_RECIPE_MAX = 3_000_000
-# Exact hostnames only. No wildcards, user-supplied hosts or arbitrary redirects.
+# Public DNS hostnames only. Each redirect is checked and TLS is pinned
+# to a validated public IPv4 address. No cookies, credentials or proxy.
+WN_RECIPE_RAW_LIMIT = 600
 _RECIPE_SITES = (
     'allrecipes.com', 'budgetbytes.com', 'recipetineats.com',
     'simplyrecipes.com', 'spendwithpennies.com', 'loveandlemons.com',
@@ -24,6 +26,8 @@ _RECIPE_SITES = (
 )
 WN_RECIPE_HOSTS = frozenset(h for site in _RECIPE_SITES for h in (site,'www.'+site))
 
+# Wider destinations are enabled only by the isolated local test runner.
+WN_RECIPE_PUBLIC_TEST = os.environ.get("WN_RECIPE_PUBLIC_TEST") == "true"
 
 def wn_recipe_url(raw):
     if not isinstance(raw,str) or not 1 <= len(raw) <= 2048 or any(ord(c)<33 or ord(c)>126 for c in raw) or '\\' in raw:
@@ -35,7 +39,9 @@ def wn_recipe_url(raw):
         raise ValueError('Invalid recipe URL')
     if host.rsplit('.',1)[-1] in {'localhost','local','internal','test','invalid','example','onion','lan','home','corp','arpa'}:
         raise ValueError('Invalid recipe URL')
-    if host not in WN_RECIPE_HOSTS:raise ValueError('recipe_site_unsupported')
+    if any(host == d or host.endswith('.'+d) for d in ('supabase.co','supabase.com','onrender.com','amazonaws.com','googleapis.com','azurewebsites.net','cloudapp.azure.com')):
+        raise ValueError('Invalid recipe URL')
+    if not WN_RECIPE_PUBLIC_TEST and host not in WN_RECIPE_HOSTS:raise ValueError('recipe_site_unsupported')
     path=u.path or '/'
     if not path.startswith('/') or path.startswith('//') or wn_re.search(r'%(?:00|0a|0d|5c)',path,wn_re.I):
         raise ValueError('Invalid recipe URL')
@@ -73,7 +79,7 @@ def wn_recipe_fetch(host,path):
         seen.add((host,path))
         conn=WnRecipeHTTPS(host,timeout=5,context=wn_ssl.create_default_context())
         try:
-            conn.request('GET',path,headers={'User-Agent':'WutNeed-Recipe/1.0','Accept':'text/html,application/xhtml+xml','Accept-Encoding':'identity','Connection':'close'})
+            conn.request('GET',path,headers={'User-Agent':'WutNeed-Recipe/1.0','Accept':'text/html,application/xhtml+xml','Accept-Encoding':'gzip, identity','Connection':'close'})
             response=conn.getresponse()
             if response.status in (301,302,303,307,308):
                 loc=response.getheader('Location')
@@ -82,18 +88,26 @@ def wn_recipe_fetch(host,path):
                 host,path=wn_recipe_url(wn_urljoin('https://'+host+path,loc))
                 continue
             if response.status in (401,403,429,451):raise ValueError('recipe_access_blocked')
-            if response.status!=200 or response.headers.get_content_type() not in ('text/html','application/xhtml+xml') or response.getheader('Content-Encoding','identity').lower()!='identity':
+            encoding=response.getheader('Content-Encoding','identity').strip().lower()
+            if response.status!=200 or response.headers.get_content_type() not in ('text/html','application/xhtml+xml') or encoding not in ('identity','gzip'):
                 raise ValueError('recipe_page_unavailable')
             length=response.getheader('Content-Length')
             if length is not None and not 0<=int(length)<=WN_RECIPE_MAX:raise ValueError('Recipe page too large')
-            chunks=[];total=0
+            chunks=[];total=0;expanded=0
+            inflater=zlib.decompressobj(16+zlib.MAX_WBITS) if encoding=='gzip' else None
             while True:
                 if time.monotonic()>deadline:raise ValueError('Recipe page timed out')
                 chunk=response.read1(min(32768,WN_RECIPE_MAX+1-total))
                 if not chunk:break
                 total+=len(chunk)
                 if total>WN_RECIPE_MAX:raise ValueError('Recipe page too large')
+                if inflater is not None:
+                    chunk=inflater.decompress(chunk,WN_RECIPE_MAX+1-expanded)
+                    if inflater.unconsumed_tail or inflater.unused_data:raise ValueError('Recipe page too large or invalid gzip')
+                expanded+=len(chunk)
+                if expanded>WN_RECIPE_MAX:raise ValueError('Recipe page too large')
                 chunks.append(chunk)
+            if inflater is not None and not inflater.eof:raise ValueError('Invalid gzip')
             return b''.join(chunks).decode('utf-8','replace')
         finally:conn.close()
     raise ValueError('Recipe redirect unavailable')
@@ -195,7 +209,7 @@ def wn_recipe_parentheses(text):
 
 
 def wn_recipe_clean(raw):
-    original=wn_recipe_text(raw,100)
+    original=wn_recipe_text(raw,WN_RECIPE_RAW_LIMIT)
     s=original
     # Leading counts, including mixed fractions, ranges and compact units.
     # A number that is part of a product name (2%, 00 flour, 5-spice) stays.
@@ -229,7 +243,7 @@ def wn_recipe_clean(raw):
     s=wn_re.sub(r'^freshly grated (?=parmesan(?: cheese)?\b)', '',s,flags=wn_re.I)
     s=wn_re.sub(r'^(fresh spinach) leaves$', r'\1',s,flags=wn_re.I)
     s=wn_re.sub(r'^(?:(?:finely|roughly|coarsely)\s+)?(?:chopped|minced|diced|sliced)\s+(?=(?:garlic|(?:red |yellow |white |green )?onions?|carrots?|celery|parsley|cilantro|basil|walnuts?|pecans?|almonds?)\b)', '',s,flags=wn_re.I)
-    return wn_recipe_text(s,100) if s else original
+    return wn_recipe_text(s or original,100)
 
 
 def wn_recipe_clean_items(items):
@@ -261,19 +275,20 @@ def wn_recipe_extract(page):
                 if isinstance(types,list) and any(t in ('Recipe','https://schema.org/Recipe','http://schema.org/Recipe') for t in types):
                     found.append(obj)
                 queue.extend(v for v in obj.values() if isinstance(v,(dict,list)))
-    if not found:
-        micro=WnRecipeMicrodata();micro.feed(page);micro.close();found=micro.recipes
-    results=[]
-    for r in found:
-        ingredients=r.get('recipeIngredient')
-        if not isinstance(ingredients,list) or not 1<=len(ingredients)<=40:continue
-        try:result={'name':wn_recipe_text(r.get('name'),160)[:60], 'items':[wn_recipe_text(x,100) for x in ingredients]}
-        except ValueError:continue
-        if result not in results:results.append(result)
+    def collect(found):
+        results=[]
+        for r in found:
+            ingredients=r.get('recipeIngredient')
+            if not isinstance(ingredients,list) or not 1<=len(ingredients)<=40:continue
+            try:result={'name':wn_recipe_text(r.get('name'),160)[:60], 'items':wn_recipe_clean_items([wn_recipe_text(x,WN_RECIPE_RAW_LIMIT) for x in ingredients])}
+            except ValueError:continue
+            if result not in results:results.append(result)
+        return results
+    results=collect(found)
+    if not results:
+        micro=WnRecipeMicrodata();micro.feed(page);micro.close();results=collect(micro.recipes)
     if len(results)!=1:raise ValueError('recipe_no_data' if not results else 'recipe_multiple')
-    result=results[0]
-    result['items']=wn_recipe_clean_items(result['items'])
-    return result
+    return results[0]
 
 
 
@@ -291,7 +306,7 @@ def main():
         host,path=wn_recipe_url(data['url'])
         result=wn_recipe_extract(wn_recipe_fetch(host,path));result['source']=host
         out={'result':result}
-    except (ValueError,TypeError,KeyError,OSError,wn_http.HTTPException,RecursionError,MemoryError) as e:
+    except (ValueError,TypeError,KeyError,OSError,wn_http.HTTPException,zlib.error,RecursionError,MemoryError) as e:
         code=str(e)
         out={'error':code if code in {'recipe_access_blocked','recipe_page_unavailable','recipe_no_data','recipe_multiple','recipe_site_unsupported'} else 'recipe_page_unavailable'}
     sys.stdout.write(json.dumps(out,ensure_ascii=True))

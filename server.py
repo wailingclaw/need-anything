@@ -264,6 +264,7 @@ import importlib.util as wn_importlib
 _wn_recipe_spec = wn_importlib.spec_from_file_location('wn_recipe_worker', ROOT/'recipe_worker.py')
 _wn_recipe_module = wn_importlib.module_from_spec(_wn_recipe_spec)
 _wn_recipe_spec.loader.exec_module(_wn_recipe_module)
+_wn_recipe_module.WN_RECIPE_PUBLIC_TEST = IDENTITY_ORIGIN == 'http://localhost:8012' and os.environ.get('WN_RECIPE_PUBLIC_TEST') == 'true'
 wn_recipe_url = _wn_recipe_module.wn_recipe_url
 wn_recipe_text = _wn_recipe_module.wn_recipe_text
 WN_RECIPE_SLOTS = threading.BoundedSemaphore(2)
@@ -286,6 +287,7 @@ def wn_recipe_preview(url):
     host,path=wn_recipe_url(url)
     # Do not pass database credentials, proxy variables, cloud keys or push keys.
     env={k:os.environ[k] for k in ('SystemRoot','SYSTEMROOT','WINDIR','LANG','LC_ALL') if k in os.environ}
+    if _wn_recipe_module.WN_RECIPE_PUBLIC_TEST:env['WN_RECIPE_PUBLIC_TEST']='true'
     p=wn_subprocess.run([wn_sys.executable,'-I','-B',str(ROOT/'recipe_worker.py')],
         input=json.dumps({'url':'https://'+host+path}).encode('ascii'),
         stdout=wn_subprocess.PIPE,stderr=wn_subprocess.DEVNULL,
