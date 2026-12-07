@@ -29,6 +29,43 @@ LOCK = threading.RLock()
 
 
 DB_POOL = None
+
+# Stage 2: optional shared template metadata, stored in existing list JSON.
+WN_TEMPLATES = {'groceries': {'title': ['Groceries', 'Compras'], 'art': 'market', 'category': ['Category', 'Categoría'], 'groups': [['Produce', 'Frutas y verduras'], ['Dairy', 'Lácteos'], ['Pantry', 'Despensa']], 'items': [['Fruit', 'Fruta', 0], ['Milk', 'Leche', 1], ['Rice', 'Arroz', 2]]}, 'dinner': {'title': ['Dinner', 'Cena'], 'art': 'dinner', 'category': ['Category', 'Categoría'], 'groups': [['Ingredients', 'Ingredientes'], ['Drinks', 'Bebidas'], ['Dessert', 'Postre']], 'items': [['Main ingredients', 'Ingredientes principales', 0], ['Drinks', 'Bebidas', 1], ['Dessert', 'Postre', 2]]}, 'gifts': {'title': ['Gifts', 'Regalos'], 'art': 'gift', 'category': ['Recipient', 'Destinatario'], 'groups': [], 'items': [['Gift ideas', 'Ideas de regalos', -1]], 'amount': True}, 'travel': {'title': ['Travel', 'Viajes'], 'art': 'getaway', 'category': ['Category', 'Categoría'], 'groups': [['Packing', 'Equipaje'], ['Reservations', 'Reservas'], ['Before leaving', 'Antes de salir']], 'items': [['Phone charger', 'Cargador de teléfono', 0], ['Toiletries', 'Artículos de aseo', 0], ['Confirm reservations', 'Confirmar reservas', 1]], 'date': True}, 'projects': {'title': ['Projects', 'Proyectos'], 'art': 'projects', 'category': ['Category', 'Categoría'], 'groups': [['Materials', 'Materiales'], ['Supplies', 'Suministros'], ['Tasks', 'Tareas']], 'items': [['Materials needed', 'Materiales necesarios', 0], ['Tools needed', 'Herramientas necesarias', 1], ['Prepare work area', 'Preparar el área de trabajo', 2]]}, 'bills': {'title': ['Bills', 'Facturas'], 'art': 'notes', 'items': [['Rent', 'Alquiler', -1], ['Electricity', 'Electricidad', -1], ['Internet', 'Internet', -1]], 'amount': True, 'date': True}, 'celebrations': {'title': ['Celebrations', 'Celebraciones'], 'art': 'groups/celebrations', 'category': ['Category', 'Categoría'], 'groups': [['Guests', 'Invitados'], ['Food', 'Comida'], ['Decorations', 'Decoraciones']], 'items': [['Send invitations', 'Enviar invitaciones', 0], ['Plan food', 'Planear la comida', 1], ['Decorations', 'Decoraciones', 2]]}, 'pets': {'title': ['Pets', 'Mascotas'], 'art': 'personal/paw-print', 'category': ['Category', 'Categoría'], 'groups': [['Supplies', 'Suministros'], ['Care', 'Cuidados']], 'items': [['Pet food', 'Comida para mascotas', 0], ['Treats', 'Premios', 0], ['Care appointment', 'Cita de cuidado', 1]], 'date': True}}
+
+def wn_template_fields(kind, data):
+    spec = WN_TEMPLATES.get(kind, {})
+    out = {}
+    if 'category' in spec:
+        category = data.get('category', '')
+        if not isinstance(category, str) or len(category) > 60:
+            raise ValueError('Invalid category')
+        if category.strip(): out['category'] = category.strip()
+    if spec.get('amount'):
+        cents = data.get('amountCents')
+        if cents is not None:
+            if type(cents) is not int or not 0 <= cents <= 999999999:
+                raise ValueError('Invalid amount')
+            out['amountCents'] = cents
+    if spec.get('date'):
+        due = data.get('dueDate', '')
+        if not isinstance(due, str): raise ValueError('Invalid date')
+        if due:
+            if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', due): raise ValueError('Invalid date')
+            datetime.strptime(due, '%Y-%m-%d')
+            out['dueDate'] = due
+    return out
+
+def wn_template_items(kind, language):
+    spec = WN_TEMPLATES[kind]
+    idx = 1 if language == 'es' else 0
+    items = []
+    for en, es, group in spec['items']:
+        item = {'id': token(), 'name': (en, es)[idx], 'qty': '', 'done': False, 'addedDuring': None}
+        if group >= 0: item['category'] = spec['groups'][group][idx]
+        items.append(item)
+    return items
+
 # Private identity configuration
 
 IDENTITY_ENABLED = (
@@ -199,6 +236,9 @@ def connect():
 
 def init():
     with connect() as db:
+        db.execute('SELECT 1 FROM public.wn_managed_lists LIMIT 0')
+        db.execute('SELECT 1 FROM public.wn_list_access LIMIT 0')
+        db.execute('SELECT 1 FROM public.wn_list_join_tokens LIMIT 0')
         db.execute('SELECT 1 FROM public.lists LIMIT 1')
         db.execute('SELECT 1 FROM public.subscriptions LIMIT 1')
         db.execute('SELECT 1 FROM public.list_members LIMIT 1')
@@ -217,6 +257,72 @@ def init():
     if ACCOUNT_PUSH_ENABLED: start_account_push()
     if os.environ.get('VAPID_PRIVATE_KEY') and os.environ.get('VAPID_CONTACT_EMAIL'):
         threading.Thread(target=wn95_activity_worker,daemon=True,name='list-activity-push').start()
+# Stage 11B: authenticated, opt-in public recipe reader with isolated worker.
+import subprocess as wn_subprocess
+import sys as wn_sys
+import importlib.util as wn_importlib
+_wn_recipe_spec = wn_importlib.spec_from_file_location('wn_recipe_worker', ROOT/'recipe_worker.py')
+_wn_recipe_module = wn_importlib.module_from_spec(_wn_recipe_spec)
+_wn_recipe_spec.loader.exec_module(_wn_recipe_module)
+wn_recipe_url = _wn_recipe_module.wn_recipe_url
+wn_recipe_text = _wn_recipe_module.wn_recipe_text
+WN_RECIPE_SLOTS = threading.BoundedSemaphore(2)
+
+
+def wn_recipe_items(raw):
+    if not isinstance(raw,list) or not 1<=len(raw)<=40:raise ValueError('Select 1–40 ingredients')
+    return [{'id':token(),'name':wn_recipe_text(x,100),'qty':'','done':False,'addedDuring':None} for x in raw]
+
+
+def wn_recipe_enabled(handler):
+    if not IDENTITY_ENABLED or os.environ.get('WN_RECIPE_ENABLED','').lower()!='true':return False
+    # Only the explicitly configured HTTPS production origin, or the isolated local test.
+    if IDENTITY_ORIGIN=='http://localhost:8012':return handler.client_address[0]=='127.0.0.1'
+    u=urlparse(IDENTITY_ORIGIN)
+    return u.scheme=='https' and bool(u.hostname) and not (u.username or u.password or u.path or u.query or u.fragment)
+
+
+def wn_recipe_preview(url):
+    host,path=wn_recipe_url(url)
+    # Do not pass database credentials, proxy variables, cloud keys or push keys.
+    env={k:os.environ[k] for k in ('SystemRoot','SYSTEMROOT','WINDIR','LANG','LC_ALL') if k in os.environ}
+    p=wn_subprocess.run([wn_sys.executable,'-I','-B',str(ROOT/'recipe_worker.py')],
+        input=json.dumps({'url':'https://'+host+path}).encode('ascii'),
+        stdout=wn_subprocess.PIPE,stderr=wn_subprocess.DEVNULL,
+        timeout=23,check=True,env=env,cwd=ROOT)
+    if len(p.stdout)>32768:raise ValueError('recipe_page_unavailable')
+    out=json.loads(p.stdout)
+    if 'error' in out:raise ValueError(out['error'])
+    r=out['result']
+    if not isinstance(r['items'],list) or not 1<=len(r['items'])<=40 or r['source']!=host:raise ValueError('recipe_page_unavailable')
+    return {'name':wn_recipe_text(r['name'],60),'items':[wn_recipe_text(x,100) for x in r['items']],'source':host}
+
+
+def wn_recipe_api(handler):
+    if not wn_recipe_enabled(handler):return handler.reply(404,{'error':'recipe_disabled'})
+    if not handler.valid_identity_request():return handler.reply(403,{'error':'Invalid request origin or type'})
+    with connect() as db:actor=handler.current_identity(db)
+    if actor is None:return handler.reply(401,{'error':'recipe_signin'})
+    if not identity_rate_allowed('recipe:global',12,60) or not identity_rate_allowed('recipe:'+str(actor['id']),4,60):return handler.reply(429,{'error':'recipe_busy'})
+    try:
+        data=handler.read_identity_json()
+        if not isinstance(data,dict):raise ValueError('Invalid recipe URL')
+        url=data.get('url');wn_recipe_url(url)
+    except (ValueError,TypeError) as e:return handler.reply(400,{'error':'recipe_site_unsupported' if str(e)=='recipe_site_unsupported' else 'invalid_recipe_url'})
+    if not WN_RECIPE_SLOTS.acquire(blocking=False):return handler.reply(429,{'error':'recipe_busy'})
+    try:
+        result=wn_recipe_preview(url)
+        # Recheck session after the remote request; never return results to a revoked session.
+        with connect() as db:verified=handler.current_identity(db)
+        if verified is None or verified['id']!=actor['id']:return handler.reply(401,{'error':'recipe_signin'})
+        return handler.reply(200,result)
+    except (ValueError,TypeError,KeyError,OSError,wn_subprocess.SubprocessError,RecursionError) as e:
+        code=str(e)
+        return handler.reply(422,{'error':code if code in {'recipe_access_blocked','recipe_page_unavailable','recipe_no_data','recipe_multiple','recipe_site_unsupported'} else 'recipe_page_unavailable'})
+    finally:WN_RECIPE_SLOTS.release()
+
+
+
 def token():
     return secrets.token_urlsafe(24)
 # Private identity helpers
@@ -1296,6 +1402,10 @@ def send_push(
                 logging.warning('Mismatched push endpoint skipped')
                 continue
 
+            with connect() as db:
+                allowed,managed=wn_push_access(db,list_id,subscription)
+            if not allowed:continue
+            subscription.pop('wnSession',None)
             recipient_member_id = subscription.pop('memberId', '')
 
             if (
@@ -1312,13 +1422,14 @@ def send_push(
                 else message
             )
 
+            if managed:body='Tienes una nueva notificación.' if recipient_language=='es' else 'You have a new notification.'
             with PushRequestSession() as push_session:
                 webpush(
                     subscription_info=subscription,
                     data=json.dumps({
                         'title': 'WutNeed?',
                         'body': body,
-                        'url': url
+                        'url': '/' if managed else url
                     }),
                     vapid_private_key=private,
                     vapid_claims={'sub': 'mailto:' + email},
@@ -1359,7 +1470,12 @@ def wn95_activity_batch():
         try:
             sub=json.loads(r['subscription']) if isinstance(r['subscription'],str) else r['subscription']
             if sub.get('endpoint')!=r['endpoint'] or not valid_push_endpoint(r['endpoint']): continue
+            with connect() as db:
+                allowed,managed=wn_push_access(db,r['list_id'],sub)
+            if not allowed:continue
+            sub.pop('wnSession',None)
             count=r['pending']; body=(f'Tienes {count} cambios recientes en una lista compartida.' if sub.get('language')=='es' else f'{count} recent changes on a shared shopping list.')
+            if managed:body='Tienes una nueva notificación.' if sub.get('language')=='es' else 'You have a new notification.'
             deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':'/','tag':'wn95-list-'+hashlib.sha256(r['list_id'].encode()).hexdigest()[:16]},300)
             logging.info('List activity push accepted by provider')
         except Exception as exc:
@@ -1810,9 +1926,116 @@ def qa_api(handler, action):
     return handler.reply(code,result)
 
 
+def wn_create_connection_request(db, requester, recipient):
+    """Caller holds both identity locks, validates session and checks privacy/blocks.
+    Replace only a declined pair. The former recipient may initiate immediately;
+    the former requester waits 24 hours. New ID prevents stale actions.
+    """
+    db.execute("""
+        DELETE FROM public.identity_connections
+        WHERE status='declined'
+          AND ((requester_id=%s AND recipient_id=%s
+                AND responded_at <= now()-interval '24 hours')
+               OR (requester_id=%s AND recipient_id=%s))
+        """, (requester, recipient, recipient, requester))
+    return db.execute("""
+        INSERT INTO public.identity_connections(requester_id, recipient_id)
+        VALUES (%s,%s) ON CONFLICT DO NOTHING RETURNING id
+        """, (requester,recipient)).fetchone()
+
+
+# Stage 11C: list credentials alone never authorize a managed list.
+def wn_managed(db, lid):
+    return db.execute('SELECT owner_id FROM public.wn_managed_lists WHERE list_id=%s',(lid,)).fetchone()
+
+
+def wn_access(db, handler, lid, row, key, write=False):
+    if not row or not isinstance(key,str) or not secrets.compare_digest(row['secret'],key):
+        return False, None, None
+    managed=wn_managed(db,lid)
+    if managed is None:
+        return True,None,None
+    if write and not handler.valid_identity_request():
+        return False,None,managed
+    actor=handler.current_identity(db)
+    if write and (not actor or handler.headers.get('X-WutNeed-Account')!=str(actor['id'])):return False,None,managed
+    if not actor or not db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,actor['id'])).fetchone():
+        return False,None,managed
+    return True,actor,managed
+
+
+def wn_remove_access(db,lid,account):
+    # Caller holds the list row lock. Invalidate old links and invitations too.
+    db.execute('DELETE FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,account))
+    db.execute('DELETE FROM public.list_members WHERE list_id=%s AND member_id=%s',(lid,str(account)))
+    db.execute("DELETE FROM public.wn_list_activity_push q USING public.subscriptions s WHERE q.list_id=s.list_id AND q.endpoint=s.endpoint AND s.list_id=%s AND s.subscription::jsonb->>'memberId'=%s",(lid,str(account)))
+    db.execute("DELETE FROM public.subscriptions WHERE list_id=%s AND subscription::jsonb->>'memberId'=%s",(lid,str(account)))
+    db.execute('DELETE FROM public.identity_list_invitations WHERE list_id=%s AND (recipient_id=%s OR sender_id=%s)',(lid,account,account))
+    db.execute('DELETE FROM public.wn_list_join_tokens WHERE list_id=%s',(lid,))
+
+
+def wn_managed_link(row, managed, actor):
+    return {'id':row['id'],'key':row['secret'],'name':json.loads(row['data']).get('name','Shared list'),'managed':True,'owner':managed['owner_id']==actor}
+
+
+def wn_managed_api(handler, action):
+    data=handler.read_identity_json()
+    with connect() as db:
+        actor=handler.current_identity(db)
+        if not actor: return handler.reply(401,{'error':'Sign in to use shared lists'})
+        aid=actor['id']
+        if data.get('accountId')!=str(aid):return handler.reply(409,{'error':'Account changed'})
+        if action=='catalog':
+            rows=db.execute('''SELECT l.id,l.secret,l.data,m.owner_id FROM public.wn_list_access a
+                JOIN public.wn_managed_lists m ON m.list_id=a.list_id JOIN public.lists l ON l.id=a.list_id
+                WHERE a.account_id=%s ORDER BY l.updated DESC''',(aid,)).fetchall()
+            return handler.reply(200,{'accountId':str(aid),'links':[wn_managed_link(r,r,aid) for r in rows]})
+        if not identity_rate_allowed('managed-list:'+action+':'+str(aid),30,60):return handler.reply(429,{'error':'Please try again later'})
+        lid=data.get('id')
+        if not isinstance(lid,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',lid):return handler.reply(400,{'error':'Invalid list'})
+        row=db.execute('SELECT id,secret,data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
+        managed=wn_managed(db,lid) if row else None
+        if not managed:return handler.reply(404,{'error':'List unavailable'})
+        if action=='join':
+            invite=data.get('invite')
+            if not isinstance(invite,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',invite):return handler.reply(400,{'error':'Invalid link'})
+            if managed['owner_id'] is None:return handler.reply(404,{'error':'Invitation unavailable'})
+            if db.execute('SELECT 1 FROM public.identity_blocks WHERE (blocker_id=%s AND blocked_id=%s) OR (blocker_id=%s AND blocked_id=%s)',(aid,managed['owner_id'],managed['owner_id'],aid)).fetchone():return handler.reply(404,{'error':'Invitation unavailable'})
+            used=db.execute('DELETE FROM public.wn_list_join_tokens WHERE list_id=%s AND token_hash=%s AND expires_at>now() RETURNING list_id',(lid,identity_secret_hash(invite))).fetchone()
+            if not used:return handler.reply(404,{'error':'Invitation expired or already used'})
+            db.execute('INSERT INTO public.wn_list_access(list_id,account_id) VALUES(%s,%s) ON CONFLICT DO NOTHING',(lid,aid))
+            return handler.reply(200,{'accountId':str(aid),'link':wn_managed_link(row,managed,aid)})
+        if managed['owner_id']!=aid:return handler.reply(403,{'error':'Only the list owner can manage access'})
+        if action=='share':
+            db.execute('DELETE FROM public.wn_list_join_tokens WHERE list_id=%s AND expires_at<=now()',(lid,))
+            invite=token()
+            db.execute("INSERT INTO public.wn_list_join_tokens(token_hash,list_id,expires_at) VALUES(%s,%s,now()+interval '24 hours')",(identity_secret_hash(invite),lid))
+            return handler.reply(200,{'invite':invite})
+        if action=='remove':
+            target=data.get('memberId')
+            if not isinstance(target,str) or not re.fullmatch(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',target) or target.lower()==str(aid):return handler.reply(400,{'error':'Invalid member'})
+            wn_remove_access(db,lid,target.lower())
+            return handler.reply(200,{'ok':True})
+        return handler.reply(404,{'error':'Unknown list action'})
+
+
+def wn_push_access(db,lid,sub):
+    if wn_managed(db,lid) is None:return True,False
+    # Match both the account and the still-active session used at enrollment.
+    member=sub.get('memberId',''); session=sub.get('wnSession','')
+    allowed=db.execute('''SELECT 1 FROM public.wn_list_access a JOIN public.identity_sessions s ON s.identity_id=a.account_id
+        WHERE a.list_id=%s AND a.account_id::text=%s AND s.id::text=%s AND s.revoked_at IS NULL AND s.expires_at>now()''',(lid,member,session)).fetchone()
+    return bool(allowed),True
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
+
+    def end_headers(self):
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Content-Type-Options','nosniff')
+        super().end_headers()
 
     def log_message(self, format, *args):
         pass  # Do not log private invitation tokens.
@@ -1991,16 +2214,12 @@ class Handler(SimpleHTTPRequestHandler):
 
             with connect() as db:
                 row = db.execute(
-                    'SELECT secret, data FROM lists WHERE id=%s',
+                    'SELECT secret, data FROM lists WHERE id=%s FOR SHARE',
                     (lid,)
                 ).fetchone()
 
-            if not row or not secrets.compare_digest(
-                row['secret'], key
-            ):
-                return self.reply(404, {
-                    'error': 'Invalid invitation'
-                })
+                allowed,actor,managed=wn_access(db,self,lid,row,key)
+                if not allowed:return self.reply(404,{'error':'Invalid invitation'})
 
             obj = json.loads(row['data'])
 
@@ -2054,16 +2273,16 @@ class Handler(SimpleHTTPRequestHandler):
 
             with LOCK, connect() as db:
                 row = db.execute(
-                    'SELECT secret, data, updated FROM lists WHERE id=%s',
+                    'SELECT secret, data, updated FROM lists WHERE id=%s FOR SHARE',
                     (lid,)
                 ).fetchone()
 
-            if not row or not secrets.compare_digest(row['secret'], key):
-                return self.reply(404, {'error': 'List not found or invitation invalid'})
+                allowed,actor,managed=wn_access(db,self,lid,row,key)
+                if not allowed:return self.reply(404,{'error':'List not found or invitation invalid'})
 
             return self.reply(200, {
                 'list': json.loads(row['data']),
-                'version': row['updated']
+                'version': row['updated'], 'managed':managed is not None, 'owner':bool(managed and actor and managed['owner_id']==actor['id'])
             })
         if u.path == '/api/members':
             q = parse_qs(u.query)
@@ -2072,14 +2291,16 @@ class Handler(SimpleHTTPRequestHandler):
 
             with LOCK, connect() as db:
                 row = db.execute(
-                    'SELECT secret FROM lists WHERE id=%s',
+                    'SELECT secret FROM lists WHERE id=%s FOR UPDATE',
                     (lid,)
                 ).fetchone()
 
-                if not row or not secrets.compare_digest(row['secret'], key):
-                    return self.reply(404, {'error': 'Invalid invitation'})
-
-                members = db.execute(
+                allowed,actor,managed=wn_access(db,self,lid,row,key)
+                if not allowed:return self.reply(404,{'error':'Invalid invitation'})
+                if managed is not None:
+                    members=db.execute('''SELECT a.account_id::text AS member_id, '@'||i.username AS name, COALESCE(m.last_active,0) AS last_active FROM public.wn_list_access a JOIN public.identities i ON i.id=a.account_id LEFT JOIN public.list_members m ON m.list_id=a.list_id AND m.member_id=a.account_id::text WHERE a.list_id=%s ORDER BY i.username''',(lid,)).fetchall()
+                else:
+                    members = db.execute(
                     '''SELECT member_id, name, last_active
                        FROM list_members
                        WHERE list_id=%s
@@ -2090,6 +2311,7 @@ class Handler(SimpleHTTPRequestHandler):
             now = time.time()
 
             return self.reply(200, {
+                'managed':managed is not None, 'owner':bool(managed and actor and managed['owner_id']==actor['id']),
                 'members': [
                     {
                         'id': m['member_id'],
@@ -2231,6 +2453,12 @@ class Handler(SimpleHTTPRequestHandler):
 
                 if u.path in tuple("/api/identity/quick-ask/"+a for a in ("send","send-connected","list","respond","close")):
                     return qa_api(self,u.path.rsplit("/",1)[-1])
+
+                if u.path == "/api/identity/recipe/preview":
+                    return wn_recipe_api(self)
+
+                if u.path in tuple('/api/identity/managed-lists/'+a for a in ('catalog','join','share','remove')):
+                    return wn_managed_api(self,u.path.rsplit('/',1)[-1])
 
                 # People - Private Username Search
 
@@ -2421,16 +2649,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 'error': 'Connection unavailable'
                             })
 
-                        connection = db.execute(
-                            """
-                            INSERT INTO public.identity_connections
-                                (requester_id, recipient_id)
-                            VALUES (%s, %s)
-                            ON CONFLICT DO NOTHING
-                            RETURNING id
-                            """,
-                            (viewer['id'], target['id'])
-                        ).fetchone()
+                        connection = wn_create_connection_request(db, viewer['id'], target['id'])
 
                         if connection is None:
                             return self.reply(409, {
@@ -3498,6 +3717,8 @@ class Handler(SimpleHTTPRequestHandler):
                         row=db.execute('SELECT secret,data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
                         if row is None:
                             return self.reply(404, {'error':'List unavailable'})
+                        managed=wn_managed(db,lid)
+                        if managed is not None and managed['owner_id']!=sender:return self.reply(404,{'error':'Invitation unavailable'})
                         if action=='send':
                             if not secrets.compare_digest(row['secret'],key):
                                 return self.reply(404, {'error':'List unavailable'})
@@ -3518,12 +3739,16 @@ class Handler(SimpleHTTPRequestHandler):
                                 db.execute('DELETE FROM public.identity_notifications WHERE list_invitation_id=%s',(inv['id'],))
                                 result={'status':'declined'}; code=200
                             elif (decision=='accept' and inv['status'] in ('pending','accepted')) or (decision=='open' and inv['status']=='accepted'):
+                                if managed is not None:
+                                    if inv['status']=='pending':
+                                        db.execute('INSERT INTO public.wn_list_access(list_id,account_id) VALUES(%s,%s) ON CONFLICT DO NOTHING',(lid,actor))
+                                    elif not db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,actor)).fetchone():return self.reply(404,{'error':'Invitation unavailable'})
                                 if inv['status']=='pending':
                                     db.execute("UPDATE public.identity_list_invitations SET status='accepted',responded_at=now() WHERE id=%s",(inv['id'],))
                                     db.execute("UPDATE public.identity_notifications SET read_at=now() WHERE list_invitation_id=%s AND recipient_id=%s",(inv['id'],recipient))
                                     db.execute("INSERT INTO public.identity_notifications(recipient_id,actor_id,kind,list_invitation_id) VALUES(%s,%s,'list_accepted',%s)",(sender,recipient,inv['id']))
                                 obj=json.loads(row['data'])
-                                result={'status':'accepted','accountId':str(actor),'link':{'id':lid,'key':row['secret'],'name':obj.get('name','Shared list')}}; code=200
+                                result={'status':'accepted','accountId':str(actor),'link':{'id':lid,'key':row['secret'],'name':obj.get('name','Shared list'),'managed':managed is not None,'owner':False}}; code=200
                             else:
                                 return self.reply(404, {'error':'Invitation unavailable'})
                     return self.reply(code,result)
@@ -4400,12 +4625,10 @@ class Handler(SimpleHTTPRequestHandler):
                             (lid,)
                         ).fetchone()
 
-                        if not row or not secrets.compare_digest(
-                            row['secret'], key
-                        ):
-                            return self.reply(404, {
-                                'error': 'Invalid invitation'
-                            })
+                        allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                        if not allowed:return self.reply(404,{'error':'Invalid invitation'})
+                        if actor:
+                            data['memberId']=str(actor['id']);data['person']='@'+actor['username']
 
                         obj = json.loads(row['data'])
 
@@ -4514,13 +4737,14 @@ class Handler(SimpleHTTPRequestHandler):
 
                 with LOCK, connect() as db:
                     row = db.execute(
-                        'SELECT secret FROM lists WHERE id=%s',
+                        'SELECT secret FROM lists WHERE id=%s FOR UPDATE',
                         (lid,)
                     ).fetchone()
 
-                    if not row or not secrets.compare_digest(row['secret'], key):
-                        return self.reply(404, {'error': 'Invalid invitation'})
+                    allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                    if not allowed:return self.reply(404,{'error':'Invalid invitation'})
 
+                    if actor:member_id=str(actor['id']);name='@'+actor['username']
                     db.execute(
                         '''INSERT INTO list_members
                            (list_id, member_id, name, last_active)
@@ -4538,6 +4762,17 @@ class Handler(SimpleHTTPRequestHandler):
                 if not name:
                     return self.reply(400, {'error': 'List name required'})
 
+                kind = data.get('template', '')
+                if not isinstance(kind, str) or (kind and kind not in WN_TEMPLATES):
+                    return self.reply(400, {'error': 'Invalid template'})
+                if type(data.get('starter', False)) is not bool:
+                    return self.reply(400, {'error': 'Invalid starter choice'})
+                recipe_items = None
+                if 'recipeItems' in data:
+                    if not wn_recipe_enabled(self) or not self.valid_identity_request() or kind or data.get('starter',False):
+                        return self.reply(403, {'error':'Invalid recipe creation'})
+                    try:recipe_items=wn_recipe_items(data['recipeItems'])
+                    except ValueError:return self.reply(400, {'error':'Invalid ingredients'})
                 lid = token()
                 key = token()
                 obj = {
@@ -4549,16 +4784,27 @@ class Handler(SimpleHTTPRequestHandler):
                     'tripHistory': [],
                     'events': []
                 }
+                if kind:
+                    obj['template'] = kind
+                    if data.get('starter', False):
+                        obj['items'] = wn_template_items(kind, data.get('language'))
 
+                if not self.valid_identity_request():return self.reply(403,{'error':'Invalid request origin or type'})
                 with LOCK, connect() as db:
+                    actor=self.current_identity(db)
+                    if actor is None or self.headers.get('X-WutNeed-Account')!=str(actor['id']) or lock_identity_session(db,self.identity_session_token(),actor['id']) is None:
+                        return self.reply(401,{'error':'Sign in to create a list'})
+                    if recipe_items is not None:obj['items']=recipe_items
                     db.execute(
                         'INSERT INTO lists (id, secret, data, updated) VALUES (%s,%s,%s,%s)',
                         (lid, key, json.dumps(obj), time.time())
                     )
+                    db.execute('INSERT INTO public.wn_managed_lists(list_id,owner_id) VALUES(%s,%s)',(lid,actor['id']))
+                    db.execute('INSERT INTO public.wn_list_access(list_id,account_id) VALUES(%s,%s)',(lid,actor['id']))
 
                 return self.reply(200, {
                     'id': lid,
-                    'key': key,
+                    'key': key, 'managed':True, 'owner':True, 'accountId':str(actor['id']),
                     'list': obj
                 })
 
@@ -4592,13 +4838,16 @@ class Handler(SimpleHTTPRequestHandler):
                 )[:100]
                 with LOCK, connect() as db:
                     row = db.execute(
-                        'SELECT secret FROM lists WHERE id=%s',
+                        'SELECT secret FROM lists WHERE id=%s FOR UPDATE',
                         (lid,)
                     ).fetchone()
 
-                    if not row or not secrets.compare_digest(row['secret'], key):
-                        return self.reply(404, {'error': 'Invalid invitation'})
+                    allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                    if not allowed:return self.reply(404,{'error':'Invalid invitation'})
 
+                    sub.pop('wnSession',None)
+                    if actor:
+                        sub['memberId']=str(actor['id']);sub['wnSession']=str(actor['session_id'])
                     db.execute(
                         '''INSERT INTO subscriptions
                            (list_id, endpoint, subscription)
@@ -4622,16 +4871,16 @@ class Handler(SimpleHTTPRequestHandler):
 
                 with LOCK, connect() as db:
                     row = db.execute(
-                        'SELECT secret FROM lists WHERE id=%s',
+                        'SELECT secret FROM lists WHERE id=%s FOR UPDATE',
                         (lid,)
                     ).fetchone()
 
-                    if not row or not secrets.compare_digest(
-                        row['secret'], key
-                    ):
-                        return self.reply(404, {
-                            'error': 'Invalid invitation'
-                        })
+                    allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                    if not allowed:return self.reply(404,{'error':'Invalid invitation'})
+                    if managed is not None:
+                        if managed['owner_id']==actor['id']:return self.reply(409,{'error':'The owner cannot leave this list'})
+                        wn_remove_access(db,lid,actor['id'])
+                        return self.reply(200,{'ok':True})
 
                     db.execute(
                         '''DELETE FROM list_members
@@ -4654,17 +4903,17 @@ class Handler(SimpleHTTPRequestHandler):
 
                 with LOCK, connect() as db:
                     row = db.execute(
-                        'SELECT secret FROM lists WHERE id=%s',
+                        'SELECT secret FROM lists WHERE id=%s FOR UPDATE',
                         (lid,)
                     ).fetchone()
 
-                    if not row or not secrets.compare_digest(row['secret'], key):
-                        return self.reply(404, {'error': 'Invalid invitation'})
+                    allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                    if not allowed:return self.reply(404,{'error':'Invalid invitation'})
 
-                    db.execute(
-                        'DELETE FROM subscriptions WHERE list_id=%s AND endpoint=%s',
-                        (lid, endpoint)
-                    )
+                    if actor:
+                        db.execute("DELETE FROM subscriptions WHERE list_id=%s AND endpoint=%s AND subscription::jsonb->>'memberId'=%s",(lid,endpoint,str(actor['id'])))
+                    else:
+                        db.execute('DELETE FROM subscriptions WHERE list_id=%s AND endpoint=%s',(lid,endpoint))
 
                 return self.reply(200, {'ok': True})
 
@@ -4682,14 +4931,18 @@ class Handler(SimpleHTTPRequestHandler):
                         (lid,)
                     ).fetchone()
 
-                    if not row or not secrets.compare_digest(row['secret'], key):
-                        return self.reply(404, {'error': 'Invalid invitation'})
+                    allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                    if not allowed:return self.reply(404,{'error':'Invalid invitation'})
 
+                    if actor:member_id=str(actor['id']);person='@'+actor['username']
                     obj = json.loads(row['data'])
                     items = obj['items']
                     shop = obj['shopping']
                     now = time.time()
-                    wn95_before=json.dumps(obj['items'],sort_keys=True) if action in ('add','check','remove') else None
+                    kind = obj.get('template', '')
+                    if kind == 'bills' and action in ('start', 'lastCall', 'lastCallResponse', 'done'):
+                        return self.reply(400, {'error': 'Bills are not shopping trips'})
+                    wn95_before=json.dumps(obj['items'],sort_keys=True) if action in ('add','check','remove','editTemplateItem') else None
 
                     if action == 'add':
                         name = str(
@@ -4705,6 +4958,10 @@ class Handler(SimpleHTTPRequestHandler):
                                 'error': 'Item missing or list full'
                             })
 
+                        try:
+                            fields = wn_template_fields(kind, data)
+                        except ValueError:
+                            return self.reply(400, {'error': 'Invalid item details'})
                         encoded = data.get('image')
 
                         if encoded is not None:
@@ -4732,6 +4989,7 @@ class Handler(SimpleHTTPRequestHandler):
                             'addedDuring': shop['id'] if shop else None
                         }
 
+                        new_item.update(fields)
                         if added_photo:
                             new_item['photo'] = added_photo
 
@@ -4743,6 +5001,24 @@ class Handler(SimpleHTTPRequestHandler):
                             'by': person,
                             'at': now
                         })
+                    elif action == 'editTemplateItem':
+                        if kind not in WN_TEMPLATES:
+                            return self.reply(400, {'error': 'Not a template list'})
+                        item = next((x for x in items if x['id'] == data.get('itemId')), None)
+                        if item is None:
+                            return self.reply(404, {'error': 'Item not found'})
+                        name, qty = data.get('name'), data.get('qty', '')
+                        if not isinstance(name, str) or not name.strip() or len(name) > 100 or not isinstance(qty, str) or len(qty) > 20:
+                            return self.reply(400, {'error': 'Invalid item name or quantity'})
+                        try:
+                            fields = wn_template_fields(kind, data)
+                        except ValueError:
+                            return self.reply(400, {'error': 'Invalid item details'})
+                        item.update(name=name.strip(), qty=qty.strip())
+                        for field in ('category', 'amountCents', 'dueDate'):
+                            item.pop(field, None)
+                        item.update(fields)
+
                     elif action == 'reorder':
                         order = data.get('order')
 
@@ -4993,7 +5269,7 @@ class Handler(SimpleHTTPRequestHandler):
                     else:
                         return self.reply(400, {'error': 'Unknown action'})
 
-                    if action in ('check', 'remove', 'reorder', 'rename'):
+                    if action in ('check', 'remove', 'reorder', 'rename', 'editTemplateItem'):
                         obj['events'].append({
                             'id': token(),
                             'type': action,
