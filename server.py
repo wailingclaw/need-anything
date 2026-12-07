@@ -545,7 +545,9 @@ def identity_action_allowed(action, username):
     return False
 # Private identity registration
 
-def register_identity(username, display_name, password):
+def register_identity(username, display_name, password, discoverable=True):
+    if type(discoverable) is not bool:
+        raise ValueError("Invalid discoverability preference")
     username = normalize_username(username)
     display_name = username
     password = validate_identity_password(password)
@@ -559,12 +561,12 @@ def register_identity(username, display_name, password):
         identity = db.execute(
             '''
             INSERT INTO public.identities
-                (username, display_name, password_hash, emblem, emblem_collection, emblem_color)
-            VALUES (%s, %s, %s, 'initials', 'nature', 'sand')
+                (username, display_name, password_hash, emblem, emblem_collection, emblem_color, discoverable, allow_requests)
+            VALUES (%s, %s, %s, 'initials', 'nature', 'sand', %s, %s)
             ON CONFLICT (username) DO NOTHING
             RETURNING *
             ''',
-            (username, display_name, password_hash)
+            (username, display_name, password_hash, discoverable, discoverable)
         ).fetchone()
 
         if identity is None:
@@ -1980,8 +1982,42 @@ def wn_managed_link(row, managed, actor):
     return {'id':row['id'],'key':row['secret'],'name':json.loads(row['data']).get('name','Shared list'),'managed':True,'owner':managed['owner_id']==actor}
 
 
+def wn_delete_managed_list(handler, data):
+    if not handler.valid_identity_request():
+        return handler.reply(403, {'error':'Invalid request origin or type'})
+    lid=data.get('id')
+    if not isinstance(lid,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',lid) or data.get('confirmDelete') is not True:
+        return handler.reply(400, {'error':'Explicit list deletion confirmation required'})
+    with LOCK, connect() as db:
+        actor=handler.current_identity(db)
+        if not actor:return handler.reply(401,{'error':'Sign in to manage lists'})
+        aid=actor['id']
+        if data.get('accountId')!=str(aid) or handler.headers.get('X-WutNeed-Account')!=str(aid):
+            return handler.reply(409,{'error':'Account changed'})
+        if not identity_rate_allowed('managed-list:delete:'+str(aid),10,60):
+            return handler.reply(429,{'error':'Please try again later'})
+        row=db.execute('SELECT id,secret,data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
+        allowed,actor,managed=wn_access(db,handler,lid,row,data.get('key'),True)
+        if not allowed or managed is None:return handler.reply(404,{'error':'List unavailable'})
+        if managed['owner_id']!=aid:return handler.reply(403,{'error':'Only the list owner can delete this list'})
+        if not lock_identity_session(db,handler.identity_session_token(),aid):return handler.reply(401,{'error':'Sign in to manage lists'})
+        # Never delete arbitrary storage paths from list data.
+        photos={x['photo'] for x in json.loads(row['data']).get('items',[]) if isinstance(x,dict) and isinstance(x.get('photo'),str) and re.fullmatch(r'[A-Za-z0-9_-]{32}',x['photo'])}
+        db.execute('DELETE FROM public.wn_list_activity_push WHERE list_id=%s',(lid,))
+        db.execute('DELETE FROM public.subscriptions WHERE list_id=%s',(lid,))
+        db.execute('DELETE FROM public.list_members WHERE list_id=%s',(lid,))
+        # Foreign keys cascade to managed access, tokens, invitations and their inbox entries.
+        db.execute('DELETE FROM public.lists WHERE id=%s',(lid,))
+    # Commit before cleanup or response. A storage outage cannot restore deleted access.
+    if photos:
+        try:storage_request('DELETE',f'object/{PHOTO_BUCKET}',json={'prefixes':[photo_path(lid,p) for p in sorted(photos)]})
+        except Exception:logging.warning('Deleted list photo cleanup failed')
+    return handler.reply(200,{'ok':True})
+
+
 def wn_managed_api(handler, action):
     data=handler.read_identity_json()
+    if action=='delete':return wn_delete_managed_list(handler,data)
     with connect() as db:
         actor=handler.current_identity(db)
         if not actor: return handler.reply(401,{'error':'Sign in to use shared lists'})
@@ -2022,7 +2058,10 @@ def wn_managed_api(handler, action):
 
 
 def wn_push_access(db,lid,sub):
-    if wn_managed(db,lid) is None:return True,False
+    if wn_managed(db,lid) is None:
+        # A formerly managed subscription must never fall back to legacy after deletion.
+        if sub.get('wnSession') or not db.execute('SELECT 1 FROM public.lists WHERE id=%s',(lid,)).fetchone():return False,True
+        return True,False
     # Match both the account and the still-active session used at enrollment.
     member=sub.get('memberId',''); session=sub.get('wnSession','')
     allowed=db.execute('''SELECT 1 FROM public.wn_list_access a JOIN public.identity_sessions s ON s.identity_id=a.account_id
@@ -2459,7 +2498,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if u.path == "/api/identity/recipe/preview":
                     return wn_recipe_api(self)
 
-                if u.path in tuple('/api/identity/managed-lists/'+a for a in ('catalog','join','share','remove')):
+                if u.path in tuple('/api/identity/managed-lists/'+a for a in ('catalog','join','share','remove','delete')):
                     return wn_managed_api(self,u.path.rsplit('/',1)[-1])
 
                 # People - Private Username Search
@@ -4394,7 +4433,8 @@ class Handler(SimpleHTTPRequestHandler):
                     result = register_identity(
                         username,
                         data.get('displayName'),
-                        data.get('password')
+                        data.get('password'),
+                        data.get('discoverable', True)
                     )
 
                     if result is None:
