@@ -2928,7 +2928,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 </div>
 </dialog>
 
-<section id="wnBillSummary" hidden aria-label="Bill totals"><div><small id="wnBillTotalLabel"></small><strong id="wnBillTotal"></strong></div><div><small id="wnBillRemainingLabel"></small><strong id="wnBillRemaining"></strong></div><p id="wnBillNote" class="muted"></p></section><form id="addForm" class="row"><input id="itemName" aria-label="Item name" placeholder="Add an item…" maxlength="100" required><input id="qty" aria-label="Quantity" placeholder="Qty" style="max-width:76px" maxlength="20"><button type="button"
+<div id="wnBillFilters" role="group" aria-label="Bill status"><button type="button" data-view="upcoming">Upcoming</button><button type="button" data-view="paid">Paid</button><button type="button" data-view="all">All</button></div><button type="button" id="wnBillAdd">+ Add a Bill</button><section id="wnBillSummary" hidden aria-label="Bill totals"><div><small id="wnBillTotalLabel"></small><strong id="wnBillTotal"></strong></div><div><small id="wnBillRemainingLabel"></small><strong id="wnBillRemaining"></strong></div><p id="wnBillNote" class="muted"></p></section><form id="addForm" class="row"><input id="itemName" aria-label="Item name" placeholder="Add an item…" maxlength="100" required><input id="qty" aria-label="Quantity" placeholder="Qty" style="max-width:76px" maxlength="20"><button type="button"
         id="savedToggle"
         class="saved-toggle"
         aria-label="Saved Items"
@@ -4629,7 +4629,16 @@ function wnRenderTemplate(list){
   if(kind==='groceries'||kind==='dinner')return;
   $('needToGetHeading').textContent=bill?wnLang('Unpaid','Sin pagar'):wnLang('To do','Pendientes');
   $('completedHeading').textContent=bill?wnLang('Paid','Pagadas'):wnLang('Completed','Completados');
-  if(!bill)return;
+  if(!bill){delete $('detail').dataset.billView;return;}
+  const filters=$('wnBillFilters');
+  if(!$('detail').dataset.billView) $('detail').dataset.billView='upcoming';
+  $('wnCompletedPanel').open=$('detail').dataset.billView!=='upcoming';
+  for(const button of filters.querySelectorAll('button')){
+    const mode=button.dataset.view;
+    button.textContent=mode==='upcoming'?wnLang('Upcoming','Pendientes'):mode==='paid'?wnLang('Paid','Pagadas'):wnLang('All','Todas');
+    button.setAttribute('aria-pressed',String($('detail').dataset.billView===mode));
+  }
+  $('wnBillAdd').textContent=wnLang('+ Add a Bill','+ Añadir factura');
   const total=list.items.reduce((s,i)=>s+(Number.isInteger(i.amountCents)?i.amountCents:0),0);
   const remaining=list.items.reduce((s,i)=>s+(!i.done&&Number.isInteger(i.amountCents)?i.amountCents:0),0);
   const missing=list.items.filter(i=>!Number.isInteger(i.amountCents)).length;
@@ -4668,6 +4677,16 @@ $('wnEditForm').onsubmit=async e=>{
   const target=wnEditTarget,qty=wnKind()==='bills'?'':$('wnEditQty').value.trim();$('wnEditSave').disabled=true;
   try{if(await act(target.id?'editTemplateItem':'add',{name,qty,...details,...(target.id?{itemId:target.id}:{})}))$('wnEditDialog').close();else $('wnEditStatus').textContent=wnLang('Not saved. Try again.','No se guardó. Inténtalo de nuevo.');}finally{$('wnEditSave').disabled=false;}
 };
+$('wnBillFilters').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-view]');
+  if(!button)return;
+  $('detail').dataset.billView=button.dataset.view;
+  $('wnCompletedPanel').open=button.dataset.view!=='upcoming';
+  for(const option of $('wnBillFilters').querySelectorAll('button')){
+    option.setAttribute('aria-pressed',String(option===button));
+  }
+});
+$('wnBillAdd').onclick=()=>wnOpenDetails();
 $('detail').addEventListener('click',e=>{const b=e.target.closest('[data-wn-edit]');if(b){const item=getList()?.items.find(i=>i.id===b.dataset.wnEdit);if(item)wnOpenDetails(item);}});
 
 
@@ -5847,6 +5866,13 @@ function wnListToolsShow(kind){
 }
 function wnListToolsSync(list){
   const key=String(current),count=list.items.filter(x=>x.done===true).length,got=$('wnCompletedPanel');
+  const completedRows=$('completed');
+  if(list.template==='bills'){
+    if(completedRows.parentElement===got) got.after(completedRows);
+  }else if(completedRows.parentElement!==got){
+    got.append(completedRows);
+  }
+
   if(wnToolsList!==key){wnToolsList=key;wnToolsGotCount=null;wnListToolsShow(null);}
   if(wnToolsGotCount===null||(!count)!==(!wnToolsGotCount))got.open=count>0;
   wnToolsGotCount=count;
@@ -5901,6 +5927,7 @@ function rows(done) {
           ${i.qty ? `<small class="muted">· ${escapeHTML(i.qty)}</small>` : ''}${wnMetaHTML(i)}
         </button>
 
+        ${list.template==='bills'?'<details class="wn-bill-tools"><summary aria-label="'+wnLang('Bill actions','Acciones de factura')+'">⋯</summary>':''}
         <div class="wn-item-actions">${wnInlineButtons(i)}
 ${list.template==='bills'?'':budgetPriceButton(i)}${wnTemplateEditButton(i)}
         ${!done && list.shopping && i.addedDuring === list.shopping.id
@@ -5918,7 +5945,7 @@ ${!done ? `
     data-drag="${escapeHTML(i.id)}"
     aria-label="${language === 'es' ? 'Arrastrar para reordenar' : 'Drag to reorder'} ${escapeHTML(i.name)}"><svg class="wn-row-icon wn-row-icon-reorder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="19" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg></button>
 ` : ''}
-</div></div>
+</div>${list.template==='bills'?'</details>':''}</div>
 
     `).join('')
     : `<div class="empty${done ? '' : ' wn-clear-art'}">${list.template==='bills'?wnLang(done?'No paid bills':'No unpaid bills',done?'No hay facturas pagadas':'No hay facturas pendientes'):list.template?wnLang(done?'Nothing completed':'Nothing remaining',done?'Nada completado':'Nada pendiente'):done ? t('nothingChecked') : t('clearList')}</div>`;
@@ -9855,6 +9882,7 @@ document.getElementById('saveMyEmblem')
 
   function selectPeopleCategory(category) {
     peopleCategory = category;
+    peopleDialog.dataset.peopleView=category;
     if(polishBlockNote)polishBlockNote.hidden=category!=='blocked';
     peopleDialog.querySelectorAll('[data-people-category]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.peopleCategory === category));
@@ -11120,6 +11148,8 @@ paintEmblem(
         renderIdentity(result.identity);
 
         loginForm.reset();
+        profileDialog.close();
+        window.scrollTo(0,0);
 
         status.textContent = '';
 
@@ -11176,24 +11206,70 @@ const recoveryOutput =
   document.getElementById('identityRecoveryOutput');
 
 const wnBackToSignIn=document.getElementById('wnBackToSignIn');
+const wnAuthDialog=document.getElementById('identityProfileDialog');
+const wnAuthHeading=document.getElementById('identityDialogHeading');
+const wnAuthLead=guestPanel.querySelector('p.muted');
+const wnAuthCreateToggle=document.getElementById('identityCreateToggle');
+const wnAuthRecoverToggle=document.getElementById('identityRecoverToggle');
+const wnAuthBrand=document.createElement('div');wnAuthBrand.className='wn-auth-brand';wnAuthBrand.innerHTML='WutNeed<span>?</span>';
+guestPanel.classList.add('wn-auth-guest');
+if(wnAuthLead)guestPanel.insertBefore(wnAuthBrand,wnAuthLead);
+// Keep the form order simple: sign-in first, then the two account paths.
+guestPanel.append(loginForm,wnAuthCreateToggle,wnAuthRecoverToggle,createForm,recoverForm,wnBackToSignIn);
+const wnDiscoverableLabel=createForm.querySelector('label[for="identityNewDiscoverable"]');
+const wnDiscoverableNote=wnDiscoverableLabel?.nextElementSibling;
+if(wnDiscoverableLabel&&wnDiscoverableNote&&!createForm.querySelector('.wn-signup-privacy')){
+  const disclosure=document.createElement('details');disclosure.className='wn-signup-privacy';
+  const summary=document.createElement('summary');summary.textContent='Privacy option';
+  disclosure.append(summary,wnDiscoverableLabel,wnDiscoverableNote);
+  createForm.insertBefore(disclosure,createForm.querySelector('button[type="submit"]'));
+}
 function wnAccountMode(mode){
   if(identityBusy)return;
   for(const [name,form] of [['login',loginForm],['create',createForm],['recover',recoverForm]]){
     form.classList.toggle('hide',name!==mode);if(name!==mode)form.reset();
   }
   wnBackToSignIn.classList.toggle('hide',mode==='login');
-  document.getElementById('identityCreateToggle').classList.toggle('hide',mode==='create');
-  document.getElementById('identityRecoverToggle').classList.toggle('hide',mode==='recover');
+  wnAuthCreateToggle.classList.toggle('hide',mode!=='login');
+  wnAuthRecoverToggle.classList.toggle('hide',mode!=='login');
+  wnAuthDialog.dataset.wnAccountMode=mode;
+  const es=language==='es';
+  const accountCopy={
+    login: es?['Bienvenido de nuevo','Inicia sesión para ver tus listas compartidas.']:['Welcome back','Log in to see your shared lists.'],
+    create: es?['Crea tu cuenta','Un nombre de usuario y una contraseña para empezar.']:['Create your account','Choose a username and password to get started.'],
+    recover: es?['Recupera tu cuenta','Usa tu clave de recuperación para recuperar el acceso.']:['Recover your account','Use your recovery key to restore access.']
+  };
+  if(activeIdentity){wnAuthHeading.textContent=es?'Mi perfil':'My Profile';wnAuthLead.textContent=es?'Tu cuenta y tus preferencias.':'Your account and preferences.';}
+  else{wnAuthHeading.textContent=accountCopy[mode][0];wnAuthLead.textContent=accountCopy[mode][1];}
+  wnAuthCreateToggle.textContent=es?'¿Nuevo en WutNeed? Crea una cuenta':'New to WutNeed? Create an account';
+  wnAuthRecoverToggle.textContent=es?'¿Olvidaste tu contraseña? Recupera tu cuenta':'Forgot your password? Recover account';
+  wnBackToSignIn.textContent=es?'Volver a iniciar sesión':'Back to sign in';
+  loginForm.querySelector('button[type="submit"]').textContent=es?'Iniciar sesión':'Log in';
+  createForm.querySelector('button[type="submit"]').textContent=es?'Crear cuenta':'Create account';
+  recoverForm.querySelector('button[type="submit"]').textContent=es?'Recuperar cuenta':'Recover account';
+  if(wnDiscoverableLabel)wnDiscoverableLabel.querySelector('span').textContent=es?'Permitir que me encuentren por mi nombre de usuario exacto y me envíen solicitudes.':'Let people find me by my exact @username and send connection requests.';
+  if(wnDiscoverableNote)wnDiscoverableNote.textContent=es?'Tú decides si aceptas. Puedes cambiarlo en cualquier momento en Privacidad.':'You choose whether to accept. Change this anytime in Privacy settings.';
+  const privacySummary=createForm.querySelector('.wn-signup-privacy summary');if(privacySummary)privacySummary.textContent=es?'Opción de privacidad':'Privacy option';
   status.textContent='';
 }
 document.getElementById('identityCreateToggle').addEventListener('click',()=>wnAccountMode('create'));
 document.getElementById('identityRecoverToggle').addEventListener('click',()=>wnAccountMode('recover'));
 wnBackToSignIn.addEventListener('click',()=>wnAccountMode('login'));
+profileButton.addEventListener('click',()=>{if(!activeIdentity&&recoveryNotice.classList.contains('hide'))wnAccountMode('login');});
 
 const wnRecoveryActions=document.createElement('div');wnRecoveryActions.className='row';
 for(const [label,action] of [['Copy key',async()=>{try{await navigator.clipboard.writeText(recoveryOutput.textContent);status.textContent='Recovery key copied. Keep it somewhere private.';}catch{status.textContent='Select and copy the key manually.';}}],['Download key',()=>{const blob=new Blob(['WutNeed? recovery key\n'+recoveryOutput.textContent+'\nKeep private.'],{type:'text/plain'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='WUTNEED-recovery-key.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);} ]]){const b=document.createElement('button');b.type='button';b.className='outline';b.textContent=label;b.onclick=action;wnRecoveryActions.append(b);}recoveryOutput.after(wnRecoveryActions);
 let wnNewlyRegistered=false;
 function showRecoveryKey(key) {
+  const es=language==='es';
+  wnAuthHeading.textContent=es?'Guarda tu clave de recuperación':'Save your recovery key';
+  wnAuthDialog.dataset.wnAccountMode='recovery-key';
+  const step=document.createElement('p');step.className='wn-auth-step';step.textContent=es?'2 de 2':'2 of 2';
+  const note=recoveryNotice.querySelector('p');
+  if(note)note.textContent=es?'Esta es la única forma de recuperar tu cuenta si olvidas tu contraseña. Se muestra una sola vez. Guárdala en un lugar privado.':'This is the only way to recover your account if you forget your password. It is shown once. Keep it somewhere private.';
+  const done=document.getElementById('identityRecoveryDone');done.querySelector('span').textContent=es?'Guardé mi clave':'I saved my key';
+  if(!recoveryNotice.querySelector('.wn-auth-later')){const later=document.createElement('p');later.className='wn-auth-later';later.textContent=es?'Puedes configurar tu perfil más tarde.':'You can set up your profile later.';done.after(later);}
+  recoveryNotice.prepend(step);
   recoveryOutput.textContent = key;
   recoveryNotice.classList.remove('hide');
   memberPanel.classList.add('hide');
@@ -11203,8 +11279,10 @@ document.getElementById('identityRecoveryDone')
   .addEventListener('click', () => {
     recoveryOutput.textContent = '';
     recoveryNotice.classList.add('hide');
+    wnNewlyRegistered=false;
     renderIdentity(activeIdentity);
-    if(wnNewlyRegistered){wnNewlyRegistered=false;document.getElementById('wnPersonalizePrompt').classList.remove('hide');document.getElementById('wnPersonalizeChoose').focus();}
+    profileDialog.close();
+    window.scrollTo(0,0);
   });
 
 profileDialog.addEventListener('cancel', event => {
@@ -12044,9 +12122,9 @@ profileDialog.addEventListener('close', () => {
     id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=(es()?'Destinatarios: ':'Recipients: ')+result.recipientCount+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
     const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Request</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
-    const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML='<h2 id="wnUWTitle">Welcome to WutNeed?</h2><p id="wnUWCopy">A little thoughtfulness goes a long way.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" id="wnUWCreate">Create an account</button><button type="button" id="wnUWLogin">Sign in</button><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility preferences</button>';document.body.append(onboard);
-    let welcomeSeen=false;try{welcomeSeen=localStorage.getItem('wn-universal-welcome-v4')==='1';}catch{}function chooseWelcome(mode){welcomeSeen=true;try{localStorage.setItem('wn-universal-welcome-v4','1');}catch{}onboard.close();if(mode==='hands'){prefs.shortcut=true;prefs.spoken=true;savePrefs();open(id('openIdentityProfile'));}else if(mode==='prefs'){open(id('openIdentityProfile'));id('wnUPreferences').open=true;}}id('wnUWStandard').onclick=()=>{chooseWelcome('standard');if(!activeIdentity){profileButton.click();wnAccountMode('create');}};for(const [key,mode] of [['wnUWCreate','create'],['wnUWLogin','login']])id(key).onclick=()=>{chooseWelcome('standard');profileButton.click();wnAccountMode(mode);};id('wnUWHands').onclick=()=>chooseWelcome('hands');id('wnUWPrefs').onclick=()=>chooseWelcome('prefs');onboard.addEventListener('cancel',e=>{e.preventDefault();chooseWelcome('standard');});
-    function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=es()?'Invitar':'Invite';if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Solicitud rápida':'Quick Request');const rLabel=es()?'Solicitud rápida':'Quick Request';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!welcomeSeen&&wnIdentityChecked&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','Welcome to WutNeed?','Bienvenido a WutNeed?'],['wnUWCopy','A little thoughtfulness goes a long way.','Un pequeño gesto hace mucho.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','Sign in','Iniciar sesión'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility preferences','Preferencias de accesibilidad']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
+    const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/wn-connection-duo.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make everyday easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
+    let welcomeSeen=false;try{welcomeSeen=localStorage.getItem('wn-universal-welcome-v5')==='1';}catch{}function chooseWelcome(mode){welcomeSeen=true;try{localStorage.setItem('wn-universal-welcome-v5','1');}catch{}onboard.close();if(mode==='hands'){prefs.shortcut=true;prefs.spoken=true;savePrefs();open(id('openIdentityProfile'));}else if(mode==='prefs'){open(id('openIdentityProfile'));id('wnUPreferences').open=true;}}id('wnUWStandard').onclick=()=>{chooseWelcome('standard');if(!activeIdentity){profileButton.click();wnAccountMode('create');}};for(const [key,mode] of [['wnUWCreate','create'],['wnUWLogin','login']])id(key).onclick=()=>{chooseWelcome('standard');profileButton.click();wnAccountMode(mode);};id('wnUWHands').onclick=()=>chooseWelcome('hands');id('wnUWPrefs').onclick=()=>chooseWelcome('prefs');onboard.addEventListener('cancel',e=>{e.preventDefault();chooseWelcome('standard');});
+    function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=es()?'Invitar':'Invite';if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Solicitud rápida':'Quick Request');const rLabel=es()?'Solicitud rápida':'Quick Request';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!welcomeSeen&&wnIdentityChecked&&!activeIdentity&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','A little help makes a big difference.','Un poco de ayuda hace una gran diferencia.'],['wnUWCopy','Share a list. Shop together. Make everyday easier.','Comparte una lista. Compren juntos. Haz cada día más fácil.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','I already have an account','Ya tengo una cuenta'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility settings','Configuración de accesibilidad'],['wnUWAccessSummary','Accessibility options','Opciones de accesibilidad'],['wnUWFooter','Thoughtfulness made simple.','Un gesto sencillo puede hacer mucho.']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
     // Curated recipe suggestions (not an external AI or recipe database).
     const recipes={tacos:['tortillas','ground beef','cheese','lettuce','tomatoes','taco seasoning'],spaghetti:['spaghetti','tomato sauce','ground beef','garlic','parmesan'],pancakes:['flour','eggs','milk','baking powder','butter'],chili:['beans','ground beef','tomatoes','onion','chili powder'],salad:['lettuce','tomatoes','cucumber','salad dressing'],sandwiches:['bread','cheese','lettuce','sandwich filling'],omelet:['eggs','cheese','butter'],soup:['broth','carrots','celery','onion','potatoes']};
     let recipeDraft=null,lastAdded=null,nextItem=null,choice=null,pendingPlan=null,skipItems=new Set();function ownerNow(){return activeIdentity?.id??null;}
@@ -12124,15 +12202,30 @@ profileDialog.addEventListener('close', () => {
     const image=(key)=>{const i=make('img');i.src=art[key];i.alt='';i.setAttribute('aria-hidden','true');return i;};
     const nav=by('mainNavigation'),main=document.querySelector('main.wrap'),dash=make('section','wn-r-dashboard');dash.id='wnRDashboard';dash.hidden=true;
     main.insertBefore(dash,by('home'));
+    const homeHero=make('div','wn-r-hero');const homeTagline=label(make('p','wn-r-tagline'),'Thoughtfulness made simple.','Un gesto sencillo, con mucho corazón.');homeHero.append(homeTagline);dash.append(homeHero);
+    const liveActivity=make('button','wn-r-live');liveActivity.type='button';liveActivity.hidden=true;liveActivity.setAttribute('aria-live','polite');const liveIcon=image('shoppingAction');liveIcon.className='wn-r-live-icon';const liveText=make('strong');const liveDot=make('span','wn-r-live-dot');liveDot.setAttribute('aria-hidden','true');liveActivity.append(liveIcon,liveText,liveDot);dash.append(liveActivity);
+    const homeCards=[];
+    const homeActions=make('div','wn-r-list-actions');const listDivider=make('div','wn-r-list-divider');listDivider.setAttribute('role','separator');listDivider.setAttribute('aria-orientation','horizontal');
+    const createListButton=by('create');createListButton.classList.add('wn-r-card','wn-r-create-list');label(createListButton,'New list','Nueva lista');by('lists').after(listDivider,homeActions);homeActions.append(createListButton);
+    
     let homeSelected=true;
     const destinations=[['lists','My Lists','Mis listas','Plan · Shop · Share','Planear · Comprar · Compartir','navLists'],['offers','Quick Offers','Ofertas rápidas','Offer to help','Ofrece ayuda','navQuickAsk'],['request','Quick Request','Solicitud rápida','Ask for a little help','Pide un poco de ayuda','navQuickRequest'],['people','My People','Mis personas','Family · Friends · Groups','Familia · Amigos · Grupos','navPeople']];
     function navigate(id){const b=by(id);if(!b||b.disabled)return;if(id!=='navQuickRequest'&&!leaveRequest())return;homeSelected=false;if(current)by('back').click();b.click();sync();}
-    for(const [key,en,es,sub,sp,id] of destinations){const b=make('button','wn-r-card');b.type='button';b.dataset.kind=key;const copy=make('span','wn-r-copy');copy.append(label(make('strong'),en,es),label(make('small'),sub,sp));const chevron=make('span','wn-r-chevron');chevron.textContent='›';chevron.setAttribute('aria-hidden','true');b.append(image(key),copy,chevron);b.onclick=()=>navigate(id);dash.append(b);}
+    for(const [key,en,es,sub,sp,id] of destinations){const b=make('button','wn-r-card');b.type='button';b.dataset.kind=key;const copy=make('span','wn-r-copy');copy.append(label(make('strong'),en,es));const chevron=make('span','wn-r-chevron');chevron.textContent='›';chevron.setAttribute('aria-hidden','true');b.append(image(key),copy,chevron);b.onclick=()=>navigate(id);dash.append(b);homeCards.push(b);}
     const homeNav=button('Home','Inicio',()=>{if(!leaveRequest())return;if(current)by('back').click();for(const id of ['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'])if(by(id)?.open)by(id).close();homeSelected=true;sync();window.scrollTo(0,0);});homeNav.id='wnRHomeNav';homeNav.className='nav-button';nav.prepend(homeNav);
     const peopleLink=button('People','Personas',()=>navigate('navPeople'));peopleLink.style.setProperty('--wn-r-people-art',`url(${art.people})`);peopleLink.id='wnRPeopleNav';peopleLink.className='nav-button';nav.append(peopleLink);
     by('navLists').addEventListener('click',()=>{homeSelected=false;if(current)by('back').click();sync();});
     for(const id of ['navQuickAsk','navQuickRequest','navPeople'])by(id).addEventListener('click',()=>{homeSelected=false;sync();});
-    function sync(){const signed=!!activeIdentity, social=['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'].some(id=>by(id)?.open);const show=signed&&!current&&!social&&homeSelected;dash.hidden=!show;main.classList.toggle('wn-r-home',show);main.classList.toggle('wn-r-inner',signed&&!show);main.classList.toggle('wn-r-signed',signed);homeNav.classList.toggle('active',show);if(show)homeNav.setAttribute('aria-current','page');else homeNav.removeAttribute('aria-current');const requestOpen=by('wnQuickRequest').open,peopleOpen=by('peopleDialog').open||by('circlesDialog').open;for(const [b,on] of [[by('navLists'),signed&&!show&&!social],[by('navQuickAsk'),signed&&by('qaDialog').open],[by('navQuickRequest'),signed&&requestOpen],[peopleLink,signed&&peopleOpen]]){b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}peopleLink.disabled=by('navPeople').disabled;for(const [i,d] of destinations.entries())dash.children[i].disabled=by(d[5]).disabled;}
+    function sync(){const signed=!!activeIdentity, social=['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'].some(id=>by(id)?.open);const show=signed&&!current&&!social&&homeSelected;dash.hidden=!show;main.classList.toggle('wn-r-home',show);main.classList.toggle('wn-r-inner',signed&&!show);main.classList.toggle('wn-r-signed',signed);homeNav.classList.toggle('active',show);if(show)homeNav.setAttribute('aria-current','page');else homeNav.removeAttribute('aria-current');const requestOpen=by('wnQuickRequest').open,peopleOpen=by('peopleDialog').open||by('circlesDialog').open;for(const [b,on] of [[by('navLists'),signed&&!show&&!social],[by('navQuickAsk'),signed&&by('qaDialog').open],[by('navQuickRequest'),signed&&requestOpen],[peopleLink,signed&&peopleOpen]]){b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}peopleLink.disabled=by('navPeople').disabled;for(const [i,d] of destinations.entries())homeCards[i].disabled=by(d[5]).disabled;refreshLiveActivity();}
+    function refreshLiveActivity(){
+      const active=(state?.links||[]).map(link=>({link,list:lists?.[link.id]})).find(entry=>entry.list?.shopping);
+      if(!active){liveActivity.hidden=true;liveActivity.dataset.listId='';liveText.textContent='';return;}
+      const shopper=String(active.list.shopping.by||'').trim();
+      const phrase=shopper?shopper+' '+lang('is shopping now','está de compras ahora'):lang('Someone is shopping now.','Alguien está comprando ahora.');
+      liveText.textContent=phrase;liveActivity.setAttribute('aria-label',phrase);liveActivity.dataset.listId=active.link.id;liveActivity.hidden=false;
+    }
+    liveActivity.addEventListener('click',()=>{const listId=liveActivity.dataset.listId;const row=[...by('lists').querySelectorAll('[data-open]')].find(item=>item.dataset.open===listId);if(row){if(!leaveRequest())return;homeSelected=false;row.click();sync();}else navigate('navLists');});
+    const liveObserver=new MutationObserver(refreshLiveActivity);liveObserver.observe(by('lists'),{childList:true,subtree:true,characterData:true});refreshLiveActivity();
     window.wnSelectInvitationList=()=>{homeSelected=false;sync();};
     const ob=new MutationObserver(sync);for(const id of ['home','detail','mainNavigation'])ob.observe(by(id),{attributes:true,attributeFilter:['class']});for(const id of ['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'])ob.observe(by(id),{attributes:true,attributeFilter:['open']});for(const id of ['navPeople','navQuickAsk','navQuickRequest'])ob.observe(by(id),{attributes:true,attributeFilter:['disabled']});
     // Keep changes local to this browser, independent from saved colors and typography.
@@ -12221,7 +12314,7 @@ profileDialog.addEventListener('close', () => {
       heading.textContent=lang('New List','Nueva lista');createInput.setAttribute('aria-label',lang('List name','Nombre de lista'));createInput.placeholder=lang('List name','Nombre de lista');
     }
     function chooseTemplate(key){const old=wnTemplates[createForm.dataset.template];const oldName=old?wnTemplateText(old.title):'';createForm.dataset.template=key;const spec=wnTemplates[key];if(!createInput.value.trim()||createInput.value===oldName)createInput.value=spec?wnTemplateText(spec.title):'';starterCheck.checked=!!spec;refreshTemplate();}
-    for(const key of ['', 'groceries', 'bills']){
+    for(const key of ['groceries', 'bills']){
       const b=make('button','outline wn-r-card');b.type='button';b.dataset.wnTemplateChoice=key;
       const copy=make('span','wn-r-copy'),text=make('strong'),sub=make('small');copy.append(text,sub);
       const im=make('img');im.src=wnApprovedListArt[key||'blank'];im.alt='';im.setAttribute('aria-hidden','true');
@@ -12241,8 +12334,9 @@ profileDialog.addEventListener('close', () => {
       if(listDraft&&listDraft.owner===createOwner&&createOwner){
         createForm.dataset.template=listDraft.template;createInput.value=listDraft.name;starterCheck.checked=listDraft.starter;
       }else clearCreate();
-      listDraft=null;refreshTemplate();
-      if(createOwner)createDialog.append(nav);
+      listDraft=null;
+      if(!createForm.dataset.template){createForm.dataset.template='groceries';}
+      refreshTemplate();
       try{createDialog.showModal();}catch(error){restoreNav();throw error;}
     };
     createDialog.addEventListener('close',()=>{if(createDialog.open)return;restoreNav();createOwner=null;clearCreate();});
@@ -12282,7 +12376,8 @@ const wnRecipeForm=make('form','stack');wnRecipeForm.id='wnRecipeForm';wnRecipeF
 const wnRecipeHeading=make('h2');wnRecipeHeading.id='wnRecipeHeading';
 const wnRecipeIntro=make('p','muted');const wnRecipePanel=make('section','wn-recipe-panel');
 const wnRecipeURL=make('input');wnRecipeURL.type='text';wnRecipeURL.inputMode='url';wnRecipeURL.maxLength=2048;wnRecipeURL.autocomplete='off';
-const wnRecipeLoad=make('button','outline');wnRecipeLoad.type='button';
+const wnRecipeHero=wnRecipeCardArt.cloneNode();wnRecipeHero.className='wn-recipe-hero';
+const wnRecipeLoad=make('button','outline wn-recipe-generate');wnRecipeLoad.type='button';
 const wnRecipePasteToggle=make('button','outline');wnRecipePasteToggle.type='button';
 const wnRecipePaste=make('textarea');wnRecipePaste.rows=5;wnRecipePaste.maxLength=4096;wnRecipePaste.hidden=true;
 const wnRecipePasteReview=make('button','outline');wnRecipePasteReview.type='button';wnRecipePasteReview.hidden=true;
@@ -12293,16 +12388,32 @@ const wnRecipeCancel=make('button');wnRecipeCancel.type='button';
 let wnRecipeEpoch=0,wnRecipeOwner=null,wnRecipeBusy=false,wnRecipeMessage='';
 const wnRecipeMessages={pasteinvalid:['Paste 1–40 ingredients, one per line (up to 100 characters each).','Pega de 1 a 40 ingredientes, uno por línea (hasta 100 caracteres cada uno).'],unsupported:['This link could not be imported. You can paste ingredients instead.','No se pudo importar este enlace. Puedes pegar los ingredientes.'],disabled:['Recipe import is currently unavailable.','La importación de recetas no está disponible en este momento.'],signin:['Sign in to import recipes.','Inicia sesión para importar recetas.'],reading:['Reading recipe…','Leyendo receta…'],invalid:['Paste a full public HTTPS recipe link.','Pega un enlace HTTPS público completo.'],unavailable:['Could not open this recipe page. Check the link or paste ingredients below.','No se pudo abrir esta receta. Revisa el enlace o pega los ingredientes.'],blocked:['This website did not allow automatic access. Paste its ingredients below instead.','Este sitio no permitió el acceso automático. Pega los ingredientes.'],nodata:['No readable ingredient list was found. Paste the ingredients below instead.','No se encontró una lista legible. Pega los ingredientes.'],multiple:['This page contains more than one recipe. Try a link to a single recipe.','Esta página contiene más de una receta. Prueba un enlace a una sola receta.'],busy:['Please try again in a minute.','Inténtalo de nuevo en un minuto.'],review:['Review your shopping items. Uncheck anything you already have.','Revisa los productos. Desmarca lo que ya tienes.']};
 function wnRecipeStatusSet(key){wnRecipeMessage=key;wnRecipeStatus.textContent=key?lang(...wnRecipeMessages[key]):'';}
-function wnRecipeLabels(){wnRecipeCardTitle.textContent=lang('Recipe to List','Receta a lista');wnRecipeCardSub.textContent=lang('Paste a recipe · Shop the ingredients','Pega una receta · Compra los ingredientes');wnRecipeHeading.textContent=wnRecipeCardTitle.textContent;wnRecipeIntro.textContent=lang('Paste a public recipe link or its ingredients to make a shopping list.','Pega un enlace público de receta o sus ingredientes para crear una lista.');wnRecipeURL.placeholder=lang('Paste recipe link','Pega el enlace de la receta');wnRecipeURL.setAttribute('aria-label',wnRecipeURL.placeholder);wnRecipeLoad.textContent=lang('Get ingredients','Obtener ingredientes');wnRecipePasteToggle.textContent=lang('Paste ingredients instead','Pegar ingredientes');wnRecipePaste.placeholder=lang('One ingredient per line','Un ingrediente por línea');wnRecipePaste.setAttribute('aria-label',wnRecipePaste.placeholder);wnRecipePasteReview.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipeName.placeholder=lang('List name','Nombre de lista');wnRecipeName.setAttribute('aria-label',wnRecipeName.placeholder);wnRecipeSubmit.textContent=lang('Create my list','Crear mi lista');wnRecipeCancel.textContent=lang('Cancel','Cancelar');wnRecipeStatusSet(wnRecipeMessage);}
-function wnRecipeClearReview(){wnRecipeReview.replaceChildren();wnRecipeName.hidden=true;wnRecipeName.required=false;wnRecipeSubmit.disabled=true;}
-function wnRecipeReset(){wnRecipeEpoch++;wnRecipeOwner=null;wnRecipeBusy=false;wnRecipeClearReview();wnRecipeURL.value='';wnRecipePaste.value='';wnRecipePaste.hidden=true;wnRecipePasteReview.hidden=true;wnRecipePasteToggle.disabled=false;wnRecipePasteReview.disabled=false;wnRecipePaste.disabled=false;wnRecipeName.value='';wnRecipeLoad.disabled=false;wnRecipeCancel.disabled=false;wnRecipeStatusSet('');}
+function wnRecipeLabels(){wnRecipeCardTitle.textContent=lang('From a recipe','Desde una receta');wnRecipeCardSub.textContent=lang('Paste a recipe · Shop the ingredients','Pega una receta · Compra los ingredientes');wnRecipeHeading.textContent=lang('Recipe to List','Receta a lista');wnRecipeIntro.textContent=lang('Turn any recipe into a shopping list.','Convierte cualquier receta en una lista de compras.');wnRecipePaste.placeholder=lang('Paste a recipe link or ingredients','Pega un enlace o los ingredientes');wnRecipePaste.setAttribute('aria-label',wnRecipePaste.placeholder);wnRecipeLoad.textContent=lang('Generate List','Generar lista');wnRecipePasteToggle.textContent=lang('Paste ingredients instead','Pegar ingredientes');wnRecipePaste.placeholder=lang('One ingredient per line','Un ingrediente por línea');wnRecipePaste.setAttribute('aria-label',wnRecipePaste.placeholder);wnRecipePasteReview.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipeName.placeholder=lang('List name','Nombre de lista');wnRecipeName.setAttribute('aria-label',wnRecipeName.placeholder);wnRecipeSubmit.textContent=lang('Create my list','Crear mi lista');wnRecipeCancel.textContent=lang('Cancel','Cancelar');wnRecipeStatusSet(wnRecipeMessage);}
+function wnRecipeClearReview(){wnRecipeReview.replaceChildren();wnRecipeName.hidden=true;wnRecipeName.required=false;wnRecipeSubmit.disabled=true;wnRecipeSubmit.hidden=true;}
+function wnRecipeReset(){wnRecipeEpoch++;wnRecipeOwner=null;wnRecipeBusy=false;wnRecipeClearReview();wnRecipeURL.value='';wnRecipePaste.value='';wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=true;wnRecipePasteToggle.disabled=false;wnRecipePasteReview.disabled=false;wnRecipePaste.disabled=false;wnRecipeName.value='';wnRecipeLoad.disabled=false;wnRecipeCancel.disabled=false;wnRecipeStatusSet('');}
 function wnRecipeUpdate(){wnRecipeSubmit.disabled=wnRecipeBusy||!wnRecipeReview.querySelector('input:checked');}
-function wnRecipeShow(items,name){wnRecipeClearReview();for(const value of items){const l=make('label');const c=make('input');c.type='checkbox';c.checked=true;c.value=value;c.onchange=wnRecipeUpdate;const span=make('span');span.textContent=value;l.append(c,span);wnRecipeReview.append(l);}wnRecipeName.value=name||lang('Recipe ingredients','Ingredientes de receta');wnRecipeName.hidden=false;wnRecipeName.required=true;wnRecipeStatusSet('review');wnRecipeUpdate();}
-wnRecipeButton.onclick=()=>{wnRecipeReset();wnRecipeOwner=activeIdentity?.id||null;wnRecipeDialog.showModal();if(!wnRecipeOwner)wnRecipeStatusSet('signin');wnRecipeURL.focus();};
-wnRecipeLoad.onclick=async()=>{if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}const owner=activeIdentity.id,epoch=++wnRecipeEpoch;wnRecipeClearReview();wnRecipeLoad.disabled=true;wnRecipeStatusSet('reading');try{const r=await api('/api/identity/recipe/preview',{url:wnRecipeURL.value.trim()});if(epoch!==wnRecipeEpoch||activeIdentity?.id!==owner||!wnRecipeDialog.open)return;wnRecipeShow(r.items,r.name);}catch(e){if(epoch===wnRecipeEpoch)wnRecipeStatusSet({'recipe_access_blocked':'blocked','recipe_no_data':'nodata','recipe_multiple':'multiple','invalid_recipe_url':'invalid','recipe_busy':'busy','recipe_signin':'signin','recipe_site_unsupported':'unsupported','recipe_disabled':'disabled'}[e.message]||'unavailable');}finally{if(epoch===wnRecipeEpoch)wnRecipeLoad.disabled=false;}};
+function wnRecipeShow(items,name){wnRecipeClearReview();for(const value of items){const l=make('label');const c=make('input');c.type='checkbox';c.checked=true;c.value=value;c.onchange=wnRecipeUpdate;const span=make('span');span.textContent=value;l.append(c,span);wnRecipeReview.append(l);}wnRecipeName.value=name||lang('Recipe ingredients','Ingredientes de receta');wnRecipeName.hidden=false;wnRecipeName.required=true;wnRecipeStatusSet('review');wnRecipeSubmit.hidden=false;wnRecipeUpdate();}
+wnRecipeButton.onclick=()=>{if(createDialog.open)createDialog.close();wnRecipeReset();wnRecipeOwner=activeIdentity?.id||null;wnRecipeDialog.showModal();if(!wnRecipeOwner)wnRecipeStatusSet('signin');wnRecipePaste.focus();};
+async function wnRecipeFetchLink(){if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}const owner=activeIdentity.id,epoch=++wnRecipeEpoch;wnRecipeClearReview();wnRecipeLoad.disabled=true;wnRecipeStatusSet('reading');try{const r=await api('/api/identity/recipe/preview',{url:wnRecipeURL.value.trim()});if(epoch!==wnRecipeEpoch||activeIdentity?.id!==owner||!wnRecipeDialog.open)return;wnRecipeShow(r.items,r.name);}catch(e){if(epoch===wnRecipeEpoch)wnRecipeStatusSet({'recipe_access_blocked':'blocked','recipe_no_data':'nodata','recipe_multiple':'multiple','invalid_recipe_url':'invalid','recipe_busy':'busy','recipe_signin':'signin','recipe_site_unsupported':'unsupported','recipe_disabled':'disabled'}[e.message]||'unavailable');}finally{if(epoch===wnRecipeEpoch)wnRecipeLoad.disabled=false;}};
 wnRecipePasteToggle.onclick=()=>{if(wnRecipeBusy)return;wnRecipeEpoch++;wnRecipeLoad.disabled=false;wnRecipeClearReview();wnRecipeStatusSet('');wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=false;wnRecipePaste.focus();};
 wnRecipePasteReview.onclick=()=>{if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}wnRecipeEpoch++;wnRecipeLoad.disabled=false;wnRecipeClearReview();const items=wnRecipePaste.value.split(/\r?\n/).map(v=>v.trim().replace(/^[-•*]\s+/, '').replace(/\s+/g,' ')).filter(Boolean);if(!items.length||items.length>40||items.some(v=>v.length>100||/[<>\u0000-\u001f\u007f-\u009f]/.test(v))){wnRecipeStatusSet('pasteinvalid');return;}wnRecipeShow([...new Set(items)],'');};
-wnRecipePanel.append(wnRecipeURL,wnRecipeLoad,wnRecipeStatus,wnRecipePasteToggle,wnRecipePaste,wnRecipePasteReview,wnRecipeReview);wnRecipeForm.append(wnRecipeHeading,wnRecipeIntro,wnRecipePanel,wnRecipeName,wnRecipeSubmit,wnRecipeCancel);wnRecipeDialog.append(wnRecipeForm);document.body.append(wnRecipeDialog);dash.append(wnRecipeButton);
+wnRecipeLoad.onclick=()=>{
+  const value=wnRecipePaste.value.trim();
+  if(!value){wnRecipeStatusSet('pasteinvalid');wnRecipePaste.focus();return;}
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || /^www\./i.test(value)) {
+    wnRecipeURL.value=value;
+    return wnRecipeFetchLink();
+  }
+  wnRecipePasteReview.onclick();
+};
+wnRecipePaste.oninput=()=>{
+  if(wnRecipeBusy)return;
+  wnRecipeEpoch++;
+  wnRecipeLoad.disabled=false;
+  wnRecipeClearReview();
+  wnRecipeStatusSet('');
+};
+wnRecipePanel.append(wnRecipePaste,wnRecipeLoad,wnRecipeStatus,wnRecipeReview);wnRecipeForm.append(wnRecipeHeading,wnRecipeHero,wnRecipeIntro,wnRecipePanel,wnRecipeName,wnRecipeSubmit,wnRecipeCancel);wnRecipeDialog.append(wnRecipeForm);document.body.append(wnRecipeDialog);suggestions.append(wnRecipeButton);
 wnRecipeCancel.onclick=()=>{if(!wnRecipeBusy)wnRecipeDialog.close();};wnRecipeDialog.addEventListener('cancel',e=>{if(wnRecipeBusy)e.preventDefault();});wnRecipeDialog.addEventListener('close',wnRecipeReset);
 wnRecipeForm.onsubmit=by('createForm').onsubmit;
 window.wnRecipeSelection=()=>!wnRecipeDialog.open||!activeIdentity||activeIdentity.id!==wnRecipeOwner?[]:[...wnRecipeReview.querySelectorAll('input:checked')].map(x=>x.value);
@@ -12485,6 +12596,136 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   wnPeopleTools.append(wnBlocked);
   peopleDialog.firstElementChild.append(wnPeopleTools);
   if(polishBlockNote){document.getElementById('peopleItems').before(polishBlockNote);polishBlockNote.hidden=peopleCategory!=='blocked';}
+  // Keep the existing category, search, and group handlers on their original nodes.
+  const peopleSections=document.createElement('div');
+  peopleSections.id='wnPeopleSections';
+  peopleSections.setAttribute('role','group');
+  peopleSections.setAttribute('aria-label',naT('My People'));
+  const peopleStack=peopleDialog.firstElementChild;
+  const peopleGroupsTab=document.getElementById('wnRPeopleGroups');
+  wnConnected.replaceChildren(wnLocalized('span','People','Personas'));
+  peopleGroupsTab.replaceChildren(wnLocalized('span','Groups','Grupos'));
+  peopleGroupsTab.setAttribute('aria-pressed','false');
+  wnSearchPanel.before(peopleSections);
+  peopleSections.append(wnConnected,peopleGroupsTab);
+  // Search stays visible; pending requests are reached through Notifications.
+  peopleDialog.querySelector('.people-tabs').hidden=true;
+  wnHumanInvites.hidden=true;
+  wnPeopleTools.hidden=true;
+
+  const profileBlocked=document.createElement('button');
+  profileBlocked.type='button';
+  profileBlocked.id='wnProfileBlocked';
+  profileBlocked.className='outline full';
+  profileBlocked.append(wnLocalized('span','Blocked people','Contactos bloqueados'));
+  polishPrivacy.after(profileBlocked);
+  profileBlocked.onclick=()=>{
+    if(!activeIdentity||peopleNav.disabled||peopleBusy)return;
+    if(profileDialog.open)profileDialog.close();
+    if(!peopleDialog.open){
+      peopleGeneration++;
+      clearPeople();
+      setPeopleBusy(false);
+      peopleDialog.show();
+    }
+    selectPeopleCategory('blocked');
+    peopleItems.replaceChildren();
+    peopleOffset=null;
+    peopleMore.classList.add('hide');
+    void peopleRun(generation=>loadPeople(generation));
+    window.scrollTo(0,0);
+  };
+  const syncPeopleSections=()=>{
+    const groupsOpen=circlesDialog.open&&peopleDialog.contains(circlesDialog);
+    peopleDialog.classList.toggle('wn-people-groups-open',groupsOpen);
+    peopleGroupsTab.setAttribute('aria-pressed',String(groupsOpen));
+    wnConnected.setAttribute('aria-pressed',String(!groupsOpen&&peopleCategory==='connected'));
+  };
+  new MutationObserver(syncPeopleSections).observe(circlesDialog,{attributes:true,attributeFilter:['open']});
+  wnConnected.addEventListener('click',()=>{
+    if(peopleDialog.contains(circlesDialog)&&circlesDialog.open)circlesDialog.close();
+    syncPeopleSections();
+  },true);
+  peopleDialog.addEventListener('close',()=>{
+    if(peopleDialog.open)return;
+    syncPeopleSections();
+  });
+  // Profile hub and subpages share the existing account and settings controls.
+  const profileHub=document.createElement('nav');
+  profileHub.id='wnProfileHub';
+  profileHub.setAttribute('aria-label',naT('My Profile'));
+  const profileSub=document.createElement('section');
+  profileSub.id='wnProfileSub';
+  const profileSubTitle=document.createElement('h3');
+  const profileSubBack=wnLocalized('button','Back to Profile','Volver al perfil');
+  profileSubBack.type='button';
+  profileSub.append(profileSubBack,profileSubTitle);
+  const helpContent=document.createElement('div');
+  helpContent.id='wnProfileHelp';
+  for(const [en,es,body,bodyEs] of [
+    ['Quick Guide','Guía rápida','Open My Lists to create a list. Open a list and tap Invite to share it. Use My People to find someone by username.','Abre Mis listas para crear una lista. Dentro de la lista, toca Invitar para compartirla. Usa Mis contactos para buscar por nombre de usuario.'],
+    ['FAQs','Preguntas frecuentes','Where are my invitations? Open Notifications. Where is Recipe to List? Open My Lists, then New list and From a recipe.','¿Dónde están mis invitaciones? Abre Notificaciones. ¿Dónde está Receta a lista? Abre Mis listas, Nueva lista y Desde una receta.']
+  ]){
+    const item=document.createElement('details');
+    item.append(wnLocalized('summary',en,es),wnLocalized('p',body,bodyEs));
+    helpContent.append(item);
+  }
+  profileSub.append(helpContent);
+  memberPanel.querySelector('.identity-profile-summary').after(profileHub,profileSub);
+  const profileRoutes=[
+    ['style','🎨','My Style','Mi estilo',()=>wnAppearanceOpen.click()],
+    ['access','♿','Accessibility','Accesibilidad',()=>settings.querySelector('.wn-u-profile-entry')?.click()],
+    ['settings','⚙','Settings','Configuración'],
+    ['help','?','Help & Support','Ayuda y soporte'],
+    ['backup','☁','Backup & Restore','Copia de seguridad y restauración',()=>polishBackup.click()],
+    ['notifications','✉','Notifications','Notificaciones',()=>naNotifyButton.click()],
+    ['privacy','🔒','Privacy','Privacidad']
+  ];
+  const settingsLinks=document.createElement('div');
+  settingsLinks.id='wnProfileSettingsLinks';
+  profileSub.insertBefore(settingsLinks,helpContent);
+  const groupAdd=wnMakeAppInvite('wnGroupsAddPeople',circlesDialog);
+  const groupAddButton=groupAdd.querySelector('button');
+  groupAddButton.replaceChildren(wnLocalized('span','+ Add','+ Añadir'));
+  groupAddButton.setAttribute('aria-label',naT('Invite people to WutNeed?'));
+  polishOverview.prepend(groupAdd);
+  const profileMenuButtons=new Map();
+  const profileSettingRows=[
+    [languageRow,'home'],[polishPrivacy,'privacy'],[profileBlocked,'privacy']
+  ];
+  for(const [row,page] of profileSettingRows)row.dataset.wnProfileRoute=page;
+  function profilePage(route,focus=true){
+    const page=route?.[0]||'home';
+    memberPanel.dataset.profilePage=page;
+    if(page==='privacy')polishPrivacy.open=true;
+    if(route){
+      profileSubTitle.replaceChildren(wnLocalized('span',route[2],route[3]));
+      if(focus)profileSubBack.focus();
+    }
+  }
+  for(const route of profileRoutes){
+    const [key,icon,en,es,open]=route;
+    const row=document.createElement('button');
+    row.type='button';
+    row.className='wn-profile-option';
+    const glyph=document.createElement('span');
+    glyph.textContent=icon;
+    glyph.setAttribute('aria-hidden','true');
+    const arrow=document.createElement('span');
+    arrow.textContent='›';
+    arrow.setAttribute('aria-hidden','true');
+    row.append(glyph,wnLocalized('span',en,es),arrow);
+    row.onclick=()=>{if(open)open();else profilePage(route);};
+    profileMenuButtons.set(key,row);
+    (['backup','notifications','privacy'].includes(key)?settingsLinks:profileHub).append(row);
+  }
+  profileSubBack.onclick=()=>{
+    const previous=memberPanel.dataset.profilePage;
+    profilePage(previous==='privacy'?profileRoutes.find(route=>route[0]==='settings'):null);
+    profileMenuButtons.get(previous)?.focus();
+  };
+  profileDialog.addEventListener('close',()=>{if(!profileDialog.open)profilePage(null,false);});
+  profilePage(null,false);
   // The Studio remains a non-purchasable preview; do not imply a whole collection costs $0.49.
   document.querySelectorAll('#wnRStudio .wn-r-studio-grid article > span').forEach(e=>e.replaceWith(wnLocalized('span','Preview','Vista previa')));
   naTranslateStatic();
@@ -13070,6 +13311,276 @@ main.wrap > :is(#qaDialog,#wnQuickRequest)[open]{margin-top:8px!important}
 :root[data-wn-theme] #toast{background:var(--app-surface)!important;color:var(--app-text)!important;border:1px solid var(--app-border)!important;border-radius:15px}
 :root[data-wn-theme=black][data-wn-r-finish] #toast{background:var(--wn-r-interior-bg,var(--app-surface))!important;border-color:var(--wn-r-interior-border,var(--app-border))!important;box-shadow:var(--wn-r-interior-shadow,none)!important}
 @media(forced-colors:active){:root[data-wn-theme][data-wn-r-finish] #toast{background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;box-shadow:none!important}}
+</style>
+
+<style id="wnOnboardingTestStyles">
+/* Approved first-run flow */
+#wnUWelcome{width:min(92vw,460px);max-height:min(92dvh,900px);overflow:auto;box-sizing:border-box;padding:22px 24px 20px;text-align:center;background:radial-gradient(ellipse at 50% 25%,#241832 0%,#111014 48%,#090909 100%)!important;color:#f8f6fc!important;border:1px solid #53456c!important;border-radius:26px!important;box-shadow:0 22px 80px #000b,0 0 28px #8f49db26}
+#wnUWelcome .wn-welcome-brand{font-size:25px;font-weight:800;letter-spacing:-.8px;margin:0 auto 8px}#wnUWelcome .wn-welcome-brand span,#identityProfileDialog .wn-auth-brand span{color:#bc7aff}
+#wnUWelcome .wn-welcome-art{display:block;width:min(76%,285px);height:180px;object-fit:contain;margin:2px auto 5px}
+#wnUWelcome h2{font-size:clamp(25px,7vw,32px);line-height:1.08;letter-spacing:-.7px;margin:8px auto 10px;max-width:370px}
+#wnUWelcome #wnUWCopy{font-size:16px;line-height:1.45;color:#d1cbd9;margin:0 auto 20px;max-width:360px}
+#wnUWelcome #wnUWStandard{width:100%;min-height:60px;border-radius:20px!important;background:linear-gradient(135deg,#a74dff,#6024d8)!important;border:1px solid #c693ff!important;color:#fff!important;font-size:20px;box-shadow:0 0 22px #9f48ff5c}
+#wnUWelcome .wn-welcome-link{display:block;width:100%;min-height:50px;background:transparent!important;color:#eee!important;text-decoration:underline;text-underline-offset:4px;font-size:16px}
+#wnUWelcome .wn-welcome-accessibility{margin:2px 0 0;text-align:left;border-top:1px solid #37313e;padding-top:10px;color:#d8d0df}
+#wnUWelcome .wn-welcome-accessibility summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
+#wnUWelcome .wn-welcome-accessibility div{display:grid;gap:8px;padding:4px 0 6px}
+#wnUWelcome .wn-welcome-accessibility button{min-height:48px;background:#1a171e!important;border:1px solid #4a4054!important;color:#eee!important}
+#wnUWelcome .wn-welcome-footer{margin:14px 0 0;color:#aaa2b4;font-size:14px}
+#wnUWelcome #wnUWCreate[hidden]{display:none!important}
+#identityProfileDialog{width:min(92vw,480px);max-height:min(92dvh,900px);overflow:auto;box-sizing:border-box;padding:22px;background:radial-gradient(ellipse at 50% 0%,#251933 0%,#111014 50%,#090909 100%)!important;color:#f8f6fc!important;border:1px solid #53456c!important;border-radius:24px!important}
+#identityProfileDialog .wn-auth-brand{text-align:center;font-size:23px;font-weight:800;letter-spacing:-.8px;margin:0 0 4px;color:#f8f6fc}
+#identityProfileDialog #identityDialogHeading{text-align:center;font-size:clamp(25px,6vw,31px);line-height:1.12;margin:2px auto 0;letter-spacing:-.6px}
+#identityProfileDialog .stack:first-child>.row:first-child{justify-content:center!important;position:relative;min-height:46px}
+#identityProfileDialog #closeIdentityProfile{position:absolute;right:0;top:0;min-width:44px;min-height:44px;border:1px solid #514660!important;border-radius:50%!important;background:#1a171f!important;color:#f4effa!important}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest{display:flex;flex-direction:column;gap:12px}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest>p.muted{text-align:center;color:#d0c9d7;margin:0 0 2px;line-height:1.45;font-size:15px}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest #identityLoginForm,#identityProfileDialog #identityGuestPanel.wn-auth-guest #identityCreateForm,#identityProfileDialog #identityGuestPanel.wn-auth-guest #identityRecoverForm{display:grid;gap:10px;margin:0}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest :is(#identityUsername,#identityPassword,#identityNewUsername,#identityNewPassword,#identityRecoverUsername,#identityRecoverKey,#identityRecoverPassword){width:100%;min-height:54px;padding:13px 15px;background:#1c1922!important;color:#f7f3fa!important;border:1px solid #695782!important;border-radius:15px!important}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest label{color:#f7f3fa;font-weight:650}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest :is(#identityLoginForm,#identityCreateForm,#identityRecoverForm)>button.primary{min-height:58px;margin-top:5px;background:linear-gradient(135deg,#a74dff,#6024d8)!important;border:1px solid #c693ff!important;border-radius:18px!important;color:#fff!important;font-size:18px;box-shadow:0 0 18px #9f48ff45}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest :is(#identityCreateToggle,#identityRecoverToggle,#wnBackToSignIn){min-height:45px;width:100%;padding:7px 4px;background:transparent!important;border:0!important;color:#cf91ff!important;text-align:center;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+#identityProfileDialog .wn-signup-privacy{border-top:1px solid #37313e;padding-top:8px}
+#identityProfileDialog .wn-signup-privacy summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#d7cede;font-weight:600}
+#identityProfileDialog .wn-signup-privacy label{display:flex;align-items:center;gap:10px;margin-top:8px}
+#identityProfileDialog .wn-signup-privacy p{font-size:13px;color:#bdb5c4;line-height:1.4;margin:0}
+#identityProfileDialog #identityRecoveryNotice{gap:15px}
+#identityProfileDialog #identityRecoveryNotice .wn-auth-step{justify-self:center;margin:3px auto;padding:7px 24px;border:1px solid #9d63d5;border-radius:999px;background:#271a35;color:#e7cfff;font-weight:750}
+#identityProfileDialog #identityRecoveryNotice>strong{text-align:left;font-size:clamp(27px,7vw,35px);line-height:1.1}
+#identityProfileDialog #identityRecoveryNotice>p:not(.wn-auth-step):not(.wn-auth-later){margin:0;color:#d0c9d7;line-height:1.5}
+#identityProfileDialog #identityRecoveryOutput{display:block;padding:18px 16px;border-radius:18px;background:linear-gradient(145deg,#27232d,#17151c)!important;border:1px solid #554968;color:#fff;font-size:20px;font-weight:750;letter-spacing:.06em;text-align:center;user-select:all}
+#identityProfileDialog #identityRecoveryNotice .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#identityProfileDialog #identityRecoveryNotice .row button{min-height:52px;background:#1d1a22!important;color:#f8f6fc!important;border:1px solid #60566c!important;border-radius:15px!important}
+#identityProfileDialog #identityRecoveryDone{min-height:58px;background:linear-gradient(135deg,#a74dff,#6024d8)!important;border:1px solid #c693ff!important;border-radius:18px!important;color:#fff!important;font-size:18px;box-shadow:0 0 18px #9f48ff45}
+#identityProfileDialog #identityRecoveryNotice .wn-auth-later{text-align:center;color:#bdb5c4;margin:0}
+/* Approved signed-in Home */
+#appBrand #languageSwitch{display:none!important}
+.wn-r-dashboard{gap:11px;margin:8px 0 20px!important}
+.wn-r-hero{text-align:center;display:grid;justify-items:center;gap:0;margin:0 0 2px}
+.wn-r-hero-art{width:min(50vw,205px);height:145px;object-fit:contain;display:block}
+.wn-r-tagline{font-size:clamp(18px,4.5vw,22px);font-weight:650;line-height:1.25;margin:0;color:var(--app-text)}
+.wn-r-live[hidden]{display:none!important}
+.wn-r-live{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:11px 15px;border-radius:22px!important;border:1px solid #554969!important;background:linear-gradient(120deg,#241d2c,#17151b)!important;color:var(--app-text)!important;text-align:left}
+.wn-r-live-icon{width:36px;height:36px;object-fit:contain;flex:none}
+.wn-r-live strong{flex:1;font-size:16px;line-height:1.25}
+.wn-r-live-dot{width:12px;height:12px;border-radius:50%;background:#31e875;box-shadow:0 0 12px #31e875;flex:none}
+.wn-r-card{min-height:76px!important;border-radius:23px!important;padding:10px 15px!important;gap:13px!important}
+.wn-r-card img{width:54px!important;height:54px!important}
+.wn-r-copy strong{font-size:clamp(18px,5vw,22px)!important}
+.wn-r-copy small{display:none!important}
+.wn-r-card[data-kind="lists"]{min-height:92px!important;background:linear-gradient(140deg,#4a246e,#21152e 60%,#18131e)!important;border:1px solid #bb79ff!important;box-shadow:inset 0 1px 6px #e0bdff44,0 0 17px #963ff04d!important}
+.wn-r-card[data-kind="lists"] img{width:62px!important;height:62px!important}
+.wn-r-card[data-kind="lists"] .wn-r-copy strong{font-size:clamp(22px,6vw,26px)!important}
+.wn-r-card:focus-visible,#wnUWelcome :is(button,summary):focus-visible,#identityProfileDialog :is(button,summary,input):focus-visible{outline:3px solid #c18aff!important;outline-offset:3px}
+/* My Lists actions: one divider above Recipe to List, none between the actions. */
+#home .wn-r-lists-hero{display:grid;place-items:center;margin:8px auto 0}
+#home .wn-r-lists-hero img{display:block;width:min(48vw,190px);height:116px;object-fit:contain}
+#home .top{justify-content:center;min-height:48px;margin:4px 0 14px}
+#home .top h2{font-size:25px}
+#home .wn-r-list-divider{height:1px;width:100%;margin:20px 0 16px;background:linear-gradient(90deg,transparent,#9d59cf 18%,#d2a0ff 50%,#9d59cf 82%,transparent)}
+#home .wn-r-list-actions{display:grid;gap:11px;margin:0 0 20px}
+#home .wn-r-list-actions .wn-r-card{min-height:68px!important;border-radius:21px!important}
+#home #wnRecipeButton{border-color:#a96bea!important;box-shadow:0 0 10px #aa61eb25}
+#home #create.wn-r-create-list{justify-content:center;text-align:center;min-height:68px!important;background:linear-gradient(110deg,#352045,#1d1922 65%,#33291d)!important;border:1px solid #bd91e4!important;color:var(--app-text)!important}
+#home #create.wn-r-create-list::before{content:'+';font-size:28px;font-weight:400;line-height:1;margin-right:3px;color:#d9b4ff}
+#home #create.wn-r-create-list::after{content:'';display:none}
+@media(max-width:380px){#identityProfileDialog{padding:17px}#wnUWelcome{padding:18px}#wnUWelcome .wn-welcome-art{height:145px}.wn-r-hero-art{height:125px}}
+@media(forced-colors:active){#wnUWelcome,#identityProfileDialog{background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;box-shadow:none!important}#wnUWelcome :is(button,summary),#identityProfileDialog :is(button,input){background:ButtonFace!important;color:ButtonText!important;border-color:ButtonText!important;box-shadow:none!important}.wn-r-live,.wn-r-card{background:Canvas!important;color:CanvasText!important;border-color:ButtonText!important;box-shadow:none!important}.wn-r-live-dot{background:Highlight;box-shadow:none}}
+</style>
+
+<style id="wnPrivateReviewCorrections">
+#identityGuestPanel .na-profile-settings { display: none !important; }
+#identityProfileDialog #identityGuestPanel.hide { display: none !important; }
+#wnRDashboard .wn-r-card[data-kind="lists"] {
+  background: linear-gradient(140deg,#4a246e,#21152e 60%,#18131e) !important;
+  border: 1px solid #bb79ff !important;
+  box-shadow: inset 0 1px 6px #e0bdff44, 0 0 17px #963ff04d !important;
+}
+
+main.wn-r-signed #appBrand .wn-brand-copy p { display: none; }
+#wnRDashboard .wn-r-tagline { margin-block: 12px 6px; }
+@media (forced-colors: none) {
+  :root[data-wn-theme=black] #wnRDashboard .wn-r-card:not([data-kind="lists"]) {
+    background: linear-gradient(145deg,#25232d,#141319) !important;
+    border-color: #393344 !important;
+    box-shadow: none !important;
+  }
+  :root[data-wn-theme=black] #home #lists .listcard,
+  :root[data-wn-theme=black] #home .wn-r-list-actions #wnRecipeButton {
+    background: linear-gradient(145deg,#292138,#15141c) !important;
+    border: 1px solid #a870e9 !important;
+    box-shadow: inset 0 0 12px #a75cf22e,0 0 12px #9d5be52b !important;
+  }
+  :root[data-wn-theme=black] #home .wn-r-list-actions #create {
+    background: linear-gradient(110deg,#422463,#1d1922 65%,#473327) !important;
+    border: 1px solid #bd91e4 !important;
+    box-shadow: inset 0 0 13px #b281ed40 !important;
+  }
+}
+#home .top h2 { font-size: clamp(28px,7vw,38px); }
+#home #lists .listcard { border-radius: 21px; min-height: 68px; }
+
+/* Signed-in header and Lists navigation from the approved layout. */
+main.wn-r-inner:has(>#home:not(.hide))>#appBrand>.wn-brand-copy {
+  display: block !important; margin-right: auto;
+}
+main.wn-r-inner:has(>#home:not(.hide))>#appBrand>.wn-brand-copy h1 {
+  font-size: clamp(25px,6vw,32px); margin: 0;
+}
+@media (forced-colors: none) {
+  :root[data-wn-theme][data-wn-r-finish] main.wn-r-signed>#mainNavigation .wn-r-nav-art {
+    background: transparent !important; border: 1px solid transparent !important;
+    box-shadow: none !important; border-radius: 0 !important;
+  }
+  :root[data-wn-theme][data-wn-r-finish] main.wn-r-signed>#mainNavigation {
+    background: #151319; border-radius: 20px; padding: 5px 4px;
+  }
+  :root[data-wn-theme][data-wn-r-finish] main.wn-r-signed>#mainNavigation .wn-r-nav-art:is(.active,[aria-current=page]) {
+    border-bottom: 3px solid #be86ff !important; color: #d7b1ff !important;
+  }
+  :root[data-wn-theme][data-wn-r-finish] main.wn-r-signed #home #create.wn-r-card.wn-r-create-list {
+    background: linear-gradient(105deg,#462469,#20192b 60%,#4b3426) !important;
+    border: 1px solid #d1a3ff !important; border-radius: 24px !important;
+    box-shadow: inset 0 0 12px #d4a7ff4d,0 0 12px #bd83ff40 !important;
+    font-size: 19px !important;
+  }
+}
+
+#wnRecipeDialog .wn-recipe-hero {
+  display:block; width:106px; height:92px; object-fit:contain; margin:0 auto;
+  filter:drop-shadow(0 0 17px #a85ceb80);
+}
+#wnRecipeDialog #wnRecipeForm > p { text-align:center; max-width:26ch; margin:0 auto 8px; }
+#wnRecipeDialog .wn-recipe-panel { border:0; padding:0; }
+#wnRecipeDialog .wn-recipe-panel input[inputmode=url] { min-height:49px; border-radius:16px; border-color:#9380a8; }
+@media (forced-colors:none) {
+  :root[data-wn-theme=black] #wnRecipeDialog {
+    background:radial-gradient(ellipse at 50% 19%,#261830,#09080c 55%) !important;
+    border-color:#695779 !important;
+  }
+  :root[data-wn-theme][data-wn-r-finish] #wnRecipeDialog button.wn-recipe-generate {
+    min-height:52px; border-radius:18px !important; border:1px solid #c999ee !important;
+    background:linear-gradient(105deg,#4d3022,#32203e 55%,#513125) !important;
+    color:#fff !important; box-shadow:inset 0 0 12px #c17be966 !important;
+    font-weight:750;
+  }
+}
+
+#wnRecipeDialog .wn-recipe-panel textarea { min-height:100px; resize:vertical; }
+#wnRecipeDialog #wnRecipeForm > button[type=button] {
+  background:transparent !important; box-shadow:none !important;
+  border-color:transparent !important;
+}
+
+#wnBillFilters,#wnBillAdd { display:none; }
+#detail[data-wn-template=bills] #wnBillFilters { display:flex; gap:4px; margin:10px 0; }
+#detail[data-wn-template=bills] #wnBillFilters button { flex:1; min-height:44px; border-radius:14px; }
+#detail[data-wn-template=bills] #wnBillFilters [aria-pressed=true] { background:#155775; color:white; }
+#detail[data-wn-template=bills] #wnBillAdd { display:block; width:100%; min-height:48px; border-radius:18px; }
+#detail[data-wn-template=bills] :is(#addForm,#wnBillSummary,#count),
+#detail[data-wn-template=bills][data-bill-view=upcoming] :is(#completedHeading,#completed),
+#detail[data-wn-template=bills][data-bill-view=paid] :is(#needToGetHeading,#items) { display:none !important; }
+#detail[data-wn-template=bills] .item { border-radius:14px; }
+@media (forced-colors:none) {
+  :root[data-wn-theme=black][data-wn-r-finish] #qaDialog #qaCategories button.wn-r-category {
+    border:1px solid #b48839 !important; background:linear-gradient(120deg,#362815,#14120e) !important;
+    box-shadow:inset 0 0 10px #efb64638 !important;
+  }
+  :root[data-wn-theme=black] #detail[data-wn-template=bills] #wnBillAdd {
+    border:1px solid #a365de !important; background:linear-gradient(120deg,#3c1857,#181121) !important;
+    box-shadow:inset 0 0 10px #d063fa40 !important; color:#fff !important;
+  }
+}
+
+#detail[data-wn-template=bills][data-bill-view=upcoming] #wnCompletedPanel { display:none !important; }
+#detail[data-wn-template=bills] #wnCompletedPanel > summary { display:none; }
+#detail[data-wn-template=bills] .wn-bill-tools { margin-left:auto; min-width:44px; }
+#detail[data-wn-template=bills] .wn-bill-tools > summary {
+  cursor:pointer; list-style:none; text-align:center; min-height:44px;
+  display:grid; place-items:center; font-size:24px;
+}
+#detail[data-wn-template=bills] .wn-bill-tools > summary::-webkit-details-marker { display:none; }
+#detail[data-wn-template=bills] .wn-bill-tools .wn-item-actions { flex-wrap:wrap; }
+  width:auto; justify-self:start; padding-inline:4px; border-color:transparent !important;
+  background:transparent !important; box-shadow:none !important;
+}
+
+#detail[data-wn-template=bills]:is([data-bill-view=paid],[data-bill-view=all]) #wnCompletedPanel > #completed {
+  display:block !important;
+}
+
+#detail[data-wn-template=bills] #wnBillSummary:not([hidden]) { display:grid !important; }
+#detail[data-wn-template=bills] #wnCompletedPanel { display:none !important; }
+#detail[data-wn-template=bills]:is([data-bill-view=paid],[data-bill-view=all]) > #completed { display:block !important; }
+
+#wnPeopleSections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid var(--app-border); border-radius:20px; }
+#peopleDialog #wnPeopleSections button { width:100%; min-height:44px; border-radius:16px; }
+#peopleDialog #wnPeopleSections button[aria-pressed=true] { background:var(--app-active,#194a68) !important; }
+#peopleDialog #wnPeopleAdd > summary,#peopleDialog #wnPeopleMoreActions > summary { cursor:pointer; min-height:44px; align-content:center; }
+#peopleDialog #wnPeopleAdd:not([open]) { justify-self:start; }
+#peopleDialog #wnPeopleMoreActions { border-top:1px solid var(--app-border); }
+#peopleDialog .wn-ref-people-groups { border:0; padding:0; margin:0; display:block !important; }
+#peopleDialog .wn-ref-people-groups:not(:has(#circlesDialog[open])) { display:none !important; }
+#peopleDialog.wn-people-groups-open :is(#wnPeopleAdd,#peopleItems,#peopleMore,#peopleStatus,[data-na-static="Blocking affects People, not existing shared shopping lists."]) { display:none !important; }
+
+#peopleDialog :is(.people-tabs,#wnPeopleTools,#wnPeopleAdd,#wnPeopleMoreActions)[hidden],
+#peopleDialog button[hidden] { display:none !important; }
+#peopleDialog.wn-people-groups-open :is(#wnPeopleSearchPanel,#peopleSearchResult),
+#peopleDialog[data-people-view=blocked] :is(#wnPeopleSearchPanel,#peopleSearchResult),
+#peopleDialog[data-people-view=incoming] :is(#wnPeopleSearchPanel,#peopleSearchResult) { display:none !important; }
+#peopleDialog #wnPeopleSections > button {
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  text-align:center !important; margin:0 !important; padding:8px !important;
+  width:100% !important; min-height:44px !important; height:44px !important;
+  border:1px solid transparent !important; border-radius:14px !important;
+  background:transparent !important; box-shadow:none !important; font:inherit !important;
+}
+#peopleDialog #wnPeopleSections > button[aria-pressed=true] { background:var(--app-active,#194a68) !important; }
+#wnProfileBlocked { min-height:44px; text-align:start; }
+@media(forced-colors:active){
+  #peopleDialog #wnPeopleSections > button[aria-pressed=true] { border-color:Highlight !important; }
+}
+
+#wnProfileHub { display:grid; gap:7px; }
+#identityProfileDialog #wnProfileHub .wn-profile-option {
+  display:grid; grid-template-columns:24px 1fr 16px; align-items:center; gap:10px;
+  text-align:start; min-height:46px; border-radius:14px;
+  border:1px solid var(--app-border); background:var(--app-surface); color:var(--app-text);
+}
+#identityProfileDialog #identityMemberPanel[data-profile-page] .na-profile-settings > * { display:none !important; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=language] .na-profile-settings > [data-wn-profile-route=language],
+#identityProfileDialog #identityMemberPanel[data-profile-page=privacy] .na-profile-settings > [data-wn-profile-route=privacy],
+#identityProfileDialog #identityMemberPanel[data-profile-page=settings] .na-profile-settings > #wnInviteAppRow { display:block !important; }
+#identityProfileDialog #identityMemberPanel[data-profile-page]:not([data-profile-page=settings]) #identitySignOut,
+#identityProfileDialog #identityMemberPanel[data-profile-page]:not([data-profile-page=home]) #wnProfileHub,
+#identityProfileDialog #identityMemberPanel[data-profile-page]:not([data-profile-page=home]) > .identity-profile-summary,
+#identityProfileDialog #identityMemberPanel[data-profile-page]:not([data-profile-page=home]) > #openEmblemEditor,
+#identityProfileDialog #identityMemberPanel[data-profile-page=home] #wnProfileSub,
+#identityProfileDialog #identityMemberPanel:not([data-profile-page=help]) #wnProfileHelp,
+#identityProfileDialog #identityMemberPanel:not([data-profile-page=security]) #wnProfileSecurityHelp { display:none !important; }
+#wnProfileSub { display:grid; gap:10px; }
+#wnProfileSub h3 { margin:0; }
+#wnProfileSub summary { cursor:pointer; padding:10px 0; }
+#wnProfileHelp details { border-bottom:1px solid var(--app-border); }
+#wnAppearanceDialog .wn-ref-style-grid { grid-template-columns:1fr; }
+#wnAppearanceDialog .wn-ref-style-grid > button { flex-direction:row; justify-content:flex-start; min-height:52px; text-align:start; }
+
+#identityProfileDialog #identityMemberPanel[data-profile-page=home] .na-profile-settings > [data-wn-profile-route=home] { display:flex !important; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=settings] .na-profile-settings > #wnInviteAppRow { display:none !important; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=privacy] details[data-wn-profile-route=privacy] > summary { display:none !important; }
+#identityProfileDialog #wnProfileSettingsLinks { display:none; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=settings] #wnProfileSettingsLinks { display:grid; gap:8px; }
+#identityProfileDialog #wnProfileSettingsLinks .wn-profile-option { min-height:46px; text-align:start; display:grid; grid-template-columns:24px 1fr 16px; gap:10px; align-items:center; border-radius:14px; }
+#identityProfileDialog #wnProfileHub button:nth-child(4) { font-size:.88rem; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=home] { display:flex; flex-direction:column; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=home].hide { display:none; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=home] > .identity-profile-summary { order:-3; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=home] > #openEmblemEditor { order:-2; }
+#identityProfileDialog #identityMemberPanel[data-profile-page=home] > .na-profile-settings { order:-1; }
+#circlesDialog #wnGroupsAddPeople { display:grid; justify-items:end; margin:4px 0; }
+#circlesDialog #wnGroupsAddPeople button { width:auto; min-height:44px; padding:6px 14px; }
+#circlesDialog #wnGroupsAddPeople input[hidden] { display:none !important; }
+#circlesDialog #wnGroupsAddPeople .wn-invite-status:empty { display:none; }
 </style>
 </body>
 </html>
