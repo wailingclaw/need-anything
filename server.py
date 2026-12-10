@@ -1453,6 +1453,9 @@ def send_push(
         except Exception:
             logging.exception('Push delivery error')
 
+# One alert for the first material edit after a full day without item changes.
+WN_LIST_ACTIVITY_IDLE_SECONDS = 24 * 60 * 60
+
 def wn95_queue_activity(db,lid,member_id,endpoint):
     db.execute("""INSERT INTO public.wn_list_activity_push(list_id,endpoint,pending)
         SELECT list_id,endpoint,1 FROM public.subscriptions WHERE list_id=%s AND endpoint<>%s
@@ -2368,7 +2371,9 @@ class Handler(SimpleHTTPRequestHandler):
 
         if u.path == '/api/push-config':
             return self.reply(200, {
-                'publicKey': os.environ.get('VAPID_PUBLIC_KEY', '')
+                'publicKey': os.environ.get('VAPID_PUBLIC_KEY', ''),
+                'accountPushConfigured': bool(account_push_ready()),
+                'accountPushWorkerRunning': bool(_account_push_thread and _account_push_thread.is_alive())
             })
 
        
@@ -4970,7 +4975,7 @@ class Handler(SimpleHTTPRequestHandler):
                 member_id = str(data.get('memberId', ''))[:100]
                 with LOCK, connect() as db:
                     row = db.execute(
-                        'SELECT secret, data FROM lists WHERE id=%s FOR UPDATE',
+                        'SELECT secret, data, updated FROM lists WHERE id=%s FOR UPDATE',
                         (lid,)
                     ).fetchone()
 
@@ -5328,13 +5333,20 @@ class Handler(SimpleHTTPRequestHandler):
 
                     obj['events'] = obj['events'][-100:]
 
+                    changed_items = wn95_before is not None and wn95_before != json.dumps(obj['items'], sort_keys=True)
+                    last_item_edit = obj.get('lastItemEditAt', row['updated'])
+                    if not isinstance(last_item_edit, (int, float)) or not 0 <= last_item_edit <= now:
+                        last_item_edit = now
+                    if changed_items:
+                        obj['lastItemEditAt'] = now
+
                     try:
                         db.execute(
                             'UPDATE lists SET data=%s, updated=%s WHERE id=%s',
                             (json.dumps(obj), now, lid)
                         )
 
-                        if wn95_before is not None and wn95_before!=json.dumps(obj['items'],sort_keys=True) and member_id:
+                        if changed_items and member_id and now - last_item_edit >= WN_LIST_ACTIVITY_IDLE_SECONDS:
                             wn95_queue_activity(db,lid,member_id,str(data.get('senderEndpoint','')))
                         if added_photo:
                             db.commit()
