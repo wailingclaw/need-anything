@@ -2377,7 +2377,7 @@ class Handler(SimpleHTTPRequestHandler):
 '/emblem-artwork.webp',
 
             '/', '/index.html', '/sw.js',
-            '/manifest.webmanifest', '/icon.svg',
+            '/manifest.webmanifest', '/icon.svg', '/assets/wutneed-share-purple-gold.png',
             '/needanything-logo.png',
             '/whatneed-pearl.png',
             '/whatneed-gold.png',
