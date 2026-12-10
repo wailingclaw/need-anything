@@ -2460,6 +2460,7 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/notifications/blue.webp',
             '/assets/notifications/gold.webp',
         })
+        public_files.update(['/assets/wutbounce/crew.png', '/assets/wutbounce/dragon.png', '/assets/wutbounce/index.html', '/assets/wutbounce/metal.png', '/assets/wutbounce/original.png', '/assets/wutbounce/trio.png'])
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
