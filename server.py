@@ -421,6 +421,14 @@ def verify_identity_password(password_hash, password):
     finally:
         IDENTITY_HASH_SLOTS.release()
 PERSONAL_ART_IDS = frozenset(['personal/antlers', 'personal/artist', 'personal/bee', 'personal/books', 'personal/butterfly', 'personal/cactus', 'personal/chef', 'personal/coffee', 'personal/compass', 'personal/crystal', 'personal/dragonfly', 'personal/explorer', 'personal/fox', 'personal/galaxy', 'personal/gamer', 'personal/heart', 'personal/linked-hearts', 'personal/lotus', 'personal/maker', 'personal/moon-stars', 'personal/mountains', 'personal/music', 'personal/paw-print', 'personal/photography', 'personal/plant-lover', 'personal/rainbow', 'personal/sunflower', 'personal/sweet-treat', 'personal/turtle', 'personal/wave'])
+BOUNCE_LIMITS = (5, 15, 30, 50, 75, 100, 150, 200, 300, 500, 1000, 5000)
+BOUNCE_BADGES = frozenset(f'wb/{i}' for i in range(14))
+
+def bounce_unlocked(row, index):
+    if index in (12, 13):
+        return row['bounce_secret']
+    return row['bounce_total'] >= BOUNCE_LIMITS[index]
+
 GROUP_ART_IDS = frozenset(['group-beach-life', 'group-books', 'group-care-support', 'group-celebrations', 'group-couples', 'group-crafts', 'group-family', 'group-fishing', 'group-fitness', 'group-friends', 'group-gaming', 'group-gardening', 'group-good-vibes', 'group-grill-cook', 'group-movie-night', 'group-music', 'group-neighborhood', 'group-outdoors', 'group-projects', 'group-rv-life', 'group-school', 'group-sports', 'group-volunteer-crew', 'group-work'])
 
 def valid_art(value, allowed):
@@ -436,7 +444,8 @@ def public_identity(row):
         'emblem': 'initials' if retired else row['emblem'],
         'emblemColor': 'sand' if retired else row['emblem_color'],
         'emblemCollection': 'nature' if retired else row['emblem_collection'],
-        'personalArt': row.get('personal_art') if row.get('personal_art') in PERSONAL_ART_IDS else None
+        'personalArt': row.get('personal_art') if row.get('personal_art') in PERSONAL_ART_IDS | BOUNCE_BADGES else None,
+        **({'bounce': {'total': row['bounce_total'], 'secret': row['bounce_secret'], 'home': row['bounce_home']}} if 'bounce_total' in row else {})
     }
 
 # Private identity rate limiting
@@ -769,6 +778,42 @@ def recover_identity(username, recovery_key, new_password):
 # Private identity personalization
 
 def update_identity_profile(raw_token, data):
+    fields = set(data)
+    if fields in ({'accountId', 'personalArt'}, {'accountId', 'homeSkin'},
+                  {'accountId', 'brickMilestone', 'hiddenChallenge'}):
+        with connect() as db:
+            identity = find_identity_session(db, raw_token)
+            if identity is None or str(identity['id']) != data['accountId']:
+                return None
+            row = db.execute('SELECT * FROM public.identities WHERE id=%s FOR UPDATE',
+                             (identity['id'],)).fetchone()
+            if row is None or lock_identity_session(db, raw_token, row['id']) is None:
+                return None
+            if 'brickMilestone' in data:
+                total, secret = data['brickMilestone'], data['hiddenChallenge']
+                if type(total) is not int or not 0 <= total <= 5000 or type(secret) is not bool:
+                    raise ValueError('Invalid game progress')
+                sql = 'bounce_total=greatest(bounce_total,%s), bounce_secret=(bounce_secret OR %s)'
+                args = (total, secret)
+            elif 'homeSkin' in data:
+                skin = data['homeSkin']
+                if skin not in ('original', 'eclipse', 'parallax'):
+                    raise ValueError('Unknown Home character')
+                if skin != 'original' and not bounce_unlocked(row, 10 if skin == 'eclipse' else 13):
+                    raise ValueError('Home character is locked')
+                sql, args = 'bounce_home=%s', (skin,)
+            else:
+                choice = data['personalArt']
+                if not valid_art(choice, PERSONAL_ART_IDS | BOUNCE_BADGES):
+                    raise ValueError('Unknown emblem')
+                if choice in BOUNCE_BADGES and not bounce_unlocked(row, int(choice[3:])):
+                    raise ValueError('Emblem is locked')
+                sql, args = 'personal_art=%s', (choice,)
+            updated = db.execute('UPDATE public.identities SET ' + sql +
+                                 ', updated_at=NOW() WHERE id=%s RETURNING *',
+                                 (*args, row['id'])).fetchone()
+        return {'identity': public_identity(updated)}
+
     # An emblem-only update cannot overwrite privacy or legacy settings.
     if set(data) == {'personalArt'}:
         choice = data['personalArt']
@@ -1044,7 +1089,7 @@ def find_identity_session(db, raw_token):
             i.display_name,
             i.emblem,
             i.emblem_color,
-            i.emblem_collection, i.personal_art,
+            i.emblem_collection, i.personal_art, i.bounce_total, i.bounce_secret, i.bounce_home,
             i.metallic_unlocked,
             i.discoverable,
             i.allow_requests,
@@ -2465,7 +2510,7 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/notifications/blue.webp',
             '/assets/notifications/gold.webp',
         })
-        public_files.update(['/assets/wutbounce/crew.png', '/assets/wutbounce/dragon.png', '/assets/wutbounce/index.html', '/assets/wutbounce/metal.png', '/assets/wutbounce/original.png', '/assets/wutbounce/trio.png'])
+        public_files.update(['/assets/wutbounce/eclipse-home.webp', '/assets/wutbounce/parallax-home.webp', '/assets/wutbounce/crew.png', '/assets/wutbounce/dragon.png', '/assets/wutbounce/index.html', '/assets/wutbounce/metal.png', '/assets/wutbounce/original.png', '/assets/wutbounce/trio.png'])
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
