@@ -10956,7 +10956,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   });
   // Use the existing list push permission control in the settings view, not in each list.
   const naPushPanel=circleEl('pushPanel');const naPushHome=document.createComment('Original shopping alert position');naPushPanel.before(naPushHome);
-  notePrefs.before(naPushPanel);naPushPanel.querySelector('strong').textContent=naT('Device notifications');
+  notePrefs.before(naPushPanel);naPushPanel.querySelector('strong').textContent=language==='es'?'Avisos de listas de compras':'Shopping list alerts';
   naPushPanel.querySelector('p').textContent=naT('Shopping-list alerts on this device (separate from account alerts).');
   const wn95ActivityLabel=document.createElement('label'),wn95ActivityToggle=document.createElement('input');wn95ActivityToggle.type='checkbox';wn95ActivityToggle.checked=localStorage.getItem('wn95-list-activity')!=='off';wn95ActivityLabel.append(wn95ActivityToggle,document.createTextNode(' Shared list activity summaries'));naPushPanel.append(wn95ActivityLabel);wn95ActivityToggle.onchange=async()=>{localStorage.setItem('wn95-list-activity',wn95ActivityToggle.checked?'on':'off');try{for(const l of state.links)await subscribeList(l);}catch{toast('Could not save list notification preferences. Try again.');}};
   noteDialog.dataset.naView='inbox';
@@ -10964,7 +10964,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   // Account phone push controls (separate from existing list alerts).
   const apPanel=document.createElement('section');apPanel.className='stack';apPanel.id='accountPushPanel';apPanel.hidden=true;
   const apTitle=document.createElement('strong'),apCopy=document.createElement('p'),apStatus=document.createElement('p');apCopy.className=apStatus.className='muted';apStatus.setAttribute('role','status');
-  const apButton=document.createElement('button');apButton.type='button';apButton.className='outline';apPanel.append(apTitle,apCopy,apStatus,apButton);const wn95Test=document.createElement('button');wn95Test.type='button';wn95Test.className='outline';wn95Test.textContent='Send test notification';apPanel.append(wn95Test);wn95Test.onclick=async()=>{if(!activeIdentity||!apEnabled)return;const owner=activeIdentity.id;wn95Test.disabled=true;try{const sub=await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();if(activeIdentity?.id!==owner)return;await identityRequest('account-push/test',{accountId:owner,endpoint:sub?.endpoint||''});if(activeIdentity?.id!==owner)return;apStatus.textContent='Push provider accepted the test. Check your phone notification tray.';}catch(e){apStatus.textContent=e.message;}finally{wn95Test.disabled=false;}};notePrefs.before(apPanel);
+  const apButton=document.createElement('button');apButton.type='button';apButton.className='outline';apPanel.append(apTitle,apCopy,apStatus,apButton);const wn95Test=document.createElement('button');wn95Test.type='button';wn95Test.className='outline';wn95Test.textContent='Send test notification';wn95Test.id='wnSendPhonePushTest';apPanel.append(wn95Test);wn95Test.onclick=async()=>{if(!activeIdentity||!apEnabled)return;const owner=activeIdentity.id;wn95Test.disabled=true;try{const sub=await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();if(activeIdentity?.id!==owner)return;await identityRequest('account-push/test',{accountId:owner,endpoint:sub?.endpoint||''});if(activeIdentity?.id!==owner)return;apStatus.textContent='Push provider accepted the test. Check your phone notification tray.';}catch(e){apStatus.textContent=e.message;}finally{wn95Test.disabled=false;}};notePrefs.before(apPanel);
   let apEnabled=false,apConfigured=false,apBusy=false,apSeq=0;
   const apT=(en,es)=>language==='es'?es:en;
   function apLabels(){apTitle.textContent=apT('Phone notifications','Notificaciones en el teléfono');apCopy.textContent=apT('Receive account alerts on this device, even when the app is closed. Message details stay private.','Recibe avisos de tu cuenta en este dispositivo, incluso con la app cerrada. Los detalles de tus mensajes son privados.');apButton.textContent=apEnabled?apT('Turn off phone notifications','Desactivar notificaciones'):apT('Enable phone notifications','Activar notificaciones');apButton.disabled=apBusy||noteBusy||(!apConfigured&&!apEnabled);wn95Test.disabled=apBusy||noteBusy||!apEnabled;}
@@ -10977,7 +10977,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     noteDialog.dataset.naView=mode;noteEl('notificationHeading').textContent=mode==='settings'?naT('Notification Settings'):naT('Notifications');
     notePrefs.hidden=mode!=='settings'||!activeIdentity;
     apPanel.hidden=notePrefs.hidden;if(!apPanel.hidden)void apRefresh();
-    if(mode==='settings'){if(naPushPanel.parentElement!==notePrefs.parentElement)notePrefs.before(naPushPanel);naPushPanel.classList.remove('hide');notePrefs.open=!!activeIdentity;}
+    if(mode==='settings'){notePrefs.before(apPanel,naPushPanel);naPushPanel.classList.remove('hide');notePrefs.open=!!activeIdentity;}
   }
   naNotifyButton.addEventListener('click',()=>{
     if(noteDialog.open)return;
@@ -11123,10 +11123,16 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   }
 
   function renderIdentity(identity) {
+    const pushAccountChanged=activeIdentity?.id!==identity?.id;
     activeIdentity = identity || null;window.wnBounceChanged?.();window.wnManagedIdentityChanged?.(activeIdentity?.id||null);window.wnRecipeAccountChanged?.();window.wnSmartAccountChanged?.();window.wnListDraftAccountChanged?.();
     wnTr.setOwner(activeIdentity?.id||null);
     window.wnListActor = activeIdentity ? '@'+activeIdentity.username : 'Guest';
-    apSeq++;apEnabled=false;apConfigured=false;apPanel.hidden=true;
+    if(pushAccountChanged){
+      apSeq++;apEnabled=false;apConfigured=false;apPanel.hidden=true;
+      if(activeIdentity&&noteDialog.open&&noteDialog.dataset.naView==='settings'){
+        apPanel.hidden=false;void apRefresh();
+      }
+    }
     liAccountChanged();
     qaAccountChanged();
     naSyncNavigation();
