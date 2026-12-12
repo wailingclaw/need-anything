@@ -69,14 +69,14 @@
   filter: drop-shadow(0 12px 16px rgba(0,0,0,.7));
 }
 #wnQuickRequest.wn-approved-qr .wn-approved-qr-sender {
-  top: 2px;
-  left: 0;
-  width: clamp(105px, 23cqw, 155px);
+  top: 0;
+  left: -1%;
+  width: clamp(145px, 31cqw, 205px);
 }
 #wnQuickRequest.wn-approved-qr .wn-approved-qr-recipient {
   right: -1%;
-  bottom: -4px;
-  width: clamp(118px, 23cqw, 165px);
+  bottom: -6px;
+  width: clamp(155px, 30cqw, 205px);
   z-index: 2;
 }
 #wnQuickRequest.wn-approved-qr #wnQRForm {
@@ -87,24 +87,30 @@
 }
 #wnQuickRequest.wn-approved-qr #wnQRText {
   align-self: flex-end;
-  width: 74% !important;
-  min-height: clamp(150px, 29cqw, 190px) !important;
+  width: 69% !important;
+  min-height: clamp(135px, 26cqw, 170px) !important;
   margin-bottom: clamp(12px, 2.5cqw, 18px) !important;
 }
-#wnQuickRequest.wn-approved-qr .wn-recipient-instruction,
+#wnQuickRequest.wn-approved-qr .wn-recipient-instruction {
+  display: none !important;
+}
 #wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid {
   align-self: flex-start;
-  width: 100% !important;
+  width: 70% !important;
 }
 #wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid {
   display: grid !important;
   grid-template-columns: 1fr !important;
+  gap: 7px !important;
+}
+#wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid > details > summary {
+  min-height: 46px !important;
 }
 #wnQuickRequest.wn-approved-qr #wnQRSend {
   align-self: flex-start;
-  width: 74% !important;
-  min-height: 56px !important;
-  margin-top: 12px !important;
+  width: 70% !important;
+  min-height: 52px !important;
+  margin-top: 10px !important;
   padding-inline: 18px !important;
 }
 #wnQuickRequest.wn-approved-qr #wnQRSendHint {
@@ -124,7 +130,7 @@
   position: absolute;
   z-index: 0;
   inset: 0;
-  background: linear-gradient(to bottom, rgba(0,0,0,.02) 0 24%, rgba(0,0,0,.32) 46%, rgba(0,0,0,.52) 100%);
+  background: linear-gradient(to bottom, rgba(0,0,0,.01) 0 30%, rgba(0,0,0,.16) 42%, rgba(0,0,0,.62) 68%, rgba(0,0,0,.82) 100%);
   pointer-events: none;
 }
 #wnUWelcome.wn-approved-welcome > *:not(.wn-welcome-art) {
@@ -141,19 +147,28 @@
   margin: 0 !important;
   object-fit: contain !important;
   object-position: center top !important;
-  opacity: .34;
-  filter: saturate(.9) brightness(.8);
+  opacity: .48;
+  filter: saturate(.94) brightness(.9);
   pointer-events: none;
+}
+#wnUWelcome.wn-approved-welcome #wnUWTitle {
+  margin-top: clamp(210px, 27vh, 255px) !important;
+  font-size: clamp(24px, 6.4vw, 31px) !important;
+  line-height: 1.06 !important;
+}
+#wnUWelcome.wn-approved-welcome #wnUWCopy {
+  max-width: 330px !important;
+  margin-bottom: 16px !important;
 }
 
 @media (max-width: 430px) {
   #wnQuickRequest.wn-approved-qr #wnQRCompose { min-height: 0; }
-  #wnQuickRequest.wn-approved-qr .wn-approved-qr-sender { width: 25cqw; }
-  #wnQuickRequest.wn-approved-qr .wn-approved-qr-recipient { width: 24cqw; right: 0; }
-  #wnQuickRequest.wn-approved-qr #wnQRText { width: 72% !important; }
-  #wnQuickRequest.wn-approved-qr .wn-recipient-instruction,
-  #wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid { width: 100% !important; }
-  #wnQuickRequest.wn-approved-qr #wnQRSend { width: 72% !important; }
+  #wnQuickRequest.wn-approved-qr .wn-approved-qr-sender { width: 32cqw; }
+  #wnQuickRequest.wn-approved-qr .wn-approved-qr-recipient { width: 31cqw; right: 0; }
+  #wnQuickRequest.wn-approved-qr #wnQRText { width: 68% !important; }
+  #wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid,
+  #wnQuickRequest.wn-approved-qr #wnQRSend { width: 69% !important; }
+  #wnUWelcome.wn-approved-welcome #wnUWTitle { margin-top: clamp(190px, 25vh, 225px) !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
