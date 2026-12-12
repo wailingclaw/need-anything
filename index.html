@@ -2618,6 +2618,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
   #peopleDialog #peopleItems .na-connected-card .people-name::after { display:none; }
 }
 </style>
+<link rel="stylesheet" href="assets/approved-screens.css?v=approved-screens-1">
 </head>
 <body><main class="wrap"><header class="brand" id="appBrand"><button type="button" class="logo" id="wnBrandLogo" aria-label="Switch logo finish / Cambiar logotipo" aria-pressed="false" ><img id="wnBrandImage" alt="WutNeed? logo" style="object-fit:contain;display:block"></button>
 <div class="wn-brand-copy"><h1>WutNeed?</h1><p class="muted">Thoughtfulness made simple.</p></div><button type="button"
@@ -14153,5 +14154,63 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
 #identityProfileDialog:not(.na-emblem-editing):has(#identityMemberPanel[data-profile-page=home]:not(.hide) #wnPersonalizePrompt.hide) #identityMemberPanel #languageSwitch{min-height:30px!important;min-width:0!important;padding:0!important;font-size:clamp(10px,2.45cqw,17px)!important;gap:1cqw!important;zoom:.86}
 #identityProfileDialog:not(.na-emblem-editing):has(#identityMemberPanel[data-profile-page=home]:not(.hide) #wnPersonalizePrompt.hide) #identityMemberPanel #identitySignOut{margin:0.7cqw 0 0!important;background:linear-gradient(115deg,#411f2c,#27151e)!important;border-color:#da89a5!important}
 </style>
+<script>
+(function approvedWutNeedScreens(){
+  function mount(){
+    const offers = document.getElementById('qaDialog');
+    const title = document.getElementById('qaTitle');
+    const categories = document.getElementById('qaCategories');
+    if (offers) offers.classList.add('wnqo');
+    if (title && !title.closest('.qo-copy')) {
+      const copy = document.createElement('div');
+      copy.className = 'qo-copy';
+      title.parentNode.insertBefore(copy, title);
+      copy.appendChild(title);
+      const tagline = document.createElement('p');
+      tagline.className = 'qo-tagline';
+      tagline.textContent = document.documentElement.lang?.toLowerCase().startsWith('es')
+        ? 'La consideración en movimiento.' : 'Thoughtfulness in motion.';
+      copy.appendChild(tagline);
+    }
+    if (categories) {
+      categories.classList.add('qo-list');
+      const decorate = () => Array.from(categories.children).forEach((row) => row.classList.add('qo-row'));
+      decorate();
+      new MutationObserver(decorate).observe(categories, {childList:true});
+    }
+
+    const request = document.getElementById('wnQuickRequest');
+    const compose = document.getElementById('wnQRCompose');
+    if (request) request.classList.add('wn-approved-qr');
+    if (compose && !compose.querySelector('.wn-approved-qr-art')) {
+      const sender = document.createElement('img');
+      sender.className = 'wn-approved-qr-art wn-approved-qr-sender';
+      sender.src = 'assets/quick-request-sender.png';
+      sender.alt = '';
+      sender.setAttribute('aria-hidden','true');
+      const recipient = document.createElement('img');
+      recipient.className = 'wn-approved-qr-art wn-approved-qr-recipient';
+      recipient.src = 'assets/quick-request-recipient.png';
+      recipient.alt = '';
+      recipient.setAttribute('aria-hidden','true');
+      compose.prepend(recipient);
+      compose.prepend(sender);
+      const instruction = compose.querySelector('.wn-recipient-instruction');
+      if (instruction) instruction.textContent = document.documentElement.lang?.toLowerCase().startsWith('es') ? 'Enviar a' : 'Send to';
+    }
+
+    const welcome = document.getElementById('wnUWelcome');
+    const welcomeArt = welcome?.querySelector('.wn-welcome-art');
+    if (welcome) welcome.classList.add('wn-approved-welcome');
+    if (welcomeArt) {
+      welcomeArt.src = 'assets/get-started-character.png';
+      welcomeArt.alt = '';
+      welcomeArt.setAttribute('aria-hidden','true');
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, {once:true});
+  else mount();
+})();
+</script>
 </body>
 </html>
