@@ -2511,6 +2511,13 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/notifications/gold.webp',
         })
         public_files.update(['/assets/wutbounce/eclipse-home.webp', '/assets/wutbounce/parallax-home.webp', '/assets/wutbounce/crew.png', '/assets/wutbounce/dragon.png', '/assets/wutbounce/index.html', '/assets/wutbounce/metal.png', '/assets/wutbounce/original.png', '/assets/wutbounce/trio.png'])
+        public_files.update({
+            '/assets/approved-screens.css',
+            '/assets/get-started-character.png',
+            '/assets/quick-offers-approved.png',
+            '/assets/quick-request-recipient.png',
+            '/assets/quick-request-sender.png',
+        })
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
