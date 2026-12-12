@@ -1,0 +1,158 @@
+/* Approved WutNeed screen art integration — scoped to the three approved views. */
+
+/* QUICK OFFERS */
+#qaDialog.wnqo {
+  container-type: inline-size;
+  --qo-art: url("quick-offers-approved.png");
+}
+#qaDialog.wnqo #qaActivity,
+#qaDialog.wnqo #qaLanding > .qa-sub,
+#qaDialog.wnqo #qaLanding > .wn-r-offer-hero,
+#qaDialog.wnqo #qaCircleLanding { display: none !important; }
+#qaDialog.wnqo .qa-top { align-items: start; }
+#qaDialog.wnqo .qo-copy { min-width: 0; }
+#qaDialog.wnqo .qo-copy #qaTitle { margin: 0; }
+#qaDialog.wnqo .qo-tagline {
+  margin: .18rem 0 0;
+  color: rgba(255,255,255,.78);
+  font-size: clamp(.78rem, 2.9cqw, .98rem);
+  font-weight: 500;
+}
+#qaDialog.wnqo #qaLanding {
+  position: relative;
+  isolation: isolate;
+  padding-top: clamp(225px, 47cqw, 312px) !important;
+}
+#qaDialog.wnqo #qaLanding::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: clamp(225px, 47cqw, 312px);
+  background: var(--qo-art) center bottom / contain no-repeat;
+  pointer-events: none;
+}
+#qaDialog.wnqo #qaCategories.qo-list {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: clamp(6px, 1.35cqw, 10px) !important;
+}
+#qaDialog.wnqo #qaCategories > .qo-row {
+  width: 100% !important;
+  min-height: clamp(52px, 10cqw, 68px) !important;
+  margin: 0 !important;
+  border: 1px solid rgba(230,178,57,.8) !important;
+  border-radius: clamp(18px, 4cqw, 28px) !important;
+  background: linear-gradient(105deg, rgba(72,51,15,.72), rgba(31,25,14,.76)) !important;
+  box-shadow: inset 0 0 24px rgba(218,160,39,.08), 0 0 14px rgba(218,160,39,.06) !important;
+  color: #fff !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+/* QUICK REQUEST */
+#wnQuickRequest.wn-approved-qr { container-type: inline-size; }
+#wnQuickRequest.wn-approved-qr #wnQRCompose {
+  position: relative;
+  min-height: clamp(760px, 140cqw, 950px);
+  isolation: isolate;
+}
+#wnQuickRequest.wn-approved-qr .wn-approved-qr-art {
+  position: absolute;
+  z-index: 0;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 12px 16px rgba(0,0,0,.7));
+}
+#wnQuickRequest.wn-approved-qr .wn-approved-qr-sender {
+  top: 0;
+  left: -1.5%;
+  width: clamp(135px, 30cqw, 205px);
+}
+#wnQuickRequest.wn-approved-qr .wn-approved-qr-recipient {
+  right: -2%;
+  bottom: clamp(115px, 20cqw, 145px);
+  width: clamp(175px, 35cqw, 240px);
+}
+#wnQuickRequest.wn-approved-qr #wnQRForm {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+#wnQuickRequest.wn-approved-qr #wnQRText {
+  align-self: flex-end;
+  width: 68% !important;
+  min-height: clamp(175px, 35cqw, 230px) !important;
+  margin-bottom: clamp(20px, 4cqw, 32px) !important;
+}
+#wnQuickRequest.wn-approved-qr .wn-recipient-instruction,
+#wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid {
+  align-self: flex-start;
+  width: 64% !important;
+}
+#wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+}
+#wnQuickRequest.wn-approved-qr #wnQRSend {
+  align-self: flex-start;
+  width: 64% !important;
+  margin-top: clamp(215px, 43cqw, 290px) !important;
+}
+
+/* GET STARTED */
+#wnUWelcome.wn-approved-welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: min(920px, 94vh);
+  background: #050506 !important;
+}
+#wnUWelcome.wn-approved-welcome::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,.02) 0 24%, rgba(0,0,0,.32) 46%, rgba(0,0,0,.52) 100%);
+  pointer-events: none;
+}
+#wnUWelcome.wn-approved-welcome > *:not(.wn-welcome-art) {
+  position: relative;
+  z-index: 2;
+}
+#wnUWelcome.wn-approved-welcome .wn-welcome-art {
+  position: absolute !important;
+  z-index: 1;
+  inset: 58px -10% 18px !important;
+  width: 120% !important;
+  height: calc(100% - 64px) !important;
+  max-height: none !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  object-position: center top !important;
+  opacity: .34;
+  filter: saturate(.9) brightness(.8);
+  pointer-events: none;
+}
+
+@media (max-width: 430px) {
+  #wnQuickRequest.wn-approved-qr #wnQRCompose { min-height: 760px; }
+  #wnQuickRequest.wn-approved-qr .wn-approved-qr-sender { width: 31cqw; }
+  #wnQuickRequest.wn-approved-qr .wn-approved-qr-recipient { width: 36cqw; right: -1%; }
+  #wnQuickRequest.wn-approved-qr #wnQRText { width: 67% !important; }
+  #wnQuickRequest.wn-approved-qr .wn-recipient-instruction,
+  #wnQuickRequest.wn-approved-qr .wn-ref-recipient-grid,
+  #wnQuickRequest.wn-approved-qr #wnQRSend { width: 63% !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #qaDialog.wnqo *, #wnQuickRequest.wn-approved-qr *, #wnUWelcome.wn-approved-welcome * {
+    animation: none !important;
+    transition-duration: .01ms !important;
+  }
+}
