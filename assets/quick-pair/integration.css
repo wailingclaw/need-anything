@@ -2,8 +2,8 @@
 #wnQuickOffersApproved,#wnQuickAskApproved{max-width:600px}
 #wnQuickOffersApproved .brand,#wnQuickOffersApproved .tools,
 #wnQuickAskApproved .brand,#wnQuickAskApproved .tools{display:none!important}
-#wnQuickOffersApproved .offers-head{padding-top:0;min-height:13cqw}
-#wnQuickOffersApproved .offers-head h1{margin-top:0}
+#wnQuickOffersApproved .offers-head{padding-top:0;min-height:19cqw}
+#wnQuickOffersApproved .offers-head h1{margin-top:6cqw;font-size:6.4cqw}
 #qaDialog.wnqo #qaLanding{padding-top:0!important}
 #qaDialog.wnqo #qaLanding::before{display:none!important}
 #qaLanding:has(#wnQuickOffersApproved)>:not(#wnQuickOffersApproved){display:none!important}
@@ -13,7 +13,8 @@
 #wnQRCompose:has(#wnQuickAskApproved)>:not(#wnQuickAskApproved){display:none!important}
 #wnQuickAskApproved .ask-head{min-height:0}
 #wnQuickAskApproved h1{z-index:2}
-#wnQuickAskApproved .body{margin-top:-2cqw;gap:1.35cqw;padding-bottom:1.5cqw}
+#wnQuickAskApproved .ask-head>svg{width:92%;margin-inline:auto}
+#wnQuickAskApproved .body{margin-top:0;gap:1.35cqw;padding-bottom:1.5cqw}
 #wnQuickAskApproved .to{min-height:max(46px,9.5cqw)}
 #wnQuickAskApproved textarea{min-height:30cqw;padding-block:2.4cqw}
 #wnQuickAskApproved .send{min-height:max(46px,9.5cqw)}
