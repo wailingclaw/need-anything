@@ -9,6 +9,12 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     const id='wn-'+mode+'-outline'
     return `<svg aria-hidden="true" viewBox="${viewBox}" overflow="hidden">
       <defs><clipPath id="${id}"><path d="${outline}"/></clipPath></defs>
+      ${ask ? `<defs><radialGradient id="wnAskLight">
+        <stop stop-color="#aeffef" stop-opacity=".62"/>
+        <stop offset=".42" stop-color="#63ffd7" stop-opacity=".26"/>
+        <stop offset="1" stop-color="#54efcf" stop-opacity="0"/>
+      </radialGradient></defs>
+      <ellipse cx="316" cy="235" rx="83" ry="94" fill="url(#wnAskLight)"/>` : ''}
       <image clip-path="url(#${id})" width="${w}" height="${h}" href="${url}"/>
     </svg>`
   }

@@ -165,7 +165,9 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
  font-size:clamp(1.25rem,6cqw,1.75rem);letter-spacing:normal;line-height:1.15
 }
 #wnQuickRequest #wnQuickAskApproved .ask-head h1 {position:static;margin:0 4% .4rem}
-#wnQuickRequest #wnQuickAskApproved .ask-head {padding-top:1rem;margin-bottom:12px}
+#wnQuickRequest #wnQuickAskApproved .ask-head {padding-top:1rem;margin-bottom:calc(-.34cqw - 1px);z-index:1;pointer-events:none}
+#wnQuickRequest #wnQuickAskApproved .to {order:0}
+#wnQuickRequest #wnQuickAskApproved .to .add {order:-1}
 #qaDialog #wnQuickOffersApproved .offers-head {padding:5cqw 42% 12cqw 4%}
 #qaDialog #wnQuickOffersApproved .grid .category {font-weight:500!important;gap:14px}
 #qaDialog .pair-icon,#wnQuickRequest .pair-people {display:block;flex:none;width:36px;height:36px;background:transparent center/contain no-repeat}
