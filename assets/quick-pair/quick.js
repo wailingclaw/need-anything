@@ -42,20 +42,24 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   if (!ask) {
     body.classList.add('grid')
     const entries = [
-      ['groceries','Groceries',304], ['food','Food & Drinks',469],
-      ['shopping','Shopping',637], ['errands','Errands',805], ['other','Something Else',975]
+      ['groceries','Groceries',552], ['food','Food & Drinks',683],
+      ['shopping','Shopping',809], ['errands','Errands',935], ['other','Something Else',1060]
     ]
-    for (const [key,label,y] of entries) {
-      const b = button(t(label),()=>handlers.offer(key),sprite('66 '+y+' 124 114'))
+    const art=new URL('offer-character.png?v=hoodie1',new URL(assets,document.baseURI)).href
+    // Display only artwork regions. Text, controls and account state stay live.
+    function region(box) {
+      return `<svg aria-hidden="true" viewBox="${box}" overflow="hidden"><image width="1024" height="1536" href="${art}"/></svg>`
+    }
+    for (const [key,label,center] of entries) {
+      const b = button(t(label),()=>handlers.offer(key),region('80 '+(center-54)+' 108 108'))
       b.className='category'
       b.dataset.category=key
       b.append(document.createTextNode(t(label)))
       body.append(b)
     }
-    const courier=document.createElement('img')
+    const courier=document.createElement('div')
     courier.className='courier'
-    courier.src=new URL('offer-character.png',new URL(assets,document.baseURI)).href
-    courier.alt=''
+    courier.innerHTML=region('0 120 1024 450')
     courier.setAttribute('aria-hidden','true')
     body.append(courier)
     return {setCount}
@@ -65,7 +69,8 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   const row=body.firstChild, field=body.querySelector('textarea'), send=body.querySelector('.send'), status=body.lastChild
   const add=button(t('Choose people or groups'),()=>handlers.pick([...recipients],setRecipients),path('M11 2a10 10 0 1 0 .01 0M6 16q3-5 6 0M9 8a1.6 1.6 0 1 0 .01 0M14 12h5m-2.5-2.5v5'))
   add.className='add'
-  add.append(t('Choose people or groups'))
+  add.replaceChildren(row.firstElementChild,t('Choose people or groups'))
+  send.querySelector('svg').remove()
   row.append(add)
   field.placeholder=t('What do you need?')
   field.setAttribute('aria-label',field.placeholder)

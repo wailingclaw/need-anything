@@ -1,7 +1,14 @@
 (() => {
   'use strict'
   const by = id => document.getElementById(id)
-  const translate = text => typeof window.naT === 'function' ? window.naT(text) : text
+  const spanish = {
+    'Quick Offers':'Ofertas rápidas','Quick Ask':'Pide algo','Thoughtfulness in motion.':'La consideración en movimiento.',
+    'Groceries':'Supermercado','Food & Drinks':'Comida y bebidas','Shopping':'Compras','Errands':'Recados','Something Else':'Otra cosa',
+    'Choose people or groups':'Elige personas o grupos','What do you need?':'¿Qué necesitas?','Send Request':'Enviar solicitud',
+    'People':'Personas','Groups':'Grupos','Cancel':'Cancelar','Done':'Listo','Send to':'Enviar a','Remove':'Quitar','Sent':'Enviado',
+    'Search people and groups':'Buscar personas y grupos','Select the people or groups who should receive this request.':'Elige quién recibirá la solicitud.'
+  }
+  const translate = text => document.documentElement.lang.startsWith('es') && spanish[text] || window.naT?.(text) || text
 
   function mountOffers() {
     const landing=by('qaLanding')
@@ -34,7 +41,7 @@
     const rows=[]
     for(const [kind,id] of [['person','wnQRPeople'],['group','wnQRGroups']]){
       for(const source of by(id)?.querySelectorAll('button[data-qr-key]')||[]){
-        rows.push({kind,id:source.dataset.qrKey,name:source.textContent.trim()})
+        rows.push({kind,id:source.dataset.qrKey,name:(source.lastElementChild || source).textContent.trim()})
       }
     }
     return rows
@@ -64,6 +71,7 @@
     dialog.querySelector('.wnqp-help').textContent=translate('Select the people or groups who should receive this request.')
     const search=dialog.querySelector('.wnqp-search')
     search.value='';search.placeholder=translate('Search people and groups')
+    search.setAttribute('aria-label',search.placeholder)
     search.oninput=()=>{const query=search.value.trim().toLowerCase();list.querySelectorAll('.wnqp-choice').forEach(b=>b.hidden=!!query&&!b.textContent.toLowerCase().includes(query));list.querySelectorAll('.wnqp-group-title').forEach(h=>{let next=h.nextElementSibling,visible=false;while(next&&!next.classList.contains('wnqp-group-title')){if(next.classList.contains('wnqp-choice')&&!next.hidden)visible=true;next=next.nextElementSibling}h.hidden=!visible})}
     dialog.querySelector('.wnqp-cancel').textContent=translate('Cancel')
     dialog.querySelector('.wnqp-confirm').textContent=translate('Done')
