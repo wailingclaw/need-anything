@@ -10,8 +10,9 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   }
   const hero = ask ? sprite('0 0 1086 547','polygon(0px 166px,600px 166px,600px 108px,1086px 108px,1086px 547px,0px 547px)') : ''
   root.classList.add('wnq')
-  root.innerHTML = `<header class="${ask?'ask-head':'offers-head'}"><div class="brand">WutNeed?</div><h1></h1>${hero}<div class="tools"></div></header><div class="body"></div>`
+  root.innerHTML = `<header class="${ask?'ask-head':'offers-head'}"><div class="brand">WutNeed?</div><h1></h1>${ask?'':'<p class="tagline"></p>'}${hero}<div class="tools"></div></header><div class="body"></div>`
   root.querySelector('h1').textContent = t(ask?'Quick Ask':'Quick Offers')
+  if (!ask) root.querySelector('.tagline').textContent = t('Thoughtfulness in motion.')
   const tools = root.querySelector('.tools')
   function button(label, run, markup) {
     const b = document.createElement('button')
@@ -62,9 +63,10 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   const path = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`
   body.innerHTML = `<div class="to">${sprite('53 569 86 86')}</div><textarea></textarea><button type="button" class="send" disabled>${path('M2 9L22 2 15 22 10 14 2 9ZM10 14L22 2M10 14V20L13 17')}</button><span role="status" hidden></span>`
   const row=body.firstChild, field=body.querySelector('textarea'), send=body.querySelector('.send'), status=body.lastChild
-  const add=button(t('Add people or groups'),()=>handlers.pick([...recipients],setRecipients),path('M11 2a10 10 0 1 0 .01 0M6 16q3-5 6 0M9 8a1.6 1.6 0 1 0 .01 0M14 12h5m-2.5-2.5v5'))
+  const add=button(t('Choose people or groups'),()=>handlers.pick([...recipients],setRecipients),path('M11 2a10 10 0 1 0 .01 0M6 16q3-5 6 0M9 8a1.6 1.6 0 1 0 .01 0M14 12h5m-2.5-2.5v5'))
   add.className='add'
-  row.append(t('To'),add)
+  add.append(t('Choose people or groups'))
+  row.append(add)
   field.placeholder=t('What do you need?')
   field.setAttribute('aria-label',field.placeholder)
   send.append(t('Send Request'))

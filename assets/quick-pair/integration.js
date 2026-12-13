@@ -25,7 +25,7 @@
     if(dialog)return dialog
     dialog=document.createElement('dialog')
     dialog.id='wnQuickPairPicker'
-    dialog.innerHTML='<h2>Choose people or groups</h2><div class="wnqp-list"></div><div class="wnqp-actions"><button type="button" class="wnqp-cancel">Cancel</button><button type="button" class="wnqp-confirm">Done</button></div>'
+    dialog.innerHTML='<h2>Send to</h2><p class="wnqp-help">Select the people or groups who should receive this request.</p><input class="wnqp-search" type="search" placeholder="Search people and groups" aria-label="Search people and groups"><div class="wnqp-list"></div><div class="wnqp-actions"><button type="button" class="wnqp-cancel">Cancel</button><button type="button" class="wnqp-confirm">Done</button></div>'
     document.body.append(dialog)
     return dialog
   }
@@ -46,14 +46,25 @@
     list.replaceChildren()
     const rows=availableRecipients()
     if(!rows.length){const empty=document.createElement('p');empty.className='wnqp-empty';empty.textContent='No people or groups are available yet.';list.append(empty)}
-    for(const item of rows){
+    for(const kind of ['person','group']){
+      const matching=rows.filter(item=>item.kind===kind)
+      if(!matching.length)continue
+      const heading=document.createElement('h3')
+      heading.className='wnqp-group-title';heading.textContent=translate(kind==='person'?'People':'Groups')
+      list.append(heading)
+      for(const item of matching){
       const key=item.kind+':'+item.id,b=document.createElement('button')
       b.type='button';b.className='wnqp-choice';b.textContent=item.name
       b.setAttribute('aria-pressed',String(chosen.has(key)))
       b.onclick=()=>{if(chosen.has(key))chosen.delete(key);else chosen.set(key,item);b.setAttribute('aria-pressed',String(chosen.has(key)))}
       list.append(b)
+      }
     }
-    dialog.querySelector('h2').textContent=translate('Choose people or groups')
+    dialog.querySelector('h2').textContent=translate('Send to')
+    dialog.querySelector('.wnqp-help').textContent=translate('Select the people or groups who should receive this request.')
+    const search=dialog.querySelector('.wnqp-search')
+    search.value='';search.placeholder=translate('Search people and groups')
+    search.oninput=()=>{const query=search.value.trim().toLowerCase();list.querySelectorAll('.wnqp-choice').forEach(b=>b.hidden=!!query&&!b.textContent.toLowerCase().includes(query));list.querySelectorAll('.wnqp-group-title').forEach(h=>{let next=h.nextElementSibling,visible=false;while(next&&!next.classList.contains('wnqp-group-title')){if(next.classList.contains('wnqp-choice')&&!next.hidden)visible=true;next=next.nextElementSibling}h.hidden=!visible})}
     dialog.querySelector('.wnqp-cancel').textContent=translate('Cancel')
     dialog.querySelector('.wnqp-confirm').textContent=translate('Done')
     dialog.querySelector('.wnqp-cancel').onclick=()=>dialog.close('cancel')
