@@ -122,6 +122,8 @@
       action:()=>{},pick:chooseRecipients,send:sendThroughExisting
     },'/assets/quick-pair/art/',{translate})
     const qr=by('wnQuickRequest')
+    const close=by('wnQRClose')
+    new MutationObserver(()=>{if(!close.disabled)ui.update()}).observe(close,{attributes:true,attributeFilter:['disabled']})
     new MutationObserver(()=>{if(!qr.open)ui.reset()}).observe(qr,{attributes:true,attributeFilter:['open']})
   }
 
@@ -168,11 +170,29 @@
         const button=e.target.closest('[data-qa-category]')
         if(!button)return
         const key=button.dataset.qaCategory.replace('food_drinks','food')
-        const icon=by('wnQuickOffersApproved').querySelector('[data-category="'+key+'"] svg')
+        const icon=by('wnQuickOffersApproved').querySelector('[data-category="'+key+'"] .pair-icon')
         if(icon)mark.replaceChildren(icon.cloneNode(true))
       },true)
     }
   }
-  function mount(){mountOffers();offerForm();mountAsk();keepQuickAskLabel()}
+  function nativeArt(){
+    const source=by('qaCategories')
+    function sync(){
+      for(const native of source.querySelectorAll('[data-qa-category]')){
+        const key=native.dataset.qaCategory.replace('food_drinks','food')
+        const icon=document.querySelector('#wnQuickOffersApproved [data-category="'+key+'"] .pair-icon')
+        if(icon)icon.style.backgroundImage=native.style.getPropertyValue('--wn-r-category')
+      }
+      const people=document.querySelector('#wnRDashboard [data-kind="people"] img')||by('wnRPeopleNav')?.querySelector('img')
+      if(people)for(const el of document.querySelectorAll('.pair-people,#wnChooseOffer>summary img')){
+        if(el.tagName==='IMG')el.src=people.src
+        else el.style.backgroundImage='url("'+people.src+'")'
+      }
+    }
+    const watch=new MutationObserver(sync)
+    for(const node of [source,by('wnRDashboard'),by('wnRPeopleNav')])if(node)watch.observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['style','src']})
+    sync()
+  }
+  function mount(){mountOffers();offerForm();mountAsk();keepQuickAskLabel();nativeArt()}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount()
 })()

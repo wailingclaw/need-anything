@@ -3,12 +3,17 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   const ask = mode === 'ask'
   if (!ask && mode !== 'offers') throw new Error('Expected ask or offers')
   const t = options.translate || (text => text)
-  const src = new URL(mode+'.png', new URL(assets, document.baseURI)).href
-  // The original raster is an art atlas. Only the specified illustration regions render.
-  function sprite(box, clip = 'none') {
-    return `<svg aria-hidden="true" viewBox="${box}" overflow="hidden"><image width="1086" height="1448" href="${src}" style="clip-path:${clip}"/></svg>`
+  // Use the original pixels, with a transparent SVG viewport outside the silhouette.
+  function illustration(name,viewBox,w,h,outline) {
+    const url=new URL(name+'.png',new URL(assets,document.baseURI)).href
+    const id='wn-'+mode+'-outline'
+    return `<svg aria-hidden="true" viewBox="${viewBox}" overflow="hidden">
+      <defs><clipPath id="${id}"><path d="${outline}"/></clipPath></defs>
+      <image clip-path="url(#${id})" width="${w}" height="${h}" href="${url}"/>
+    </svg>`
   }
-  const hero = ask ? sprite('0 0 1086 547','polygon(0px 166px,600px 166px,600px 108px,1086px 108px,1086px 547px,0px 547px)') : ''
+  const hero = ask ? illustration('ask','0 140 1086 407',1086,1448,
+    'M51 442 C-39 319 93 153 226 240 Q263 264 264 309 Q289 333 282 367 L323 373 Q319 345 332 332 Q317 302 332 266 L300 203 Q298 194 309 192 L332 185 Q342 184 365 235 Q375 232 386 245 Q405 246 423 282 Q436 277 439 291 C474 282 487 322 514 364 Q536 358 557 366 Q557 352 568 346 L625 233 Q651 177 735 206 Q750 200 764 207 L820 173 Q864 124 900 164 Q930 203 854 268 L937 391 Q947 411 927 427 Q935 428 947 449 L993 470 Q998 474 997 480 L1022 485 Q1040 486 1044 509 Q1054 516 1051 533 L1013 543 H853 L839 536 L848 483 Q827 494 812 472 L791 437 L691 541 L76 544 Q32 538 44 486 Q26 458 51 442Z') : ''
   root.classList.add('wnq')
   root.innerHTML = `<header class="${ask?'ask-head':'offers-head'}"><div class="brand">WutNeed?</div><h1></h1>${ask?'':'<p class="tagline"></p>'}${hero}<div class="tools"></div></header><div class="body"></div>`
   root.querySelector('h1').textContent = t(ask?'Quick Ask':'Quick Offers')
@@ -23,35 +28,17 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     return b
   }
   if (options.headerActions) tools.append(options.headerActions)
-  else {
-    const bell = button(t('Notifications'),()=>handlers.action('Notifications'),sprite(ask?'860 29 70 64':'870 33 66 60','polygon(0px 0px,907px 0px,907px 37px,941px 65px,941px 100px,0px 100px)'))
-    const badge = document.createElement('small')
-    badge.hidden = true
-    bell.append(badge)
-    tools.append(bell,button(t('Profile'),()=>handlers.action('Profile'),sprite('962 12 88 86')))
-    setCount(options.unread)
-  }
-  function setCount(n) {
-    const badge = tools.querySelector(':scope > button > small')
-    if (options.headerActions || !badge) return
-    badge.hidden = !(n>0)
-    badge.textContent = n>99?'99+':String(n||0)
-    badge.parentNode.setAttribute('aria-label', t('Notifications')+(n>0?' ('+badge.textContent+')':''))
-  }
+  // The app shell owns the live bell and profile.
+  function setCount() {}
   const body = root.querySelector('.body')
   if (!ask) {
     body.classList.add('grid')
     const entries = [
-      ['groceries','Groceries',552], ['food','Food & Drinks',683],
-      ['shopping','Shopping',809], ['errands','Errands',935], ['other','Something Else',1060]
+      ['groceries','Groceries'], ['food','Food & Drinks'],
+      ['shopping','Shopping'], ['errands','Errands'], ['other','Something Else']
     ]
-    const art=new URL('offer-character.png?v=hoodie1',new URL(assets,document.baseURI)).href
-    // Display only artwork regions. Text, controls and account state stay live.
-    function region(box) {
-      return `<svg aria-hidden="true" viewBox="${box}" overflow="hidden"><image width="1024" height="1536" href="${art}"/></svg>`
-    }
-    for (const [key,label,center] of entries) {
-      const b = button(t(label),()=>handlers.offer(key),region('80 '+(center-54)+' 108 108'))
+    for (const [key,label] of entries) {
+      const b = button(t(label),()=>handlers.offer(key),'<span class="pair-icon" aria-hidden="true"></span>')
       b.className='category'
       b.dataset.category=key
       b.append(document.createTextNode(t(label)))
@@ -59,14 +46,14 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     }
     const courier=document.createElement('div')
     courier.className='courier'
-    // Clip the original art at y=481. Only the fingers cross the panel edge.
-    courier.innerHTML=region('0 120 1024 450').replace('<image ',`<defs><clipPath id="wnSleeve"><path d="M608 248 C626 95 842 98 852 249 Q853 303 797 348 L819 391 832 334 Q835 320 851 320 H889 Q904 321 897 343 L879 399 883 424 Q911 442 914 481 H610 Q626 513 609 544 L601 544 Q587 568 582 551 Q570 554 567 539 Q548 547 556 520 L556 508 549 492 535 485 Q505 496 473 481 C415 466 444 374 544 371 Q561 360 578 363 L595 324 Q604 315 643 323 Q606 290 608 248Z"/></clipPath></defs><image clip-path="url(#wnSleeve)" `)
+    courier.innerHTML=illustration('offer-character','0 120 1024 450',1024,1536,
+      'M609 248 C615 183 668 137 732 136 C841 134 897 270 806 335 L790 346 Q809 368 804 386 L810 388 L832 335 Q836 321 850 321 H887 Q905 322 896 344 L875 396 Q888 411 882 425 Q897 437 897 448 Q911 454 914 481 H612 Q626 519 608 547 L602 544 Q589 564 582 550 Q568 555 568 537 Q551 546 556 519 Q560 501 550 493 L532 486 Q522 495 500 486 L471 480 Q445 471 443 435 Q444 399 499 378 Q521 368 545 371 Q562 362 578 363 L591 329 Q596 314 644 323 Q610 297 609 248Z')
     courier.setAttribute('aria-hidden','true')
     body.append(courier)
     return {setCount}
   }
   const path = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`
-  body.innerHTML = `<div class="to">${sprite('53 569 86 86')}</div><textarea></textarea><button type="button" class="send" disabled>${path('M2 9L22 2 15 22 10 14 2 9ZM10 14L22 2M10 14V20L13 17')}</button><span role="status" hidden></span>`
+  body.innerHTML = `<div class="to"><span class="pair-people" aria-hidden="true"></span></div><textarea></textarea><button type="button" class="send" disabled>${path('M2 9L22 2 15 22 10 14 2 9ZM10 14L22 2M10 14V20L13 17')}</button><span role="status" hidden></span>`
   const row=body.firstChild, field=body.querySelector('textarea'), send=body.querySelector('.send'), status=body.lastChild
   const add=button(t('Choose people or groups'),()=>handlers.pick([...recipients],setRecipients),path('M11 2a10 10 0 1 0 .01 0M6 16q3-5 6 0M9 8a1.6 1.6 0 1 0 .01 0M14 12h5m-2.5-2.5v5'))
   add.className='add'
@@ -95,7 +82,7 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   }
   field.oninput=()=>{status.hidden=true;update()}
   send.onclick=async()=>{
-    if(send.disabled||busy)return
+    if(send.disabled||busy||!recipients.length||!field.value.trim())return
     busy=true
     update()
     field.readOnly=true
@@ -121,5 +108,5 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     status.hidden=true
     setRecipients([])
   }
-  return {setRecipients,setCount,reset}
+  return {setRecipients,setCount,reset,update}
 }

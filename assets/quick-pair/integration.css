@@ -15,7 +15,7 @@
 #wnQuickAskApproved h1{z-index:2}
 #wnQuickAskApproved .ask-head>svg{width:80%;margin-inline:auto}
 #wnQuickAskApproved .body{margin-top:0;gap:1.35cqw;padding-bottom:1.5cqw}
-#wnQuickAskApproved .to{min-height:max(46px,9.5cqw)}
+#wnQuickAskApproved .to{min-height:48px}
 #wnQuickAskApproved textarea{min-height:30cqw;padding-block:2.4cqw}
 #wnQuickAskApproved .send{min-height:max(46px,9.5cqw)}
 main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
@@ -44,7 +44,7 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
    to the top border even if a translated heading needs an extra line. */
 #wnQuickOffersApproved .offers-head {min-height:35cqw;padding:4cqw 42% 14cqw 4%}
 #wnQuickOffersApproved .offers-head h1 {font-size:7.6cqw;margin:0;letter-spacing:-.04em}
-#wnQuickOffersApproved .tagline {margin:1cqw 0 0;font:500 max(12px,3.5cqw)/1.15 Outfit,sans-serif;color:#eee}
+#wnQuickOffersApproved .tagline {margin:1cqw 0 0;font-size:clamp(.8rem,3.5cqw,1rem);line-height:1.15;color:#eee}
 #wnQuickOffersApproved .grid {
   position:relative;display:flex;flex-direction:column;gap:0;margin:0 2%;padding:1cqw 4cqw;
   background:linear-gradient(105deg,#1d1d1d,#181818);border:1px solid #626262;border-radius:5cqw
@@ -52,9 +52,9 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 
 #qaDialog #qaLanding #wnQuickOffersApproved .courier svg {height:45.26cqw!important;max-height:none!important}
 #qaDialog #qaLanding #wnQuickOffersApproved .category svg {height:10.5cqw!important;width:10.5cqw!important}
-#wnQuickRequest #wnQRCompose #wnQuickAskApproved textarea {min-height:clamp(135px,45cqw,250px)!important;background:#212025!important;border-color:#47454b!important}
+#wnQuickRequest #wnQRCompose #wnQuickAskApproved textarea {min-height:clamp(96px,26cqw,135px)!important;background:#212025!important;border-color:#47454b!important}
 #wnQuickRequest #wnQuickAskApproved .add svg {mask-image:radial-gradient(closest-side,black 75%,transparent)}
-:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation .wn-r-nav-art>img {width:clamp(34px,9vw,50px);height:clamp(34px,9vw,50px)}
+:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation .wn-r-nav-art>img {width:clamp(30px,8vw,39px);height:clamp(30px,8vw,39px)}
 #wnQuickOffersApproved .courier {
   position:absolute;inset:auto auto 100% 50%;width:103cqw;height:auto;
   transform:translate(-50%,20%);filter:none;margin:0;pointer-events:none
@@ -67,27 +67,27 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
   background:radial-gradient(ellipse,#f2b36600 31%,#ffbe7d19 52%,transparent 72%);filter:blur(1.4cqw)
 }
 #wnQuickOffersApproved .grid .category {
-  display:flex!important;width:100%;min-height:max(46px,12.6cqw);margin:0;
+  display:flex!important;width:100%;min-height:clamp(48px,12.6cqw,58px);margin:0;
   padding:1cqw 1.5cqw 1cqw 0!important;gap:3.7cqw;border:0!important;border-radius:0!important;
-  background:none!important;box-shadow:none!important;color:#fff;font:600 max(16px,4.35cqw)/1.2 Outfit,sans-serif!important
+  background:none!important;box-shadow:none!important;color:#fff;font-family:inherit!important;font-size:1rem!important;line-height:1.2!important
 }
 #wnQuickOffersApproved .grid .category + .category {border-top:1px solid #565656!important}
 #wnQuickOffersApproved .grid .category svg {width:10.5cqw;mask-image:radial-gradient(closest-side,black 78%,transparent)}
 #wnQuickOffersApproved .grid .category::after {content:"";border:solid currentColor;border-width:0 3px 3px 0;width:1.55cqw;height:1.55cqw;transform:rotate(-45deg);flex:none}
 #wnQuickOffersApproved .grid .category:hover {background:#ffffff08!important}
-#wnQuickAskApproved .ask-head>svg {width:78%;margin:0 0 0 auto}
+#wnQuickAskApproved .ask-head>svg {width:72%;margin:0 4% 0 auto}
 #wnQuickAskApproved .ask-head {padding-top:4cqw;margin-bottom:1.5cqw}
 #wnQuickAskApproved .to {border:none;box-shadow:none;background:none;padding:0;gap:6px}
 #wnQuickAskApproved .to .add,#wnQuickAskApproved textarea {
   border:1px solid #47464e!important;background:linear-gradient(120deg,#242328,#1b1a1e)!important;
-  box-shadow:none!important;border-radius:3.2cqw!important;color:white!important;font:500 max(16px,3.8cqw)/1.3 Outfit,sans-serif!important
+  box-shadow:none!important;border-radius:3.2cqw!important;color:white!important;font-family:inherit!important;font-size:1rem!important;line-height:1.3!important
 }
-#wnQuickAskApproved .to .add {min-height:max(48px,13cqw);padding:1cqw 3cqw!important}
+#wnQuickAskApproved .to .add {min-height:48px;padding:1cqw 3cqw!important}
 #wnQuickAskApproved .to .add::after {content:"+";margin-left:auto;font-size:1.5em}
 #wnQuickAskApproved .to .add svg {width:8cqw;flex:none}
 #wnQuickAskApproved .body {gap:3cqw}
 #wnQuickAskApproved textarea {min-height:clamp(135px,43cqw,240px)}
-#wnQuickAskApproved .send {background:#cdb2f7!important;color:#130f19!important;min-height:max(46px,12cqw);font-size:max(17px,4.5cqw)!important;border:0!important;border-radius:3cqw!important}
+#wnQuickAskApproved .send {background:#cdb2f7!important;color:#130f19!important;min-height:48px;font-size:1rem!important;border:0!important;border-radius:3cqw!important}
 #wnQuickAskApproved .send:disabled {opacity:.82}
 #wnQuickPairPicker .wnqp-choice[hidden] {display:none!important}
 #wnQuickOffersApproved:lang(es) .offers-head h1 {font-size:6.2cqw}
@@ -102,7 +102,7 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 }
 :root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation.main-navigation > button.nav-button {
   position:relative;border:none!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:white!important;
-  font-size:clamp(10px,2.85vw,16px)!important;padding:4px 0 8px!important
+  font-size:clamp(10px,2.85vw,13px)!important;padding:4px 0 8px!important
 }
 :root main.wrap:has(#qaDialog[open]) #mainNavigation #navQuickAsk::after,
 :root main.wrap:has(#wnQuickRequest[open]) #mainNavigation #navQuickRequest::after {
@@ -158,4 +158,47 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 #qaDialog #qaCompose #wnQAPlace {padding:12px 15px!important;display:grid;gap:8px}
 #qaDialog #qaCompose #wnChooseOffer {order:-1}
 #qaDialog #qaCompose #wnQAPlace input {width:100%;min-height:44px}
-#wnQuickAskApproved .ask-head svg {mix-blend-mode:screen}
+/* Match the active app typeface and its native button size. */
+:root #qaDialog #wnQuickOffersApproved,:root #wnQuickRequest #wnQuickAskApproved,
+:root :is(#wnQuickAskApproved,#wnQuickOffersApproved,#wnQuickPairPicker) :is(h1,p,button,textarea,input,span) {font-family:inherit!important}
+#qaDialog #wnQuickOffersApproved .offers-head h1,#wnQuickRequest #wnQuickAskApproved .ask-head h1 {
+ font-size:clamp(1.25rem,6cqw,1.75rem);letter-spacing:normal;line-height:1.15
+}
+#wnQuickRequest #wnQuickAskApproved .ask-head h1 {position:static;margin:0 4% .4rem}
+#wnQuickRequest #wnQuickAskApproved .ask-head {padding-top:1rem;margin-bottom:12px}
+#qaDialog #wnQuickOffersApproved .offers-head {padding:5cqw 42% 12cqw 4%}
+#qaDialog #wnQuickOffersApproved .grid .category {font-weight:500!important;gap:14px}
+#qaDialog .pair-icon,#wnQuickRequest .pair-people {display:block;flex:none;width:36px;height:36px;background:transparent center/contain no-repeat}
+#wnQuickRequest .pair-people {width:30px;height:30px}
+#wnQuickRequest #wnQuickAskApproved .to .add {font-size:1rem!important;font-weight:500!important;text-align:start}
+#wnQuickRequest #wnQuickAskApproved .body {gap:12px;font-size:1rem}
+#wnQuickRequest #wnQuickAskApproved .body textarea {height:7rem;font-size:1rem!important;line-height:1.45!important}
+#wnQuickRequest #wnQuickAskApproved .send {min-height:48px}
+@media(forced-colors:none){
+ :root[data-wn-theme=black]:is([data-wn-r-finish=liquid],:not([data-wn-r-finish])) #qaDialog{
+ --pair-card:linear-gradient(120deg,#362815,#14120e);--pair-edge:#b48839
+ }
+ :root[data-wn-theme=black]:is([data-wn-r-finish=liquid],:not([data-wn-r-finish])) :is(#wnQuickRequest,#wnQuickPairPicker){
+ --pair-card:linear-gradient(145deg,#2a2036,#16131c);--pair-edge:#635074
+ }
+ :root[data-wn-r-finish=matte] :is(#qaDialog,#wnQuickRequest,#wnQuickPairPicker){
+ --pair-card:var(--wn-ref-message,var(--app-surface));--pair-edge:var(--wn-ref-message-border,var(--app-border))
+ }
+ :root[data-wn-theme=black] :is(#qaDialog,#wnQuickRequest,#wnQuickPairPicker) {
+ --pair-action:linear-gradient(160deg,#f8e0a4,var(--wn-ref-send))
+ }
+ :root[data-wn-theme=black] #wnQuickRequest #wnQRCompose #wnQuickAskApproved .send:disabled,
+ :root[data-wn-theme=black][data-wn-r-finish] #qaDialog #qaCompose #wnTimerSendRow #qaSend:disabled {
+ background:var(--wn-ref-disabled)!important;color:var(--wn-ref-disabled-ink)!important;opacity:1!important;border:1px solid #645a49!important
+ }
+}
+:root #qaDialog #wnQuickOffersApproved .grid .category:first-child {padding-top:3cqw!important}
+:root #qaDialog #wnQuickOffersApproved:lang(es) .grid .category:first-child {padding-top:7cqw!important}
+@media(forced-colors:none){
+ :root[data-wn-theme] #wnQuickRequest #wnQRCompose #wnQuickAskApproved .send:not(:disabled){
+ background:linear-gradient(125deg,#7a36c6,#52248a)!important;color:white!important;border:1px solid #c39af1!important
+ }
+ :root[data-wn-theme=black] #wnQuickRequest #wnQRCompose #wnQuickAskApproved .send:disabled{
+ background:#25212d!important;color:#c6bcd1!important;border:1px solid #62586d!important
+ }
+}
