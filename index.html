@@ -2619,6 +2619,11 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
   #peopleDialog #peopleItems .na-connected-card .people-name::after { display:none; }
 }
 </style>
+<link rel="stylesheet" href="assets/approved-screens.css?v=approved-screens-1">
+<link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
+<link rel="stylesheet" href="assets/quick-pair/integration.css?v=approved-pair-8">
+<link rel="stylesheet" href="/assets/wutsnew.css?v=1">
+<script defer src="/assets/wutsnew.js?v=1"></script>
 </head>
 <body><main class="wrap"><header class="brand" id="appBrand"><button type="button" class="logo" id="wnBrandLogo" aria-label="Switch logo finish / Cambiar logotipo" aria-pressed="false" ><img id="wnBrandImage" alt="WutNeed? logo" style="object-fit:contain;display:block"></button>
 <div class="wn-brand-copy"><h1>WutNeed?</h1><p class="muted">Thoughtfulness made simple.</p></div><button type="button"
@@ -10581,6 +10586,7 @@ document.getElementById('saveMyEmblem')
   }
   let wn95CachedNotes=null;
   async function notePoll() {
+    if(noteDialog.open && window.wuts?.paused())return;
     if(!noteOwner || noteBusy || document.hidden || (noteDialog.open&&noteDialog.dataset.naView!=='inbox')) return;
     if(noteDialog.open){if(noteItems.querySelector('.wn-note-details[open],.wn-inbox-menu[open]')||noteItems.querySelector('textarea:focus')||[...noteItems.querySelectorAll('textarea')].some(x=>x.value.trim())||noteOffset!==null)return;const g=noteGeneration,e=noteEpoch;noteBusy=true;try{const result=await identityRequest('notifications/list',{offset:0});if(noteOpen(g,e)&&JSON.stringify(result)!==wn95NoteFingerprint)await noteLoad(g,e,false,result);}catch(error){if(noteCurrent(g))noteError(error,g);}finally{if(noteCurrent(g)){noteBusy=false;noteControls();}}return;}
     const g=noteGeneration; noteBusy=true;
@@ -10886,6 +10892,56 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   }
   let wn95NoteFingerprint='';
   async function noteLoad(g,e,append=false,provided=null) {
+    if(window.wuts && noteDialog.dataset.naView==='inbox'){
+      const first=provided||await identityRequest('notifications/list',{offset:0});
+      if(!noteOpen(g,e)||first.ownerId!==noteOwner)return;
+      const events=new Map(first.items.map(x=>[x.id,x]));
+      let next=first.nextOffset;
+      while(next!=null){
+        const page=await identityRequest('notifications/list',{offset:next});
+        if(!noteOpen(g,e)||page.ownerId!==noteOwner)return;
+        page.items.forEach(x=>events.set(x.id,x));
+        if(page.nextOffset!=null&&page.nextOffset<=next)throw Error(naT('Please try again.'));
+        next=page.nextOffset;
+      }
+      noteOffset=null;
+      wn95NoteFingerprint=JSON.stringify(first);
+      noteBadge(first.unreadCount);
+      noteEl('notificationStatus').textContent='';
+      window.wuts.render([...events.values()],{request:identityRequest,card:noteCard,valid:()=>noteOpen(g,e),
+        lists:()=>state.links.filter(l=>l.managed),
+        group:async x=>{
+          if(!noteOpen(g,e)||circlesBusy||circlesDialog.open)return;
+          await identityRequest('notifications/read',{notificationId:x.id});
+          if(!noteOpen(g,e)||!await noteVerify(g)||circlesBusy||circlesDialog.open)return;
+          noteDialog.close();clearCircles();circlesOwner=activeIdentity.id;circlesDialog.show();
+          naResetCircleUI();selectedSharedCircle={id:x.circleId,name:x.circleName};
+          circleEl('circlesOverview').classList.add('hide');circleEl('sharedCircleDetail').classList.remove('hide');
+          circlesRun(loadSharedDetail);
+        },
+        visit:async(x,decision)=>{
+          const qr=document.getElementById('wnQuickRequest');
+          if((current&&($('itemName').value.trim()||$('qty').value.trim())||qaDialog.open&&qaView==='compose'||qr.open&&document.getElementById('wnQRText').value.trim()||circlesDialog.open)&&!confirm(language==='es'?'¿Salir sin guardar?':'Leave this screen without saving?'))return;
+          if(!noteOpen(g,e)||liNavigationBlocked()||!state.links.some(l=>l.id===x.listId&&l.managed))throw Error(naT('List unavailable'));
+          await identityRequest('notifications/read',{notificationId:x.id});
+          if(!noteOpen(g,e)||!await noteVerify(g)||liNavigationBlocked())return;
+          const owner=noteOwner;
+          noteDialog.close();
+          for(const d of [qr,circlesDialog,qaDialog,peopleDialog])if(d.open)d.close();
+          if(current!==x.listId){
+            closeSavedItems();$('addForm').reset();updateSavedStar();
+            for(const id of ['items','completed']){const el=$(id);el.replaceChildren();delete el.dataset.lastHTML;}
+          }
+          current=x.listId;render();window.wnSelectInvitationList?.();window.scrollTo(0,0);
+          await refresh(false);
+          if(activeIdentity?.id!==owner||current!==x.listId)return;
+          if(decision&&getList()?.shopping?.id===x.trip)await respondToLastCall(decision);
+          else void updateMemberActivity();
+          void loadMembers();
+        },
+        refresh:()=>noteRun(noteLoad),settings:()=>naNotificationView('settings'),owner:noteOwner});
+      return;
+    }
     const offset=append?noteOffset:0;
     if(offset===null) return;
     const result=provided||await identityRequest('notifications/list',{offset});
@@ -10905,7 +10961,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   }
   noteBell.addEventListener('click',()=>{
     if(!noteReady||!noteOwner||noteBusy||noteDialog.open) return;
-    noteClearDialog(); naNotificationView('inbox'); noteDialog.showModal(); if(wn95CachedNotes?.owner===noteOwner){for(const item of wn95CachedNotes.result.items||[])noteItems.append(noteCard(item));}noteRun(noteLoad);
+    noteClearDialog(); naNotificationView('inbox'); noteDialog.showModal(); noteRun(noteLoad);
   });
   noteEl('closeNotifications').addEventListener('click',()=>noteDialog.close());
   noteDialog.addEventListener('close',()=>{ if(!noteDialog.open) {noteClearDialog(); if(!noteBusy) void notePoll();} });
@@ -12272,7 +12328,7 @@ profileDialog.addEventListener('close', () => {
     function qrRenderTargets(){const people=id('wnQRPeople'),groups=id('wnQRGroups');people.replaceChildren();groups.replaceChildren();const epoch=qrEpoch,owner=qrOwner;for(const t of qrTargets.values()){const b=makeButton('',()=>{if(qrWorking||!qr.open||qrOwner!==activeIdentity?.id)return;if(t.group){if(qrSelectedGroups.has(t.key))qrSelectedGroups.delete(t.key);else if(qrSelectedGroups.size<5)qrSelectedGroups.add(t.key);else{qrStatus(es()?'Elige hasta 5 grupos.':'Choose up to 5 groups.');return;}}else{if(qrSelected.has(t.key))qrSelected.delete(t.key);else if(qrSelected.size<20)qrSelected.add(t.key);else{qrStatus('Choose up to 20 people.');return;}}qrStatus('');qrControls();});b.className='outline wn-qr-target';b.dataset.qrKey=t.key;b.setAttribute('aria-pressed','false');if(t.group){const name=line('span',t.name);name.className='wn-qr-name';b.append(wnQACircleArt(t.target),name);groups.append(b);}else{const badge=line('span','');badge.className='qa-person-emblem wn-qr-person-badge';badge.setAttribute('aria-hidden','true');paintEmblem(badge,t.person,t.person.displayName||t.person.username);b.append(badge,line('span',t.label));people.append(b);}}
       if(!people.childElementCount)people.append(line('p',naT('No connections yet.')));if(!groups.childElementCount)groups.append(line('p',naT('No groups yet.')));qrControls();}
     async function qrHistory(direction,guard){qrDirection=direction;const rows=(await fetchPages('quick-ask/list',{direction},guard)).filter(isReq);const host=id('wnQRHistory');host.replaceChildren(line('h3',direction==='received'?'Received requests':'Sent requests'));if(!rows.length)host.append(line('p','No requests yet.'));for(const x of rows.slice(0,100)){const card=document.createElement('article');card.className='wn-qr-card';const details=document.createElement('details');const summary=document.createElement('summary');summary.append(wnTr.node(line('strong',''),requestBody(x)),line('span','@'+x.username));details.append(summary);card.append(details);details.append(line('p',naT(x.status==='open'?(x.response==='yes'?'Accepted':x.response==='no'?'Declined':'Waiting for response'):x.status)));if(x.responseText)details.append(wnTr.node(line('p',''),x.responseText));if(direction==='received'&&x.status==='open'&&x.response==='pending'){for(const [decision,label] of [['yes','I’ve got you.'],['no','Not this time.']])details.append(makeButton(label,()=>void qrRun(async g=>{await identityRequest('quick-ask/respond',{recipientId:x.recipientId,decision,responseText:decision==='yes'?'I can help!':''});g();qrStatus('Response sent.');await qrHistory(direction,g);})));}if(direction==='sent'&&x.status==='open'){for(const [decision,label] of [['completed','Mark complete'],['canceled','Cancel request']])details.append(makeButton(label,()=>{if(!window.confirm(label+' for everyone in this recipient batch?'))return;void qrRun(async g=>{await identityRequest('quick-ask/close',{askId:x.askId||x.id,decision});g();qrStatus('Request '+decision+'.');await qrHistory(direction,g);});}));}host.append(card);}if(rows.length>100)host.append(line('p','More entries are available in existing message history.'));}
-    function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus(qrTargets.size?'':'Connect with a person first.');},!history);}
+    function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
     id('wnQRClose').onclick=()=>{if(!qrWorking)qr.close();};qr.addEventListener('cancel',e=>{if(qrWorking)e.preventDefault();});qr.addEventListener('close',()=>{if(qr.open)return;qrEpoch++;delete qr.dataset.loadingRecipients;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();qrOwner=null;id('wnQRText').value='';id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRHistory').replaceChildren();qrStatus('');});
     id('wnQRDone').onclick=()=>{if(!qrWorking)qr.close();};
     id('wnQRText').addEventListener('input',qrControls);
@@ -14352,5 +14408,65 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
 .wn-r-personal-grid .wb-badge-art{width:48px;height:48px}
 .wn-r-personal-grid button:has(.wb-badge-art)[aria-pressed=true]{outline:2px solid #e6bd75}
 </style>
+<script>
+(function approvedWutNeedScreens(){
+  function mount(){
+    const offers = document.getElementById('qaDialog');
+    const title = document.getElementById('qaTitle');
+    const categories = document.getElementById('qaCategories');
+    if (offers) offers.classList.add('wnqo');
+    if (title && !title.closest('.qo-copy')) {
+      const copy = document.createElement('div');
+      copy.className = 'qo-copy';
+      title.parentNode.insertBefore(copy, title);
+      copy.appendChild(title);
+      const tagline = document.createElement('p');
+      tagline.className = 'qo-tagline';
+      tagline.textContent = document.documentElement.lang?.toLowerCase().startsWith('es')
+        ? 'La consideración en movimiento.' : 'Thoughtfulness in motion.';
+      copy.appendChild(tagline);
+    }
+    if (categories) {
+      categories.classList.add('qo-list');
+      const decorate = () => Array.from(categories.children).forEach((row) => row.classList.add('qo-row'));
+      decorate();
+      new MutationObserver(decorate).observe(categories, {childList:true});
+    }
+
+    const request = document.getElementById('wnQuickRequest');
+    const compose = document.getElementById('wnQRCompose');
+    if (request) request.classList.add('wn-approved-qr');
+    if (compose && !compose.querySelector('.wn-approved-qr-art')) {
+      const sender = document.createElement('img');
+      sender.className = 'wn-approved-qr-art wn-approved-qr-sender';
+      sender.src = 'assets/quick-request-sender.png';
+      sender.alt = '';
+      sender.setAttribute('aria-hidden','true');
+      const recipient = document.createElement('img');
+      recipient.className = 'wn-approved-qr-art wn-approved-qr-recipient';
+      recipient.src = 'assets/quick-request-recipient.png';
+      recipient.alt = '';
+      recipient.setAttribute('aria-hidden','true');
+      compose.prepend(recipient);
+      compose.prepend(sender);
+      const instruction = compose.querySelector('.wn-recipient-instruction');
+      if (instruction) instruction.textContent = document.documentElement.lang?.toLowerCase().startsWith('es') ? 'Enviar a' : 'Send to';
+    }
+
+    const welcome = document.getElementById('wnUWelcome');
+    const welcomeArt = welcome?.querySelector('.wn-welcome-art');
+    if (welcome) welcome.classList.add('wn-approved-welcome');
+    if (welcomeArt) {
+      welcomeArt.src = 'assets/get-started-character.png';
+      welcomeArt.alt = '';
+      welcomeArt.setAttribute('aria-hidden','true');
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, {once:true});
+  else mount();
+})();
+</script>
+<script src="assets/quick-pair/quick.js?v=approved-pair-8"></script>
+<script src="assets/quick-pair/integration.js?v=approved-pair-7"></script>
 </body>
 </html>

@@ -1,0 +1,198 @@
+(() => {
+  'use strict'
+  const by = id => document.getElementById(id)
+  const spanish = {
+    'Quick Offers':'Ofertas rápidas','Quick Ask':'Pide algo','Thoughtfulness in motion.':'La consideración en movimiento.',
+    'Groceries':'Supermercado','Food & Drinks':'Comida y bebidas','Shopping':'Compras','Errands':'Recados','Something Else':'Otra cosa',
+    'Choose people or groups':'Elige personas o grupos','What do you need?':'¿Qué necesitas?','Send Request':'Enviar solicitud',
+    'People':'Personas','Groups':'Grupos','Cancel':'Cancelar','Done':'Listo','Send to':'Enviar a','Remove':'Quitar','Sent':'Enviado',
+    'Search people and groups':'Buscar personas y grupos','Select the people or groups who should receive this request.':'Elige quién recibirá la solicitud.'
+  }
+  const translate = text => document.documentElement.lang.startsWith('es') && spanish[text] || window.naT?.(text) || text
+
+  function mountOffers() {
+    const landing=by('qaLanding')
+    if(!landing||by('wnQuickOffersApproved')||typeof mountQuick!=='function')return
+    const root=document.createElement('section')
+    root.id='wnQuickOffersApproved'
+    landing.prepend(root)
+    mountQuick(root,'offers',{
+      action:()=>{},
+      offer:key=>{
+        const category={groceries:'groceries',food:'food_drinks',shopping:'shopping',errands:'errands',other:'other'}[key]
+        const control=by('qaCategories')?.querySelector(`[data-qa-category="${category}"]`)
+        if(!control)throw new Error('Offer category is unavailable.')
+        control.click()
+      }
+    },'/assets/quick-pair/art/',{translate})
+  }
+
+  function picker() {
+    let dialog=by('wnQuickPairPicker')
+    if(dialog)return dialog
+    dialog=document.createElement('dialog')
+    dialog.id='wnQuickPairPicker'
+    dialog.innerHTML='<h2>Send to</h2><p class="wnqp-help">Select the people or groups who should receive this request.</p><input class="wnqp-search" type="search" placeholder="Search people and groups" aria-label="Search people and groups"><div class="wnqp-list"></div><div class="wnqp-actions"><button type="button" class="wnqp-cancel">Cancel</button><button type="button" class="wnqp-confirm">Done</button></div>'
+    document.body.append(dialog)
+    return dialog
+  }
+
+  function availableRecipients(){
+    const rows=[]
+    for(const [kind,id] of [['person','wnQRPeople'],['group','wnQRGroups']]){
+      for(const source of by(id)?.querySelectorAll('button[data-qr-key]')||[]){
+        rows.push({kind,id:source.dataset.qrKey,name:(source.lastElementChild || source).textContent.trim()})
+      }
+    }
+    return rows
+  }
+
+  function chooseRecipients(current,commit){
+    const dialog=picker(),list=dialog.querySelector('.wnqp-list')
+    const chosen=new Map(current.map(item=>[item.kind+':'+item.id,item]))
+    list.replaceChildren()
+    const rows=availableRecipients()
+    if(!rows.length){const empty=document.createElement('p');empty.className='wnqp-empty';empty.textContent='No people or groups are available yet.';list.append(empty)}
+    for(const kind of ['person','group']){
+      const matching=rows.filter(item=>item.kind===kind)
+      if(!matching.length)continue
+      const heading=document.createElement('h3')
+      heading.className='wnqp-group-title';heading.textContent=translate(kind==='person'?'People':'Groups')
+      list.append(heading)
+      for(const item of matching){
+      const key=item.kind+':'+item.id,b=document.createElement('button')
+      b.type='button';b.className='wnqp-choice';b.textContent=item.name
+      b.setAttribute('aria-pressed',String(chosen.has(key)))
+      b.onclick=()=>{if(chosen.has(key))chosen.delete(key);else chosen.set(key,item);b.setAttribute('aria-pressed',String(chosen.has(key)))}
+      list.append(b)
+      }
+    }
+    dialog.querySelector('h2').textContent=translate('Send to')
+    dialog.querySelector('.wnqp-help').textContent=translate('Select the people or groups who should receive this request.')
+    const search=dialog.querySelector('.wnqp-search')
+    search.value='';search.placeholder=translate('Search people and groups')
+    search.setAttribute('aria-label',search.placeholder)
+    search.oninput=()=>{const query=search.value.trim().toLowerCase();list.querySelectorAll('.wnqp-choice').forEach(b=>b.hidden=!!query&&!b.textContent.toLowerCase().includes(query));list.querySelectorAll('.wnqp-group-title').forEach(h=>{let next=h.nextElementSibling,visible=false;while(next&&!next.classList.contains('wnqp-group-title')){if(next.classList.contains('wnqp-choice')&&!next.hidden)visible=true;next=next.nextElementSibling}h.hidden=!visible})}
+    dialog.querySelector('.wnqp-cancel').textContent=translate('Cancel')
+    dialog.querySelector('.wnqp-confirm').textContent=translate('Done')
+    dialog.querySelector('.wnqp-cancel').onclick=()=>dialog.close('cancel')
+    dialog.querySelector('.wnqp-confirm').onclick=()=>{commit([...chosen.values()]);dialog.close('done')}
+    dialog.showModal()
+  }
+
+  function awaitExistingSend(){
+    return new Promise((resolve,reject)=>{
+      const success=by('wnQRSuccess'),status=by('wnQRStatus')
+      let finished=false
+      const done=(error)=>{if(finished)return;finished=true;observer.disconnect();clearTimeout(timer);error?reject(error):resolve({ok:true})}
+      const check=()=>{
+        if(success&&!success.hidden)return done()
+        const message=status?.textContent?.trim()
+        if(message)return done(new Error(message))
+      }
+      const observer=new MutationObserver(check)
+      observer.observe(by('wnQuickRequest'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']})
+      const timer=setTimeout(()=>done(new Error('Send was not confirmed. Check Sent before retrying.')),30000)
+      check()
+    })
+  }
+
+  async function sendThroughExisting({recipients,message}){
+    const wanted=new Set(recipients.map(item=>item.id))
+    const controls=[...by('wnQRPeople').querySelectorAll('button[data-qr-key]'),...by('wnQRGroups').querySelectorAll('button[data-qr-key]')]
+    for(const control of controls){
+      const selected=control.getAttribute('aria-pressed')==='true'
+      if(selected!==wanted.has(control.dataset.qrKey))control.click()
+    }
+    const field=by('wnQRText')
+    field.value=message
+    field.dispatchEvent(new Event('input',{bubbles:true}))
+    const result=awaitExistingSend()
+    by('wnQRForm').requestSubmit()
+    return result
+  }
+
+  function mountAsk(){
+    const compose=by('wnQRCompose')
+    if(!compose||by('wnQuickAskApproved')||typeof mountQuick!=='function')return
+    const root=document.createElement('section')
+    root.id='wnQuickAskApproved'
+    compose.prepend(root)
+    const ui=mountQuick(root,'ask',{
+      action:()=>{},pick:chooseRecipients,send:sendThroughExisting
+    },'/assets/quick-pair/art/',{translate})
+    const qr=by('wnQuickRequest')
+    const close=by('wnQRClose')
+    new MutationObserver(()=>{if(!close.disabled)ui.update()}).observe(close,{attributes:true,attributeFilter:['disabled']})
+    new MutationObserver(()=>{if(!qr.open)ui.reset()}).observe(qr,{attributes:true,attributeFilter:['open']})
+  }
+
+  function keepQuickAskLabel(){
+    const nav=by('navQuickRequest')
+    if(!nav)return
+    const sync=()=>{
+      const label=translate('Quick Ask')
+      if(nav.lastElementChild?.textContent!==label)nav.lastElementChild.textContent=label
+      nav.setAttribute('aria-label',label)
+    }
+    sync();new MutationObserver(sync).observe(nav,{subtree:true,childList:true,characterData:true})
+  }
+
+  function offerForm(){
+    const picker=by('qaRecipientPicker'), form=by('qaCompose')
+    if(!picker||!form||by('wnChooseOffer'))return
+    const fold=document.createElement('details'), label=document.createElement('summary')
+    fold.id='wnChooseOffer'
+    const icon=picker.querySelector('summary img')?.cloneNode()
+    if(icon)label.append(icon)
+    const copy=document.createElement('span')
+    label.append(copy)
+    form.prepend(fold)
+    fold.append(label,picker)
+    fold.after(form.querySelector(".qa-preview"))
+    const sync=()=>{
+      fold.hidden=picker.hidden
+      if(form.hidden)fold.open=false
+      const n=[...picker.querySelectorAll('.wn-ref-count')].reduce((sum,node)=>sum+Number(node.textContent||0),0)
+      copy.textContent=translate('Choose people or groups')+(n?' ('+n+')':'')
+    }
+    const watch=new MutationObserver(sync)
+    watch.observe(picker,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']})
+    watch.observe(form,{attributes:true,attributeFilter:['hidden']})
+    watch.observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
+    sync()
+    const place=by('wnQAPlace')
+    by('wnTimerSendRow').before(place)
+    const title=by('qaTitle'), mark=form.querySelector('.wn-ref-offer-mark')
+    if(mark&&title){
+      title.before(mark)
+      by('qaCategories').addEventListener('click',e=>{
+        const button=e.target.closest('[data-qa-category]')
+        if(!button)return
+        const key=button.dataset.qaCategory.replace('food_drinks','food')
+        const icon=by('wnQuickOffersApproved').querySelector('[data-category="'+key+'"] .pair-icon')
+        if(icon)mark.replaceChildren(icon.cloneNode(true))
+      },true)
+    }
+  }
+  function nativeArt(){
+    const source=by('qaCategories')
+    function sync(){
+      for(const native of source.querySelectorAll('[data-qa-category]')){
+        const key=native.dataset.qaCategory.replace('food_drinks','food')
+        const icon=document.querySelector('#wnQuickOffersApproved [data-category="'+key+'"] .pair-icon')
+        if(icon)icon.style.backgroundImage=native.style.getPropertyValue('--wn-r-category')
+      }
+      const people=document.querySelector('#wnRDashboard [data-kind="people"] img')||by('wnRPeopleNav')?.querySelector('img')
+      if(people)for(const el of document.querySelectorAll('.pair-people,#wnChooseOffer>summary img')){
+        if(el.tagName==='IMG')el.src=people.src
+        else el.style.backgroundImage='url("'+people.src+'")'
+      }
+    }
+    const watch=new MutationObserver(sync)
+    for(const node of [source,by('wnRDashboard'),by('wnRPeopleNav')])if(node)watch.observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['style','src']})
+    sync()
+  }
+  function mount(){mountOffers();offerForm();mountAsk();keepQuickAskLabel();nativeArt()}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount()
+})()
