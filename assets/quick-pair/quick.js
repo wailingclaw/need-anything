@@ -59,7 +59,8 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     }
     const courier=document.createElement('div')
     courier.className='courier'
-    courier.innerHTML=region('0 120 1024 450')
+    // Clip the original art at y=481. Only the fingers cross the panel edge.
+    courier.innerHTML=region('0 120 1024 450').replace('<image ',`<defs><clipPath id="wnSleeve"><path d="M608 248 C626 95 842 98 852 249 Q853 303 797 348 L819 391 832 334 Q835 320 851 320 H889 Q904 321 897 343 L879 399 883 424 Q911 442 914 481 H610 Q626 513 609 544 L601 544 Q587 568 582 551 Q570 554 567 539 Q548 547 556 520 L556 508 549 492 535 485 Q505 496 473 481 C415 466 444 374 544 371 Q561 360 578 363 L595 324 Q604 315 643 323 Q606 290 608 248Z"/></clipPath></defs><image clip-path="url(#wnSleeve)" `)
     courier.setAttribute('aria-hidden','true')
     body.append(courier)
     return {setCount}

@@ -108,3 +108,54 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 :root main.wrap:has(#wnQuickRequest[open]) #mainNavigation #navQuickRequest::after {
   content:"";position:absolute;inset:auto 5% 0;height:4px;background:#ceb0ff;border-radius:6px
 }
+/* Shared appearance and native offer controls. */
+:root :is(#qaDialog,#wnQuickRequest,#wnQuickPairPicker) {
+ --pair-card:var(--wn-r-interior-bg,var(--app-surface));
+ --pair-edge:var(--wn-r-interior-border,var(--app-border));
+ --pair-action:color-mix(in srgb,var(--app-accent) 35%,#cbb2fa);
+}
+#qaDialog #wnQuickOffersApproved .courier {transform:translate(-50%,19.78%);filter:drop-shadow(0 0 2cqw #ffbf812a)}
+#qaDialog #wnQuickOffersApproved .courier svg {clip-path:none}
+#qaDialog #wnQuickOffersApproved .courier::after {display:none}
+:root #qaDialog #wnQuickOffersApproved,:root #wnQuickRequest #wnQuickAskApproved {background:transparent;color:var(--app-text);color-scheme:inherit}
+:root #qaDialog #wnQuickOffersApproved .tagline {color:var(--app-muted)}
+:root #qaDialog #wnQuickOffersApproved .grid .category,
+:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation.main-navigation > button.nav-button {color:var(--app-text)!important}
+:root #qaDialog #wnQuickOffersApproved .grid .category+.category {border-color:var(--pair-edge)!important}
+:root #qaDialog #wnQuickOffersApproved .grid,
+:root #wnQuickRequest #wnQRCompose #wnQuickAskApproved :is(.add,textarea,.chip),
+:root #wnQuickPairPicker,:root #wnQuickPairPicker :is(.wnqp-choice,.wnqp-search,.wnqp-actions),
+:root[data-wn-theme] #qaDialog #qaCompose :is(#wnChooseOffer,.qa-preview,#wnQAPlace,#wnTimerCycle) {
+ background:var(--pair-card)!important;color:var(--app-text)!important;border:1px solid var(--pair-edge)!important;box-shadow:var(--wn-r-interior-shadow,none)!important
+}
+#wnQuickRequest #wnQuickAskApproved textarea::placeholder {color:var(--app-muted)}
+:root #wnQuickPairPicker .wnqp-choice[aria-pressed=true]{outline:2px solid var(--app-accent)}
+:root #wnQuickPairPicker .wnqp-group-title {color:var(--app-text)}
+:root #wnQuickRequest #wnQRCompose #wnQuickAskApproved .send,
+:root[data-wn-theme][data-wn-r-finish] #qaDialog #qaCompose #wnTimerSendRow #qaSend,
+:root #wnQuickPairPicker .wnqp-confirm {
+ background:var(--pair-action)!important;color:#140f1c!important;border:none!important;box-shadow:none!important;
+ width:100%;min-height:48px;border-radius:15px!important;font-weight:700
+}
+#qaDialog .wn-ref-offer-mark,#qaDialog:has(#qaCompose:not([hidden])) .qo-tagline {display:none!important}
+#qaDialog:has(#qaCompose:not([hidden])) .qa-top {display:flex!important;justify-content:flex-start;align-items:center;gap:12px;margin:12px 0 24px}
+#qaDialog:has(#qaCompose:not([hidden])) .qo-copy {display:flex;align-items:center;gap:10px;margin:0;text-align:left}
+#qaDialog:has(#qaCompose:not([hidden])) .wn-ref-offer-mark {display:block!important;margin:0}
+#qaDialog .wn-ref-offer-mark svg {width:42px;height:42px;mask-image:radial-gradient(closest-side,#000 75%,transparent)}
+#qaDialog:has(#qaCompose:not([hidden])) #qaTitle {font-size:clamp(22px,5vw,32px);text-align:left}
+#qaDialog #qaCompose:not([hidden]) {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#qaDialog #qaCompose :is(#wnChooseOffer,.qa-preview,#wnQAPlace,#wnTimerCycle) {border-radius:16px!important;padding:14px;margin:0}
+#qaDialog #wnChooseOffer>summary {display:flex;gap:10px;align-items:center;cursor:pointer;min-height:30px;font-weight:600}
+#wnChooseOffer>summary img {width:30px}
+#wnChooseOffer>summary::after {content:'+';margin-left:auto;font-size:24px}
+#wnChooseOffer[open]>summary::after {content:'−'}
+#qaDialog #qaCompose .qa-preview {display:flex;flex-direction:column;min-height:132px;gap:12px}
+#qaDialog #qaCompose #wnPFActions {margin-top:auto;justify-content:flex-end}
+#qaDialog #qaCompose #wnTimerSendRow {display:grid;gap:18px;margin:0}
+#qaDialog #qaCompose #wnTimerCycle {flex-direction:row;justify-content:flex-start;gap:10px;width:100%;font-size:1rem}
+#qaDialog #wnTimerCycle::after {content:'›';margin-left:auto;font-size:22px}
+#qaDialog #qaCompose #qaSend:disabled {opacity:.7}
+#qaDialog #qaCompose #wnQAPlace {padding:12px 15px!important;display:grid;gap:8px}
+#qaDialog #qaCompose #wnChooseOffer {order:-1}
+#qaDialog #qaCompose #wnQAPlace input {width:100%;min-height:44px}
+#wnQuickAskApproved .ask-head svg {mix-blend-mode:screen}

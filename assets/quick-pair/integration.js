@@ -136,6 +136,43 @@
     sync();new MutationObserver(sync).observe(nav,{subtree:true,childList:true,characterData:true})
   }
 
-  function mount(){mountOffers();mountAsk();keepQuickAskLabel()}
+  function offerForm(){
+    const picker=by('qaRecipientPicker'), form=by('qaCompose')
+    if(!picker||!form||by('wnChooseOffer'))return
+    const fold=document.createElement('details'), label=document.createElement('summary')
+    fold.id='wnChooseOffer'
+    const icon=picker.querySelector('summary img')?.cloneNode()
+    if(icon)label.append(icon)
+    const copy=document.createElement('span')
+    label.append(copy)
+    form.prepend(fold)
+    fold.append(label,picker)
+    fold.after(form.querySelector(".qa-preview"))
+    const sync=()=>{
+      fold.hidden=picker.hidden
+      if(form.hidden)fold.open=false
+      const n=[...picker.querySelectorAll('.wn-ref-count')].reduce((sum,node)=>sum+Number(node.textContent||0),0)
+      copy.textContent=translate('Choose people or groups')+(n?' ('+n+')':'')
+    }
+    const watch=new MutationObserver(sync)
+    watch.observe(picker,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']})
+    watch.observe(form,{attributes:true,attributeFilter:['hidden']})
+    watch.observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
+    sync()
+    const place=by('wnQAPlace')
+    by('wnTimerSendRow').before(place)
+    const title=by('qaTitle'), mark=form.querySelector('.wn-ref-offer-mark')
+    if(mark&&title){
+      title.before(mark)
+      by('qaCategories').addEventListener('click',e=>{
+        const button=e.target.closest('[data-qa-category]')
+        if(!button)return
+        const key=button.dataset.qaCategory.replace('food_drinks','food')
+        const icon=by('wnQuickOffersApproved').querySelector('[data-category="'+key+'"] svg')
+        if(icon)mark.replaceChildren(icon.cloneNode(true))
+      },true)
+    }
+  }
+  function mount(){mountOffers();offerForm();mountAsk();keepQuickAskLabel()}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount()
 })()
