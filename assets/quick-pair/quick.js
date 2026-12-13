@@ -51,8 +51,12 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
       b.append(document.createTextNode(t(label)))
       body.append(b)
     }
-    body.insertAdjacentHTML('beforeend',sprite('699 342 361 451'))
-    body.lastElementChild.classList.add('courier')
+    const courier=document.createElement('img')
+    courier.className='courier'
+    courier.src=new URL('offer-character.png',new URL(assets,document.baseURI)).href
+    courier.alt=''
+    courier.setAttribute('aria-hidden','true')
+    body.append(courier)
     return {setCount}
   }
   const path = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`

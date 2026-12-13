@@ -2526,6 +2526,9 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/quick-pair/art/ask.png',
             '/assets/quick-pair/art/offers.png',
         })
+        public_files.update({
+            '/assets/quick-pair/art/offer-character.png',
+        })
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
