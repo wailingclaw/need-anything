@@ -1,0 +1,113 @@
+// Plain browser script. Mount in a dedicated empty section above the app's shared navigation.
+function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
+  const ask = mode === 'ask'
+  if (!ask && mode !== 'offers') throw new Error('Expected ask or offers')
+  const t = options.translate || (text => text)
+  const src = new URL(mode+'.png', new URL(assets, document.baseURI)).href
+  // The original raster is an art atlas. Only the specified illustration regions render.
+  function sprite(box, clip = 'none') {
+    return `<svg aria-hidden="true" viewBox="${box}" overflow="hidden"><image width="1086" height="1448" href="${src}" style="clip-path:${clip}"/></svg>`
+  }
+  const hero = ask ? sprite('0 0 1086 547','polygon(0px 166px,600px 166px,600px 108px,1086px 108px,1086px 547px,0px 547px)') : ''
+  root.classList.add('wnq')
+  root.innerHTML = `<header class="${ask?'ask-head':'offers-head'}"><div class="brand">WutNeed?</div><h1></h1>${hero}<div class="tools"></div></header><div class="body"></div>`
+  root.querySelector('h1').textContent = t(ask?'Quick Ask':'Quick Offers')
+  const tools = root.querySelector('.tools')
+  function button(label, run, markup) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.setAttribute('aria-label',label)
+    b.innerHTML = markup
+    b.onclick = run
+    return b
+  }
+  if (options.headerActions) tools.append(options.headerActions)
+  else {
+    const bell = button(t('Notifications'),()=>handlers.action('Notifications'),sprite(ask?'860 29 70 64':'870 33 66 60','polygon(0px 0px,907px 0px,907px 37px,941px 65px,941px 100px,0px 100px)'))
+    const badge = document.createElement('small')
+    badge.hidden = true
+    bell.append(badge)
+    tools.append(bell,button(t('Profile'),()=>handlers.action('Profile'),sprite('962 12 88 86')))
+    setCount(options.unread)
+  }
+  function setCount(n) {
+    const badge = tools.querySelector(':scope > button > small')
+    if (options.headerActions || !badge) return
+    badge.hidden = !(n>0)
+    badge.textContent = n>99?'99+':String(n||0)
+    badge.parentNode.setAttribute('aria-label', t('Notifications')+(n>0?' ('+badge.textContent+')':''))
+  }
+  const body = root.querySelector('.body')
+  if (!ask) {
+    body.classList.add('grid')
+    const entries = [
+      ['groceries','Groceries',304], ['food','Food & Drinks',469],
+      ['shopping','Shopping',637], ['errands','Errands',805], ['other','Something Else',975]
+    ]
+    for (const [key,label,y] of entries) {
+      const b = button(t(label),()=>handlers.offer(key),sprite('66 '+y+' 124 114'))
+      b.className='category'
+      b.dataset.category=key
+      b.append(document.createTextNode(t(label)))
+      body.append(b)
+    }
+    body.insertAdjacentHTML('beforeend',sprite('699 342 361 451'))
+    body.lastElementChild.classList.add('courier')
+    return {setCount}
+  }
+  const path = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`
+  body.innerHTML = `<div class="to">${sprite('53 569 86 86')}</div><textarea></textarea><button type="button" class="send" disabled>${path('M2 9L22 2 15 22 10 14 2 9ZM10 14L22 2M10 14V20L13 17')}</button><span role="status" hidden></span>`
+  const row=body.firstChild, field=body.querySelector('textarea'), send=body.querySelector('.send'), status=body.lastChild
+  const add=button(t('Add people or groups'),()=>handlers.pick([...recipients],setRecipients),path('M11 2a10 10 0 1 0 .01 0M6 16q3-5 6 0M9 8a1.6 1.6 0 1 0 .01 0M14 12h5m-2.5-2.5v5'))
+  add.className='add'
+  row.append(t('To'),add)
+  field.placeholder=t('What do you need?')
+  field.setAttribute('aria-label',field.placeholder)
+  send.append(t('Send Request'))
+  let recipients=[], busy=false
+  function update(){
+    send.disabled=busy||!recipients.length||!field.value.trim()
+    row.querySelectorAll('button').forEach(b=>b.disabled=busy)
+  }
+  function setRecipients(items){
+    if(busy)return
+    recipients=[...new Map(items.map(x=>[JSON.stringify([x.kind,x.id]),x])).values()]
+    row.querySelectorAll('.chip').forEach(el=>el.remove())
+    recipients.forEach((item,i)=>{
+      const b=button(t('Remove')+' '+item.name,()=>setRecipients(recipients.filter((_,j)=>j!==i)),'')
+      b.className='chip'
+      b.textContent=item.name+' ×'
+      row.insertBefore(b,add)
+    })
+    update()
+  }
+  field.oninput=()=>{status.hidden=true;update()}
+  send.onclick=async()=>{
+    if(send.disabled||busy)return
+    busy=true
+    update()
+    field.readOnly=true
+    status.hidden=true
+    try {
+      const result=await handlers.send({recipients:[...recipients],message:field.value.trim()})
+      if(result===false||result?.ok===false) throw new Error('Send failed')
+      field.value=''
+      status.textContent=t('Sent')
+    } catch (error) {
+      status.textContent=error?.message||t('Could not send. Please try again.')
+    } finally {
+      status.hidden=false
+      busy=false
+      field.readOnly=false
+      update()
+    }
+  }
+  setRecipients(options.recipients||[])
+  function reset(){
+    if(busy)return
+    field.value=''
+    status.hidden=true
+    setRecipients([])
+  }
+  return {setRecipients,setCount,reset}
+}

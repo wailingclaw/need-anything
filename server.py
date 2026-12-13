@@ -2518,6 +2518,14 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/quick-request-recipient.png',
             '/assets/quick-request-sender.png',
         })
+        public_files.update({
+            '/assets/quick-pair/quick.css',
+            '/assets/quick-pair/quick.js',
+            '/assets/quick-pair/integration.css',
+            '/assets/quick-pair/integration.js',
+            '/assets/quick-pair/art/ask.png',
+            '/assets/quick-pair/art/offers.png',
+        })
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
