@@ -1,0 +1,66 @@
+#notificationDialog#notificationDialog#notificationDialog:not([data-na-view=inbox]) :is(.wu-top,.wu-head,.wu-tabs,.wu-menu,.wu-foot,.wu-undo),
+#notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox] :is(.people-heading,#notificationSummary,#notificationSummary+.row,[hidden]){display:none!important}
+#notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox]{
+  position:fixed!important;inset:0!important;margin:auto!important;width:100%!important;max-width:none!important;
+  max-height:100dvh!important;height:100dvh!important;border:0!important;border-radius:0!important;background:#000!important;
+  padding:0 5vw!important;color:#fafafa!important;overflow:auto;box-sizing:border-box;
+  --app-text:#fafafa;--app-muted:#c7c3cb;--app-surface:#18171a
+}
+#notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox]>.stack{max-width:560px;margin:auto;min-height:100%;display:flex;flex-direction:column;gap:0}
+#notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox] button{background:none!important;border:0!important;box-shadow:none!important;color:inherit!important;padding:6px 10px!important;min-height:44px;min-width:40px;font:600 1rem Outfit,sans-serif}
+#notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox] button:focus-visible{outline:2px solid #d1b1ff!important}
+#notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox] :is(button.wu-primary,.notification-actions button:first-child,.wn-note-connection-actions button:first-child){background:#ceaffb!important;color:#120f16!important;border-radius:32px!important;padding-inline:18px!important}
+.wu-head,.wu-top,.wu-tabs,.wu-foot,.wu-composer,.wu-undo{display:flex;align-items:center;gap:8px}
+.wu-top{padding:calc(env(safe-area-inset-top) + 10px) 0 15px;font:700 22px 'Space Grotesk',sans-serif}
+.wu-top strong,.wu-head h2{margin:0 auto 0 0!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-top button{position:relative;padding:3px!important;width:44px}
+#notificationDialog#notificationDialog#notificationDialog .wu-top button:first-of-type{border:1px solid #e2bb6a!important;box-shadow:0 0 14px #f5bc6133!important;border-radius:50%}
+.wu-top img{max-width:34px;max-height:34px}
+.wu-top span:not(.hide){position:absolute;right:-5px;top:-4px;background:#171411;border:1px solid #f8ca6e;border-radius:20px;padding:2px 6px;font-size:12px}
+#notificationDialog#notificationDialog#notificationDialog .wu-head button{font-size:27px;padding:0!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-head h2{font:bold 1.7rem 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
+.wu-tabs{justify-content:space-around;border-bottom:1px solid #555;margin:6px 0 12px}
+#notificationDialog#notificationDialog#notificationDialog .wu-tabs button{padding:6px 2px!important;border-radius:0!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-tabs button[aria-pressed=true]{box-shadow:inset 0 -4px #c8afff!important}
+#notificationDialog#notificationDialog#notificationDialog #notificationItems .wu-row{border:0!important;border-bottom:1px solid #39383d!important;background:none!important;box-shadow:none!important;border-radius:0;padding:14px 0;overflow-wrap:anywhere}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .notification-person{display:flex;align-items:flex-start;gap:10px}
+.wu-row .notification-person>div:nth-child(2){flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.wu-row .notification-person :is(p,.wu-link){grid-column:1/-1;line-height:1.35;margin:5px 0}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .wu-link{text-align:left!important;padding:0!important;font-weight:400;white-space:normal;overflow-wrap:anywhere}
+.wu-row .notification-person small:first-of-type{grid-area:1/2;font-size:12px;color:#bbb}
+.wu-row.unread small:first-of-type:after{content:'●';color:#cdabff;margin-left:6px}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .notification-actions{display:flex;flex-wrap:wrap;margin:6px 0 0 40px;gap:4px}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .notification-actions button{font-size:.9rem;width:auto}
+.wu-empty{display:grid;justify-items:center;text-align:center;padding:4vh 0}
+.wu-empty img{width:min(85%,38vh);max-width:100%;margin-bottom:16px}
+.wu-empty strong{font-size:1.35rem}
+.wu-empty p{margin:5px}
+.wu-foot{margin-top:auto;border-top:1px solid #555;gap:0;padding:12px 0 calc(14px + env(safe-area-inset-bottom))}
+#notificationDialog#notificationDialog#notificationDialog .wu-foot button{display:grid;justify-items:center;flex:1;gap:5px;align-self:start;font-size:clamp(10px,2.8vw,15px);padding:0!important}
+.wu-foot img{width:34px}
+.wu-history{display:flex;flex-direction:column;gap:12px;padding:24px 0}
+.wu-history p{padding:13px 18px;border-radius:19px;max-width:83%;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.wu-mine{align-self:flex-end;background:#d1b4fe;color:#17141b}
+.wu-theirs{align-self:flex-start;background:#252427;color:white}
+.wu-composer{position:sticky;bottom:0;padding:12px 0;background:#000}
+.wu-composer textarea{flex:1;min-width:0;border-radius:22px;padding:12px;font-size:16px}
+.wu-menu,.wu-undo:not(:empty){background:#202024;border-radius:16px;padding:8px}
+#notificationDialog#notificationDialog#notificationDialog .notification-actions :is(button,.wn-note-connection-actions){width:auto!important;flex:0 1 auto!important}
+#notificationDialog#notificationDialog#notificationDialog .wn-note-connection-actions{display:flex!important;flex-wrap:wrap}
+#notificationDialog#notificationDialog#notificationDialog .notification-actions:empty{display:none}
+#notificationDialog#notificationDialog#notificationDialog .wu-foot button{width:20%!important;min-width:0!important}
+#notificationDialog .wu-row .notification-person strong{color:white}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .notification-actions{display:flex!important;flex-flow:row wrap!important;gap:6px!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .notification-actions:empty{display:none!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .notification-actions button{justify-content:center!important;text-align:center!important;min-width:0!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-row{gap:0!important;padding:12px 0!important}
+#notificationDialog#notificationDialog#notificationDialog .wu-row .wu-link{margin:0!important}
+.wu-foot{position:sticky;bottom:0;background:black;z-index:1}
+.wu-composer{position:static}
+.wu-top button:last-child span{position:static}
+#notificationDialog[data-na-view=settings] #notificationItems{display:none!important}
+#notificationDialog .wu-menu label{display:flex;gap:10px;align-items:center;padding:6px}
+#notificationDialog .wu-menu input[type=checkbox]{width:22px;height:22px}
+#notificationDialog .wu-menu input[type=time]{min-width:0;flex:1}
+.wu-tabs button,.wu-foot button,.wu-row button{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:360px){.wu-tabs,.wu-head{gap:0}.wu-row .notification-person{gap:5px}.wu-row .notification-person strong{overflow-wrap:anywhere}}
