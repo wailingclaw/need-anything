@@ -58,6 +58,15 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     courier.append(mascot)
     courier.setAttribute('aria-hidden','true')
     body.append(courier)
+    function relabel(){
+      root.querySelector('h1').textContent=t('Quick Offers')
+      root.querySelector('.tagline').textContent=t('Thoughtfulness in motion.')
+      for(const [k,v] of entries){
+        const button=root.querySelector('[data-category="'+k+'"]')
+        button.lastChild.textContent=t(v);button.setAttribute('aria-label',t(v))
+      }
+    }
+    new MutationObserver(relabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
     return {setCount}
   }
 
@@ -74,6 +83,15 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     }),
     send:async draft=>(await handlers.send(draft))?.ok===true
   })
+  function relabel(){
+    const es=document.documentElement.lang.startsWith('es')
+    root.querySelector('h1').textContent=t('Quick Ask')
+    view.relabel({choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Request'),
+      remove:t('Remove'),sent:t('Sent'),to:es?'Para':'To',add:es?'Añadir personas o grupos':'Add people or groups',
+      sending:es?'Enviando…':'Sending…',failed:es?'Revisa Enviados antes de volver a intentarlo.':'Check Sent before trying again.',
+      pickError:es?'No se pudieron abrir los destinatarios.':'Could not open recipients.'})
+  }
+  new MutationObserver(relabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
   return {setCount,update:view.update,reset:view.reset}
 
 // Mount the reclining artwork and composer together in one empty slot below the existing heading.
@@ -187,7 +205,12 @@ function mountQuickAsk(slot, options) {
     if (width !== e.contentRect.width) {width = e.contentRect.width; fit();}
   });
   observer.observe(input);
-  return {snapshot, update, reset(){
+  return {snapshot, update, relabel(labels){
+    Object.assign(t,labels);
+    input.placeholder=t.question;input.setAttribute('aria-label',t.question);
+    plus.setAttribute('aria-label',t.add);choose.setAttribute('aria-label',t.choose);
+    render(recipients.slice());
+  },reset(){
     if(pending==='send')return;
     input.value='';render([]);status.textContent='';fit();
   },destroy(){disposed = true; observer.disconnect(); root.remove(); slot.classList.remove('wnqa-stack');}};

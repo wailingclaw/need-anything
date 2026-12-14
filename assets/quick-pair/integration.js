@@ -47,12 +47,12 @@
     return rows
   }
 
-  function chooseRecipients(current,commit){
+  function chooseRecipients(current,commit,offerRows=null){
     const dialog=picker(),list=dialog.querySelector('.wnqp-list')
     const chosen=new Map(current.map(item=>[item.kind+':'+item.id,item]))
     list.replaceChildren()
-    const rows=availableRecipients()
-    if(!rows.length){const empty=document.createElement('p');empty.className='wnqp-empty';empty.textContent='No people or groups are available yet.';list.append(empty)}
+    const rows=offerRows||availableRecipients()
+    if(!rows.length){const empty=document.createElement('p');empty.className='wnqp-empty';empty.textContent=document.documentElement.lang.startsWith('es')?'Aún no hay personas ni grupos disponibles.':'No people or groups are available yet.';list.append(empty)}
     for(const kind of ['person','group']){
       const matching=rows.filter(item=>item.kind===kind)
       if(!matching.length)continue
@@ -68,7 +68,8 @@
       }
     }
     dialog.querySelector('h2').textContent=translate('Send to')
-    dialog.querySelector('.wnqp-help').textContent=translate('Select the people or groups who should receive this request.')
+    const hint=dialog.querySelector('.wnqp-help')
+    hint.textContent=offerRows?translate('Choose people or groups'):translate('Select the people or groups who should receive this request.')
     const search=dialog.querySelector('.wnqp-search')
     search.value='';search.placeholder=translate('Search people and groups')
     search.setAttribute('aria-label',search.placeholder)
@@ -76,7 +77,13 @@
     dialog.querySelector('.wnqp-cancel').textContent=translate('Cancel')
     dialog.querySelector('.wnqp-confirm').textContent=translate('Done')
     dialog.querySelector('.wnqp-cancel').onclick=()=>dialog.close('cancel')
-    dialog.querySelector('.wnqp-confirm').onclick=()=>{commit([...chosen.values()]);dialog.close('done')}
+    dialog.querySelector('.wnqp-confirm').onclick=()=>{
+      const items=[...chosen.values()]
+      if(items.filter(x=>x.kind==='person').length>20||items.filter(x=>x.kind==='group').length>5){
+        hint.textContent=document.documentElement.lang.startsWith('es')?'Hasta 20 personas y 5 grupos.':'Choose up to 20 people and 5 groups.';return
+      }
+      if(commit(items)!==false)dialog.close('done')
+    }
     dialog.showModal()
   }
 
@@ -149,15 +156,22 @@
     label.append(copy)
     form.prepend(fold)
     fold.append(label,picker)
+    label.onclick=e=>{
+      if(typeof window.wnOfferPeople!=='function')return
+      e.preventDefault()
+      window.wnOfferPeople(chooseRecipients)
+    }
+    by('qaDialog').addEventListener('close',()=>by('wnQuickPairPicker')?.close())
     fold.after(form.querySelector(".qa-preview"))
     const sync=()=>{
       fold.hidden=picker.hidden
       if(form.hidden)fold.open=false
-      const n=[...picker.querySelectorAll('.wn-ref-count')].reduce((sum,node)=>sum+Number(node.textContent||0),0)
-      copy.textContent=translate('Choose people or groups')+(n?' ('+n+')':'')
+      const selected=[...picker.querySelectorAll('button[data-id][aria-pressed=true]')]
+      const n=selected.length
+      copy.textContent=n===1?(selected[0].querySelector('.qa-person-label,.wn-group-name')||selected[0]).textContent:translate('Choose people or groups')+(n?' ('+n+')':'')
     }
     const watch=new MutationObserver(sync)
-    watch.observe(picker,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']})
+    watch.observe(picker,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-pressed']})
     watch.observe(form,{attributes:true,attributeFilter:['hidden']})
     watch.observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
     sync()

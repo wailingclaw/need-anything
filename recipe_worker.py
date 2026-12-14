@@ -178,86 +178,22 @@ def wn_recipe_text(raw,limit):
     return value
 
 
-# Conservative ingredient-name normalization. Never invent an ingredient or
-# remove an unknown descriptor. Common English and Spanish measurement/preparation vocabulary.
-_WN_FRACTIONS = '¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞'
-_WN_NUM = rf'(?:\d+\s+\d+\s*[/⁄]\s*\d+|\d+\s*[{_WN_FRACTIONS}]|\d+\s*[/⁄]\s*\d+|\d+(?:[.,]\d+)?|[{_WN_FRACTIONS}])'
-_WN_AMOUNT = rf'{_WN_NUM}(?:\s*(?:[-–—]|\bto\b)\s*{_WN_NUM})?'
-_WN_UNIT = r'(?:fluid\s+ounces?|fl\.?\s*oz\.?|tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|kilograms?|grams?|kg|g|milliliters?|millilitres?|ml|liters?|litres?|l|pinch(?:es)?|dash(?:es)?|handfuls?|cloves?|sprigs?|stalks?|slices?|heads?|bunch(?:es)?|cans?|jars?|bottles?|packages?|packets?|bags?|boxes?|sticks?|loaves?|loaf|tazas?|cucharadas?|cucharaditas?|gramos?|kilogramos?|litros?|mililitros?|dientes?|latas?|paquetes?|pizcas?)'
-_WN_PREP = r'(?:(?:(?:finely|roughly|coarsely|thinly|thickly|freshly|lightly|well|very)\s+)*(?:chopped|diced|minced|sliced|grated|shredded|melted|softened|beaten|whisked|crushed|peeled|seeded|deseeded|cored|trimmed|rinsed|drained|washed|halved|quartered|cubed|crumbled|sifted|packed|divided|room temperature|at room temperature|broken into (?:small |bite[- ]size[d]? )?pieces|cut into (?:small |bite[- ]size[d]? )?(?:pieces|cubes|chunks|strips)|to taste|as needed|for serving|for garnish|optional|picad[oa]s?|trocead[oa]s?|cortad[oa]s?|derretid[oa]s?|pelad[oa]s?|al gusto))'
-_WN_PACK = rf'(?:\(\s*{_WN_AMOUNT}\s*(?:[- ]\s*)?{_WN_UNIT}\s*\)|{_WN_AMOUNT}\s*[- ]\s*(?:oz\.?|ounces?|g|grams?|ml|lbs?\.?|pounds?))'
-
-
-def wn_recipe_note(note):
-    """Recognize recipe instructions, empty notes, quantities and substitutions.
-    Unknown qualifiers (e.g. gluten-free, fire-roasted) remain visible."""
-    note=note.strip(' ,;.:')
-    if not note:return True
-    if wn_re.match(r'^(?:or|o|alternatively|substitute(?: with)?)\s+\S',note,wn_re.I):return True
-    if wn_re.fullmatch(rf'{_WN_AMOUNT}\s*(?:[- ]\s*)?{_WN_UNIT}',note,wn_re.I):return True
-    return bool(wn_re.fullmatch(rf'{_WN_PREP}(?:\s*[,;]\s*{_WN_PREP})*',note,wn_re.I))
-
-
-def wn_recipe_parentheses(text):
-    # Process innermost balanced notes first. Bounded by validated input length.
-    # Do not discard an unknown qualifier or an entire parenthesized ingredient.
-    for _ in range(len(text)):
-        updated=wn_re.sub(r'\(([^()]*)\)',lambda m:'' if wn_recipe_note(m[1]) else m[0],text)
-        if updated==text:break
-        text=updated
-    return ' '.join(text.split()).strip(' ,;')
-
-
-def wn_recipe_clean(raw):
-    original=wn_recipe_text(raw,WN_RECIPE_RAW_LIMIT)
-    s=original
-    # Leading counts, including mixed fractions, ranges and compact units.
-    # A number that is part of a product name (2%, 00 flour, 5-spice) stays.
-    m=wn_re.match(rf'^(?:(?:about|approximately|approx\.?|scant|heaping|heaped|level)\s+)?{_WN_AMOUNT}(?=\s|$|(?:{_WN_UNIT})(?=\s|$))',s,wn_re.I)
-    if m and not wn_re.match(r'^0\d',s):
-        tail=s[m.end():].strip()
-        if tail and not wn_re.match(r'^(?:%|[-–—]|spice\b|up\b)',tail,wn_re.I):
-            tail=wn_re.sub(rf'^{_WN_PACK}\s*', '',tail,flags=wn_re.I)
-            # Keep a unit if it is the only remaining word; never make an empty item.
-            candidate=wn_re.sub(rf'^{_WN_UNIT}(?=\s|$)\s*(?:(?:of|de)\s+)?','',tail,flags=wn_re.I)
-            if candidate:tail=candidate
-            tail=wn_re.sub(r'^(?:(?:of|de)\s+|(?:small|medium|large|extra[- ]large)\s+)', '',tail,flags=wn_re.I)
-            if tail:s=tail
-    s=wn_re.sub(r'^(?:a\s+)?(?:pinch|dash|handful)\s+of\s+(?=\S)', '',s,flags=wn_re.I)
-    # Remove nested notes, including malformed comma prefixes from recipe markup.
-    cleaned=wn_recipe_parentheses(s)
-    if cleaned:s=cleaned
-    # Explicit trailing substitution; keep the first choice, not a second item.
-    # Only operate on a top-level comma (unknown parenthetical qualifiers stay).
-    if '(' not in s and ')' not in s:
-        s=wn_re.sub(r'[,;]\s*(?:or|alternatively)\s+\S.*$', '',s,flags=wn_re.I)
-    s=wn_re.sub(r'^recipe\s+(?=homemade\s+marinara sauce\b)', '',s,flags=wn_re.I)
-    s=wn_re.sub(r'^homemade\s+(?=marinara sauce\b)', '',s,flags=wn_re.I)
-    for _ in range(8):
-        t=wn_re.sub(rf'(?:\s*[,;]\s*|\s+)(?:{_WN_PREP})\s*[.,;]?$', '',s,flags=wn_re.I).strip(' ,;')
-        if not t or t==s:break
-        s=t
-    # A few unambiguous leading prep modifiers; keep product forms such as
-    # ground beef, crushed tomatoes, powdered sugar and shredded cheese.
-    s=wn_re.sub(r'^freshly ground (?=(?:black|white|pink|mixed) pepper\b|pepper\b)', '',s,flags=wn_re.I)
-    s=wn_re.sub(r'^freshly grated (?=parmesan(?: cheese)?\b)', '',s,flags=wn_re.I)
-    s=wn_re.sub(r'^(fresh spinach) leaves$', r'\1',s,flags=wn_re.I)
-    s=wn_re.sub(r'^(?:(?:finely|roughly|coarsely)\s+)?(?:chopped|minced|diced|sliced)\s+(?=(?:garlic|(?:red |yellow |white |green )?onions?|carrots?|celery|parsley|cilantro|basil|walnuts?|pecans?|almonds?)\b)', '',s,flags=wn_re.I)
-    return wn_recipe_text(s or original,100)
-
-
+# Keep source quantities, units, qualifiers and repeated ingredients.
+# The parent allows 40 strings of 100 characters. Reassemble long rows for
+# editing in the preview. Never save a shortened line without review.
 def wn_recipe_clean_items(items):
-    # Exact case-insensitive duplicates only; don't merge distinct products.
-    result=[];seen=set()
-    for i,raw in enumerate(items):
-        name=wn_recipe_clean(raw);key=name.casefold()
-        pair=wn_re.fullmatch(r'salt\s*(?:and|&)\s*(?:freshly ground\s+)?((?:(?:black|white|pink|mixed)\s+)?pepper)',name,wn_re.I)
-        # Preserve the 40-item API limit, accounting for all remaining inputs.
-        names=['salt',pair[1]] if pair and len(result)+len(items)-i<40 else [name]
-        for name in names:
-            key=name.casefold()
-            if key not in seen:result.append(name);seen.add(key)
-    return result
+    rows=[]
+    for raw in items:
+        line=wn_recipe_text(raw,WN_RECIPE_RAW_LIMIT)
+        if len(line)<=100 and not line.startswith("⟦wn:"):
+            rows.append(line)
+        else:
+            parts=[line[i:i+80] for i in range(0,len(line),80)]
+            for i,part in enumerate(parts,1):
+                rows.append(f"⟦wn:{i}/{len(parts)}⟧{part}⟦/⟧")
+    if len(rows)>40:raise ValueError("Ingredient needs manual review")
+    return rows
+
 
 def wn_recipe_extract(page):
     parser=WnRecipeMarkup();parser.feed(page);parser.close()
@@ -280,7 +216,7 @@ def wn_recipe_extract(page):
         for r in found:
             ingredients=r.get('recipeIngredient')
             if not isinstance(ingredients,list) or not 1<=len(ingredients)<=40:continue
-            try:result={'name':wn_recipe_text(r.get('name'),160)[:60], 'items':wn_recipe_clean_items([wn_recipe_text(x,WN_RECIPE_RAW_LIMIT) for x in ingredients])}
+            try:result={'name':wn_recipe_text(r.get('name'),160)[:60], 'items':wn_recipe_clean_items(ingredients)}
             except ValueError:continue
             if result not in results:results.append(result)
         return results
