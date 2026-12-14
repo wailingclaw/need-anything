@@ -422,9 +422,14 @@ def verify_identity_password(password_hash, password):
         IDENTITY_HASH_SLOTS.release()
 PERSONAL_ART_IDS = frozenset(['personal/antlers', 'personal/artist', 'personal/bee', 'personal/books', 'personal/butterfly', 'personal/cactus', 'personal/chef', 'personal/coffee', 'personal/compass', 'personal/crystal', 'personal/dragonfly', 'personal/explorer', 'personal/fox', 'personal/galaxy', 'personal/gamer', 'personal/heart', 'personal/linked-hearts', 'personal/lotus', 'personal/maker', 'personal/moon-stars', 'personal/mountains', 'personal/music', 'personal/paw-print', 'personal/photography', 'personal/plant-lover', 'personal/rainbow', 'personal/sunflower', 'personal/sweet-treat', 'personal/turtle', 'personal/wave'])
 BOUNCE_LIMITS = (5, 15, 30, 50, 75, 100, 150, 200, 300, 500, 1000, 5000)
-BOUNCE_BADGES = frozenset(f'wb/{i}' for i in range(14))
+GESTURES = ('amore', 'aura', 'glacier', 'lumen', 'reign', 'orion', 'drift', 'evergreen', 'vesper', 'legacy', 'solstice', 'aureus')
+BOUNCE_BADGES = frozenset(f'wb/{i}' for i in range(27))
 
 def bounce_unlocked(row, index):
+    if index == 26:
+        return True
+    if 14 <= index < 26:
+        return GESTURES[index-14] in (row.get('gesture_awards') or {})
     if index in (12, 13):
         return row['bounce_secret']
     return row['bounce_total'] >= BOUNCE_LIMITS[index]
@@ -434,7 +439,7 @@ GROUP_ART_IDS = frozenset(['group-beach-life', 'group-books', 'group-care-suppor
 def valid_art(value, allowed):
     return value is None or (isinstance(value, str) and value in allowed)
 
-def public_identity(row):
+def public_identity(row, *, own=False):
     # Preserve stored legacy choices without serving the retired collection.
     retired = row['emblem_collection'] == 'artwork'
     return {
@@ -445,7 +450,7 @@ def public_identity(row):
         'emblemColor': 'sand' if retired else row['emblem_color'],
         'emblemCollection': 'nature' if retired else row['emblem_collection'],
         'personalArt': row.get('personal_art') if row.get('personal_art') in PERSONAL_ART_IDS | BOUNCE_BADGES else None,
-        **({'bounce': {'total': row['bounce_total'], 'secret': row['bounce_secret'], 'home': row['bounce_home']}} if 'bounce_total' in row else {})
+        **({'bounce': {'total': row['bounce_total'], 'secret': row['bounce_secret'], 'home': row['bounce_home'], 'awards': row.get('gesture_awards') or {}}} if own and 'bounce_total' in row else {})
     }
 
 # Private identity rate limiting
@@ -595,7 +600,7 @@ def register_identity(username, display_name, password, discoverable=True):
         )
 
     return {
-        'identity': public_identity(identity),
+        'identity': public_identity(identity, own=True),
         'recoveryKey': recovery_key,
         'sessionToken': raw_token
     }
@@ -654,7 +659,7 @@ def authenticate_identity(username, password):
         )
 
     return {
-        'identity': public_identity(current),
+        'identity': public_identity(current, own=True),
         'sessionToken': raw_token
     }
 # Private identity recovery
@@ -770,7 +775,7 @@ def recover_identity(username, recovery_key, new_password):
         )
 
     return {
-        'identity': public_identity(updated),
+        'identity': public_identity(updated, own=True),
         'recoveryKey': new_recovery_key,
         'sessionToken': raw_token
     }
@@ -779,8 +784,7 @@ def recover_identity(username, recovery_key, new_password):
 
 def update_identity_profile(raw_token, data):
     fields = set(data)
-    if fields in ({'accountId', 'personalArt'}, {'accountId', 'homeSkin'},
-                  {'accountId', 'brickMilestone', 'hiddenChallenge'}):
+    if fields in ({'accountId', 'personalArt'}, {'accountId', 'homeSkin'}):
         with connect() as db:
             identity = find_identity_session(db, raw_token)
             if identity is None or str(identity['id']) != data['accountId']:
@@ -789,17 +793,12 @@ def update_identity_profile(raw_token, data):
                              (identity['id'],)).fetchone()
             if row is None or lock_identity_session(db, raw_token, row['id']) is None:
                 return None
-            if 'brickMilestone' in data:
-                total, secret = data['brickMilestone'], data['hiddenChallenge']
-                if type(total) is not int or not 0 <= total <= 5000 or type(secret) is not bool:
-                    raise ValueError('Invalid game progress')
-                sql = 'bounce_total=greatest(bounce_total,%s), bounce_secret=(bounce_secret OR %s)'
-                args = (total, secret)
-            elif 'homeSkin' in data:
+            if 'homeSkin' in data:
                 skin = data['homeSkin']
-                if skin not in ('original', 'eclipse', 'parallax'):
+                if skin not in ('original', 'eclipse', 'parallax', *GESTURES):
                     raise ValueError('Unknown Home character')
-                if skin != 'original' and not bounce_unlocked(row, 10 if skin == 'eclipse' else 13):
+                index = 14 + GESTURES.index(skin) if skin in GESTURES else {'original':26, 'eclipse':10, 'parallax':13}[skin]
+                if not bounce_unlocked(row, index):
                     raise ValueError('Home character is locked')
                 sql, args = 'bounce_home=%s', (skin,)
             else:
@@ -812,7 +811,7 @@ def update_identity_profile(raw_token, data):
             updated = db.execute('UPDATE public.identities SET ' + sql +
                                  ', updated_at=NOW() WHERE id=%s RETURNING *',
                                  (*args, row['id'])).fetchone()
-        return {'identity': public_identity(updated)}
+        return {'identity': public_identity(updated, own=True)}
 
     # An emblem-only update cannot overwrite privacy or legacy settings.
     if set(data) == {'personalArt'}:
@@ -827,7 +826,7 @@ def update_identity_profile(raw_token, data):
             if current is None or lock_identity_session(db, raw_token, identity['id']) is None:
                 return None
             updated = db.execute('UPDATE public.identities SET personal_art=%s, updated_at=NOW() WHERE id=%s RETURNING *', (choice, identity['id'])).fetchone()
-        return {'identity': public_identity(updated), 'metallicUnlocked': True,
+        return {'identity': public_identity(updated, own=True), 'metallicUnlocked': True,
                 'discoverable': updated['discoverable'], 'allowRequests': updated['allow_requests']}
     # Privacy-only update cannot overwrite an emblem or other profile fields.
     if set(data) == {'discoverable', 'allowRequests'}:
@@ -842,7 +841,7 @@ def update_identity_profile(raw_token, data):
             if current is None or lock_identity_session(db, raw_token, identity['id']) is None:
                 return None
             updated = db.execute('UPDATE public.identities SET discoverable=%s, allow_requests=%s, updated_at=NOW() WHERE id=%s RETURNING *', (discoverable, allow_requests, identity['id'])).fetchone()
-        return {'identity': public_identity(updated), 'metallicUnlocked': True,
+        return {'identity': public_identity(updated, own=True), 'metallicUnlocked': True,
                 'discoverable': updated['discoverable'], 'allowRequests': updated['allow_requests']}
     # Public identity is the authenticated username, not a client-supplied name.
     emblem = data.get('emblem')
@@ -936,7 +935,7 @@ def update_identity_profile(raw_token, data):
         ).fetchone()
 
     return {
-        'identity': public_identity(updated),
+        'identity': public_identity(updated, own=True),
         'metallicUnlocked': True,
         'discoverable': updated['discoverable'],
         'allowRequests': updated['allow_requests']
@@ -1089,7 +1088,7 @@ def find_identity_session(db, raw_token):
             i.display_name,
             i.emblem,
             i.emblem_color,
-            i.emblem_collection, i.personal_art, i.bounce_total, i.bounce_secret, i.bounce_home,
+            i.emblem_collection, i.personal_art, i.bounce_total, i.bounce_secret, i.bounce_home, i.gesture_awards,
             i.metallic_unlocked,
             i.discoverable,
             i.allow_requests,
@@ -2325,7 +2324,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
 
                 return self.reply(200, {
-                    'identity': public_identity(identity),
+                    'identity': public_identity(identity, own=True),
                     'metallicUnlocked': True,
                     'discoverable': identity['discoverable'],
                     'allowRequests': identity['allow_requests']
@@ -2574,6 +2573,9 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/quick-pair/art/offer-character.png',
             '/assets/wutsnew.js','/assets/wutsnew.css','/assets/envelope-surfer.png',
         })
+        public_files.update({'/assets/wutbounce/worlds.png','/assets/wutbounce/gamekeeper.png'})
+        public_files.add('/assets/wutbounce/gallery.css')
+        public_files.update('/assets/wutbounce/' + name + '.webp' for name in GESTURES)
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
 
@@ -2602,6 +2604,49 @@ class Handler(SimpleHTTPRequestHandler):
                         'error': 'Too many requests. Try again shortly.'
                     })
 
+
+                if u.path == '/api/identity/bounce':
+                    import bounce_replay
+                    data=self.read_identity_json()
+                    with connect() as db:
+                        user=self.current_identity(db)
+                        if not user or str(user['id'])!=data.get('accountId'):
+                            return self.reply(401,{'error':'Sign in again'})
+                        try:
+                            result=bounce_replay.request(db,user['id'],data)
+                        except ValueError:
+                            db.rollback()
+                            return self.reply(400,{'error':'Invalid game input'})
+                    return self.reply(200,result)
+
+                if u.path == '/api/identity/gestures':
+                    data = self.read_identity_json()
+                    if not isinstance(data, dict) or set(data) - {'accountId', 'seen'}:
+                        return self.reply(400, {'error':'Invalid discovery request'})
+                    seen = data.get('seen')
+                    if seen is not None and seen not in GESTURES:
+                        return self.reply(400, {'error':'Unknown Gesture'})
+                    with connect() as db:
+                        user = self.current_identity(db)
+                        if not user or str(user['id']) != data.get('accountId'):
+                            return self.reply(401, {'error':'Sign in again'})
+                        uid = user['id']
+                        db.execute('SELECT public.wn_gesture_refresh(%s)', (uid,))
+                        if seen:
+                            db.execute("""UPDATE public.identities SET gesture_seen=gesture_seen||jsonb_build_object(%s::text,true)
+                              WHERE id=%s AND gesture_awards ? %s""",(seen,uid,seen))
+                        record = db.execute("""SELECT gesture_awards,gesture_seen,gesture_member,gesture_fragments
+                            FROM public.identities WHERE id=%s""",(uid,)).fetchone()
+                        pending = [k for k in GESTURES if k in record['gesture_awards'] and k not in record['gesture_seen']]
+                        shares = {}
+                        if pending:
+                            stats = db.execute("""SELECT key AS name, count(*) AS owners,
+                                (SELECT count(*) FROM public.identities) AS population
+                                FROM public.identities CROSS JOIN LATERAL jsonb_object_keys(gesture_awards) AS t(key)
+                                GROUP BY key""").fetchall()
+                            shares = {r['name']:round(100*r['owners']/r['population'],1) for r in stats if r['name'] in pending}
+                    return self.reply(200,dict(awards=record['gesture_awards'],pending=pending,shares=shares,
+                        edition=record['gesture_member'] if record['gesture_member']<=1000 else None,fragments=record['gesture_fragments']))
 
                 if u.path in tuple('/api/identity/account-push/'+a for a in ('status','enable','disable','language','test')):
                     return account_push_api(self,u.path.rsplit('/',1)[-1])
@@ -5487,6 +5532,11 @@ class Handler(SimpleHTTPRequestHandler):
 
                         if actor and managed and (changed_items or action in ('start','lastCall','done')):
                             wutsnew.record(db,lid,actor['id'],action if action in ('start','lastCall','done') else 'changes',(obj.get('shopping') or {}).get('id'))
+                        if actor and managed and action=='done':
+                            db.execute('''UPDATE public.identities SET gesture_trips=least(10,gesture_trips+1)
+                                WHERE id=%s AND gesture_trips<10 AND EXISTS (
+                                  SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id<>%s)''',
+                                (actor['id'],lid,actor['id']))
                         if changed_items and member_id and now - last_item_edit >= WN_LIST_ACTIVITY_IDLE_SECONDS:
                             wn95_queue_activity(db,lid,member_id,str(data.get('senderEndpoint','')))
                         if added_photo:
