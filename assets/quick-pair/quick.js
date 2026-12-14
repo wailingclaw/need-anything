@@ -18,8 +18,8 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
       <image clip-path="url(#${id})" width="${w}" height="${h}" href="${url}"/>
     </svg>`
   }
-  const hero = ask ? illustration('ask','0 140 1086 407',1086,1448,
-    'M51 442 C-39 319 93 153 226 240 Q263 264 264 309 Q289 333 282 367 L323 373 Q319 345 332 332 Q317 302 332 266 L300 203 Q298 194 309 192 L332 185 Q342 184 365 235 Q375 232 386 245 Q405 246 423 282 Q436 277 439 291 C474 282 487 322 514 364 Q536 358 557 366 Q557 352 568 346 L625 233 Q651 177 735 206 Q750 200 764 207 L820 173 Q864 124 900 164 Q930 203 854 268 L937 391 Q947 411 927 427 Q935 428 947 449 L993 470 Q998 474 997 480 L1022 485 Q1040 486 1044 509 Q1054 516 1051 533 L1013 543 H853 L839 536 L848 483 Q827 494 812 472 L791 437 L691 541 L76 544 Q32 538 44 486 Q26 458 51 442Z') : ''
+  const hero = ask ? illustration('ask','0 137 1086 409',1086,1448,
+    'M51 442 C-31 354 52 195 174 216 C214 220 264 245 265 286 C282 312 290 342 282 369 L323 373 Q319 345 332 332 Q317 302 332 266 L300 203 Q298 194 309 192 L332 185 Q342 184 365 235 Q375 232 386 245 Q405 246 423 282 Q436 277 439 291 C474 282 487 322 514 364 Q536 358 557 366 Q557 352 568 346 L625 233 Q651 177 735 206 Q750 200 764 207 L820 173 Q864 124 900 164 Q930 203 854 268 L937 391 Q947 411 927 427 Q935 428 947 449 L993 470 Q998 474 997 480 L1022 485 Q1040 486 1044 509 Q1054 516 1051 533 L1013 543 H853 L839 536 L848 483 Q827 494 812 472 L791 437 L691 541 L76 544 Q32 538 44 486 Q26 458 51 442Z') : ''
   root.classList.add('wnq')
   root.innerHTML = `<header class="${ask?'ask-head':'offers-head'}"><div class="brand">WutNeed?</div><h1></h1>${ask?'':'<p class="tagline"></p>'}${hero}<div class="tools"></div></header><div class="body"></div>`
   root.querySelector('h1').textContent = t(ask?'Quick Ask':'Quick Offers')
@@ -52,67 +52,144 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     }
     const courier=document.createElement('div')
     courier.className='courier'
-    courier.innerHTML=illustration('offer-character','0 120 1024 450',1024,1536,
-      'M609 248 C615 183 668 137 732 136 C841 134 897 270 806 335 L790 346 Q809 368 804 386 L810 388 L832 335 Q836 321 850 321 H887 Q905 322 896 344 L875 396 Q888 411 882 425 Q897 437 897 448 Q911 454 914 481 H612 Q626 519 608 547 L602 544 Q589 564 582 550 Q568 555 568 537 Q551 546 556 519 Q560 501 550 493 L532 486 Q522 495 500 486 L471 480 Q445 471 443 435 Q444 399 499 378 Q521 368 545 371 Q562 362 578 363 L591 329 Q596 314 644 323 Q610 297 609 248Z')
+    const mascot=document.createElement('img')
+    mascot.src='/assets/quick-offers-jersey.svg'
+    mascot.alt=''
+    courier.append(mascot)
     courier.setAttribute('aria-hidden','true')
     body.append(courier)
     return {setCount}
   }
-  const path = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`
-  body.innerHTML = `<div class="to"><span class="pair-people" aria-hidden="true"></span></div><textarea></textarea><button type="button" class="send" disabled>${path('M2 9L22 2 15 22 10 14 2 9ZM10 14L22 2M10 14V20L13 17')}</button><span role="status" hidden></span>`
-  const row=body.firstChild, field=body.querySelector('textarea'), send=body.querySelector('.send'), status=body.lastChild
-  const add=button(t('Choose people or groups'),()=>handlers.pick([...recipients],setRecipients),path('M11 2a10 10 0 1 0 .01 0M6 16q3-5 6 0M9 8a1.6 1.6 0 1 0 .01 0M14 12h5m-2.5-2.5v5'))
-  add.className='add'
-  add.replaceChildren(row.firstElementChild,t('Choose people or groups'))
-  send.querySelector('svg').remove()
-  row.append(add)
-  field.placeholder=t('What do you need?')
-  field.setAttribute('aria-label',field.placeholder)
-  send.append(t('Send Request'))
-  let recipients=[], busy=false
-  function update(){
-    send.disabled=busy||!recipients.length||!field.value.trim()
-    row.querySelectorAll('button').forEach(b=>b.disabled=busy)
+
+  const es=document.documentElement.lang.startsWith('es')
+  const view=mountQuickAsk(body,{
+    labels:{choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Request'),
+      remove:t('Remove'),sent:t('Sent'),...(es?{to:'Para',add:'Añadir personas o grupos',sending:'Enviando…',
+      failed:'No se confirmó el envío. Revisa Enviados antes de volver a intentarlo.',pickError:'No se pudieron abrir los destinatarios.'}:
+      {failed:'Send unconfirmed. Check Sent before trying again.'})},
+    maxLength:document.getElementById('wnQRText')?.maxLength,
+    pick:current=>new Promise((resolve,reject)=>{
+      handlers.pick(current,items=>resolve(items.map(r=>({...r,label:r.name}))))
+      document.getElementById('wnQuickPairPicker').addEventListener('close',()=>resolve(null),{once:true})
+    }),
+    send:async draft=>(await handlers.send(draft))?.ok===true
+  })
+  return {setCount,update:view.update,reset:view.reset}
+
+// Mount the reclining artwork and composer together in one empty slot below the existing heading.
+function mountQuickAsk(slot, options) {
+  const { pick, send, change, labels = {}, variant = 'conversation' } = options;
+  if (typeof pick !== 'function' || typeof send !== 'function' || slot.children.length)
+    throw new Error('Quick Ask requires an empty slot and picker and send callbacks.');
+  const t = {to:'To', choose:'Choose people or groups', add:'Add people or groups',
+    remove:'Remove', question:'What do you need?', send:'Send Request',
+    sending:'Sending…', sent:'Request sent', failed:'Could not send. Your draft is saved here.',
+    pickError:'Could not open recipients. Try again.', ...labels};
+  const root = document.createElement('div');
+  root.className = 'wnqa';
+  root.dataset.layout = variant === 'mint' ? 'mint' : 'conversation';
+  root.innerHTML = `
+    <div class="qa-to">
+      <button type="button" class="qa-pick"><span class="qa-icon" aria-hidden="true"></span><span></span></button>
+      <div class="qa-chips"></div>
+      <button type="button" class="qa-plus">+</button>
+    </div>
+    <div class="qa-write"><textarea rows="2"></textarea></div>
+    <button type="button" class="qa-send">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M2 10 22 2l-8 20-4-8Z M10 14 22 2"/></svg><span></span>
+    </button>
+    <div class="qa-status" role="status" aria-live="polite"></div>`;
+  const el = s => root.querySelector(s);
+  const input = el('textarea'), submit = el('.qa-send'), status = el('.qa-status');
+  const plus = el('.qa-plus'), choose = el('.qa-pick'), chips = el('.qa-chips');
+  el('.qa-icon').classList.add('pair-people');
+  plus.setAttribute('aria-label', t.add);
+  choose.setAttribute('aria-label', t.choose);
+  input.placeholder = t.question;
+  input.setAttribute('aria-label', t.question);
+  if (options.maxLength) input.maxLength = options.maxLength;
+  input.value = options.message ?? '';
+  let recipients = [], pending = '', disposed = false;
+  const snapshot = () => ({recipients:recipients.slice(), message:input.value});
+  function fit() {
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
   }
-  function setRecipients(items){
-    if(busy)return
-    recipients=[...new Map(items.map(x=>[JSON.stringify([x.kind,x.id]),x])).values()]
-    row.querySelectorAll('.chip').forEach(el=>el.remove())
-    recipients.forEach((item,i)=>{
-      const b=button(t('Remove')+' '+item.name,()=>setRecipients(recipients.filter((_,j)=>j!==i)),'')
-      b.className='chip'
-      b.textContent=item.name+' ×'
-      row.insertBefore(b,add)
-    })
-    update()
+  function update() {
+    const busy = Boolean(pending);
+    input.readOnly = pending === 'send';
+    choose.disabled = plus.disabled = busy;
+    for (const b of chips.children) b.disabled = busy;
+    const label = pending === 'send' ? t.sending : t.send;
+    submit.disabled = busy || !recipients.length || !input.value.trim();
+    submit.setAttribute('aria-label', label);
+    submit.title = label;
+    submit.querySelector('span').textContent = label;
+    root.setAttribute('aria-busy',String(busy));
   }
-  field.oninput=()=>{status.hidden=true;update()}
-  send.onclick=async()=>{
-    if(send.disabled||busy||!recipients.length||!field.value.trim())return
-    busy=true
-    update()
-    field.readOnly=true
-    status.hidden=true
-    try {
-      const result=await handlers.send({recipients:[...recipients],message:field.value.trim()})
-      if(result===false||result?.ok===false) throw new Error('Send failed')
-      field.value=''
-      status.textContent=t('Sent')
-    } catch (error) {
-      status.textContent=error?.message||t('Could not send. Please try again.')
-    } finally {
-      status.hidden=false
-      busy=false
-      field.readOnly=false
-      update()
+  function render(list) {
+    const unique = new Map();
+    for (const r of list) {
+      if (r.id == null || !r.label) throw new Error('Missing recipient id or label');
+      unique.set(JSON.stringify([r.kind, r.id]),r);
     }
+    recipients = [...unique.values()];
+    choose.lastElementChild.textContent = recipients.length ? t.to : t.choose;
+    chips.replaceChildren();
+    recipients.forEach((r,i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', t.remove + ' ' + r.label);
+      const name = document.createElement('span');
+      name.textContent = r.label;
+      b.append(name, ' ×');
+      b.onclick = () => {
+        if (pending) return;
+        render(recipients.filter((_,n) => n !== i));
+        (chips.children[i] || chips.lastElementChild || choose).focus();
+        status.textContent = '';
+        change?.(snapshot());
+      };
+      chips.append(b);
+    });
+    update();
   }
-  setRecipients(options.recipients||[])
-  function reset(){
-    if(busy)return
-    field.value=''
-    status.hidden=true
-    setRecipients([])
-  }
-  return {setRecipients,setCount,reset,update}
+  plus.onclick = choose.onclick = async () => {
+    if (pending) return;
+    pending = 'pick'; status.textContent = ''; update();
+    try {
+      const list = await pick(recipients.slice());
+      if (!disposed && list != null) { render(list); change?.(snapshot()); }
+    } catch { status.textContent = t.pickError; }
+    finally { pending = ''; update(); if (!disposed) choose.focus(); }
+  };
+  input.oninput = () => {status.textContent = ''; fit(); update(); change?.(snapshot());};
+  submit.onclick = async () => {
+    if (pending || submit.disabled) return;
+    pending = 'send'; status.textContent = t.sending; update();
+    try {
+      const result = await send({...snapshot(), message:input.value.trim()});
+      if (disposed) return;
+      if (result !== true) throw new Error('Unconfirmed');
+    } catch {
+      if (!disposed) status.textContent = t.failed;
+      return;
+    } finally {pending = ''; update();}
+    input.value = ''; render([]); fit(); status.textContent = t.sent;
+    choose.focus(); change?.(snapshot());
+  };
+  render(options.recipients ?? []);
+  slot.classList.add('wnqa-stack');
+  slot.append(root);
+  fit();
+  let width = 0;
+  const observer = new ResizeObserver(([e]) => {
+    if (width !== e.contentRect.width) {width = e.contentRect.width; fit();}
+  });
+  observer.observe(input);
+  return {snapshot, update, reset(){
+    if(pending==='send')return;
+    input.value='';render([]);status.textContent='';fit();
+  },destroy(){disposed = true; observer.disconnect(); root.remove(); slot.classList.remove('wnqa-stack');}};
+}
 }

@@ -161,7 +161,7 @@ function draw(){
  if(!visible.length){
    const empty=el('div','wu-empty')
    if(tab!==2){
-     const art=el('img');art.src='/assets/envelope-surfer.png';art.alt=''
+     const art=el('img');art.src='/assets/wutsnew-crossed.svg';art.alt='';art.style.pointerEvents='none'
      empty.append(art,el('strong','',tr('You’re all caught up.','Estás al día.')),el('p','',tr('Enjoy the quiet.','Disfruta la calma.')))
    }else empty.textContent=tr('No activity yet.','Aún no hay actividad.')
    list.append(empty)

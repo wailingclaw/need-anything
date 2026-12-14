@@ -18,7 +18,6 @@
 #wnQuickAskApproved .to{min-height:48px}
 #wnQuickAskApproved textarea{min-height:30cqw;padding-block:2.4cqw}
 #wnQuickAskApproved .send{min-height:max(46px,9.5cqw)}
-main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 #wnQuickAskApproved .to{padding:1.2cqw;border-radius:2.6cqw}
 #wnQuickAskApproved .to .add{width:100%;justify-content:flex-start;gap:10px;padding:0 14px;border-radius:2cqw;background:#1b1b1d;color:#fff;font-weight:700}
 #wnQuickAskApproved .to .add svg{color:#68f6d8}
@@ -54,7 +53,6 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 #qaDialog #qaLanding #wnQuickOffersApproved .category svg {height:10.5cqw!important;width:10.5cqw!important}
 #wnQuickRequest #wnQRCompose #wnQuickAskApproved textarea {min-height:clamp(96px,26cqw,135px)!important;background:#212025!important;border-color:#47454b!important}
 #wnQuickRequest #wnQuickAskApproved .add svg {mask-image:radial-gradient(closest-side,black 75%,transparent)}
-:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation .wn-r-nav-art>img {width:clamp(30px,8vw,39px);height:clamp(30px,8vw,39px)}
 #wnQuickOffersApproved .courier {
   position:absolute;inset:auto auto 100% 50%;width:103cqw;height:auto;
   transform:translate(-50%,20%);filter:none;margin:0;pointer-events:none
@@ -73,7 +71,7 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 }
 #wnQuickOffersApproved .grid .category + .category {border-top:1px solid #565656!important}
 #wnQuickOffersApproved .grid .category svg {width:10.5cqw;mask-image:radial-gradient(closest-side,black 78%,transparent)}
-#wnQuickOffersApproved .grid .category::after {content:"";border:solid currentColor;border-width:0 3px 3px 0;width:1.55cqw;height:1.55cqw;transform:rotate(-45deg);flex:none}
+#wnQuickOffersApproved .grid .category::after {content:none!important}
 #wnQuickOffersApproved .grid .category:hover {background:#ffffff08!important}
 #wnQuickAskApproved .ask-head>svg {width:72%;margin:0 4% 0 auto}
 #wnQuickAskApproved .ask-head {padding-top:4cqw;margin-bottom:1.5cqw}
@@ -96,18 +94,6 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 #qaDialog #wnQuickOffersApproved .offers-head {padding-bottom:15cqw}
 #qaDialog #wnQuickOffersApproved .grid .category:focus-visible {outline:2px solid #e3cbff!important}
 #wnQuickPairPicker .wnqp-choice {overflow-wrap:anywhere;min-width:0}
-:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation.main-navigation {
-  border:0!important;border-radius:0!important;border-top:1px solid #666!important;
-  background:none!important;box-shadow:none!important;margin-top:clamp(14px,6vw,42px)!important;padding:6px 0!important;gap:0!important
-}
-:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation.main-navigation > button.nav-button {
-  position:relative;border:none!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:white!important;
-  font-size:clamp(10px,2.85vw,13px)!important;padding:4px 0 8px!important
-}
-:root main.wrap:has(#qaDialog[open]) #mainNavigation #navQuickAsk::after,
-:root main.wrap:has(#wnQuickRequest[open]) #mainNavigation #navQuickRequest::after {
-  content:"";position:absolute;inset:auto 5% 0;height:4px;background:#ceb0ff;border-radius:6px
-}
 /* Shared appearance and native offer controls. */
 :root :is(#qaDialog,#wnQuickRequest,#wnQuickPairPicker) {
  --pair-card:var(--wn-r-interior-bg,var(--app-surface));
@@ -119,8 +105,7 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
 #qaDialog #wnQuickOffersApproved .courier::after {display:none}
 :root #qaDialog #wnQuickOffersApproved,:root #wnQuickRequest #wnQuickAskApproved {background:transparent;color:var(--app-text);color-scheme:inherit}
 :root #qaDialog #wnQuickOffersApproved .tagline {color:var(--app-muted)}
-:root #qaDialog #wnQuickOffersApproved .grid .category,
-:root main.wrap:has(#qaDialog[open],#wnQuickRequest[open]) #mainNavigation.main-navigation > button.nav-button {color:var(--app-text)!important}
+:root #qaDialog #wnQuickOffersApproved .grid .category {color:var(--app-text)!important}
 :root #qaDialog #wnQuickOffersApproved .grid .category+.category {border-color:var(--pair-edge)!important}
 :root #qaDialog #wnQuickOffersApproved .grid,
 :root #wnQuickRequest #wnQRCompose #wnQuickAskApproved :is(.add,textarea,.chip),
@@ -203,4 +188,155 @@ main.wrap:has(#wnQuickAskApproved) #mainNavigation{margin-top:8px!important}
  :root[data-wn-theme=black] #wnQuickRequest #wnQRCompose #wnQuickAskApproved .send:disabled{
  background:#25212d!important;color:#c6bcd1!important;border:1px solid #62586d!important
  }
+}
+
+/* Quick Offers only. Each choice uses the active app surface. */
+:root #qaDialog #qaLanding #wnQuickOffersApproved .grid {
+ background:none!important;border:0!important;box-shadow:none!important;
+ padding:0;gap:clamp(7px,2cqw,12px);border-radius:0
+}
+:root #qaDialog #qaLanding #wnQuickOffersApproved .grid button.category {
+ background:var(--pair-card)!important;border:1px solid var(--pair-edge)!important;
+ border-radius:clamp(12px,3.4cqw,21px)!important;
+ padding:1cqw 4cqw!important;min-height:clamp(48px,11cqw,60px);
+ box-shadow:var(--wn-r-interior-shadow,none)!important
+}
+:root #qaDialog #qaLanding #wnQuickOffersApproved .grid button.category:hover {filter:brightness(1.12)}
+#qaDialog #qaLanding #wnQuickOffersApproved .courier {
+ left:42%;width:48.5%;height:auto;aspect-ratio:480/430;transform:translateY(17.6744%);
+ filter:drop-shadow(0 .8cqw .65cqw #0009);pointer-events:none
+}
+#qaDialog #qaLanding #wnQuickOffersApproved .courier img {display:block;height:auto!important;width:100%;pointer-events:none}
+
+/* All theme variables and selectors are local to the Quick Ask composer. */
+.wnqa {
+ --mint:var(--quick-ask-mint,#77f7d2);
+ --edge:color-mix(in srgb,var(--mint) 64%,transparent);
+ --glass:var(--quick-ask-surface,linear-gradient(140deg,#252332,#13121d 80%));
+ display:grid;grid-template-columns:minmax(0,1fr) auto;
+ position:relative;isolation:isolate;container-type:inline-size;
+ margin:0 0 16px;min-width:0;
+}
+.wnqa * {box-sizing:border-box}
+.wnqa button,.wnqa textarea {
+ font:inherit;color:inherit;background:none;border:0;margin:0;min-width:0;
+}
+.wnqa button {cursor:pointer;min-height:44px;min-width:44px;padding:0}
+.wnqa button:disabled {cursor:default}
+.wnqa :is(button,textarea):focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+.wnqa::before {
+ border:1px solid var(--edge);border-radius:20px;background:var(--glass);
+ box-shadow:inset 0 2px 8px #84ffda11;
+}
+.wnqa::before {content:"";grid-area:1/1/3/3;z-index:-1;pointer-events:none}
+.wnqa .qa-to {
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;grid-area:1/1/2/3;
+ padding:5px 0;margin:0 12px;border-bottom:1px solid #ffffff30;
+}
+.wnqa .qa-icon img {width:26px;height:26px;object-fit:contain;display:block}
+.wnqa .qa-pick {display:flex;align-items:center;text-align:start;gap:8px;max-width:calc(100% - 50px);overflow-wrap:anywhere}
+.wnqa .qa-plus {margin-inline-start:auto;font-size:1.5em;color:var(--mint)}
+.wnqa .qa-chips {display:flex;flex-wrap:wrap;gap:4px;max-width:100%;min-width:0}
+.wnqa .qa-chips:empty {display:none}
+.wnqa .qa-chips button {
+ border:1px solid var(--edge);border-radius:16px;background:#76fbd516;
+ display:flex;align-items:center;gap:9px;padding:5px 12px;max-width:100%;color:var(--mint);
+}
+.wnqa .qa-chips span {overflow-wrap:anywhere;text-align:start}
+.wnqa .qa-write {grid-area:2/1/3/2;min-width:0;padding:16px 12px 18px 16px}
+.wnqa textarea {
+ display:block;width:100%;line-height:1.45;min-height:5.4em;max-height:max(6em,33dvh);
+ resize:none;padding:1px;overflow-y:auto;overflow-wrap:anywhere;
+}
+.wnqa textarea::placeholder {color:inherit;opacity:.72}
+.wnqa .qa-send {
+ grid-area:2/2/3/3;align-self:end;display:flex;justify-content:center;align-items:center;gap:8px;
+ background:linear-gradient(145deg,#caffef,var(--mint) 65%,#50ddb4);
+ color:#091b19;border-radius:50%;width:48px;min-height:48px;margin:12px 14px 14px 0;
+ box-shadow:0 0 15px #70ffd12b;font-weight:650;
+}
+.wnqa .qa-send:disabled {background:#ffffff18;color:inherit;opacity:.62;box-shadow:none}
+.wnqa .qa-send:not(:disabled):active {filter:brightness(.88)}
+.wnqa .qa-send span {display:none}
+.wnqa .qa-status {grid-column:1/-1;grid-row:3;padding:8px 4px 0}
+.wnqa .qa-status:empty {display:none}
+/* Both layouts share one baseline. The artwork occupies its own layout box
+   directly above the card. Nothing is positioned inside the To field. */
+.wnqa-stack {
+  display:flow-root;
+  min-width:0;
+}
+.wnqa-stack > .wnqa {
+  margin-block-start:0;
+}
+.wnqa-stack > .wnqa::after {
+  content:"";
+  pointer-events:none;
+  position:absolute;
+  z-index:1;
+  inset:0 0 auto;
+  height:18px;
+  border-radius:20px 20px 0 0;
+  border-top:2px solid var(--mint);
+  background:
+    radial-gradient(ellipse 22% 34% at 40% 0, #000a,transparent),
+    radial-gradient(ellipse 7% 29% at 88% 0, #000b,transparent),
+    linear-gradient(to bottom,#7affd91f,transparent 65%);
+  mask-image:linear-gradient(to bottom,#000 55%,transparent);
+}
+
+#wnQuickRequest #wnQuickAskApproved .ask-head {margin-bottom:0;padding-bottom:0}
+#wnQuickAskApproved .body.wnqa-stack {display:flow-root;margin:0 2%;padding:0}
+:root #wnQuickRequest #wnQRCompose #wnQuickAskApproved .wnqa textarea {
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ min-height:5.4em!important;padding:1px;border-radius:0;color:inherit!important
+}
+#wnQuickAskApproved .wnqa button {font:inherit;padding:0;border:0;background:none;box-shadow:none}
+#wnQuickAskApproved .wnqa .qa-plus {color:var(--mint);font-size:1.5em}
+#wnQuickAskApproved .wnqa .qa-chips button {border:1px solid var(--edge);background:#76fbd516;padding:5px 12px;color:var(--mint)}
+#wnQuickAskApproved .wnqa .qa-send {width:48px;height:48px;border-radius:50%;background:linear-gradient(145deg,#caffef,var(--mint) 65%,#50ddb4);color:#091b19}
+#wnQuickAskApproved .wnqa .qa-send:disabled {background:#ffffff18;color:inherit}
+#wnQuickAskApproved .wnqa .qa-send svg {width:23px;height:23px}
+
+#wnQuickAskApproved .wnqa :is(.qa-pick,.qa-plus,.qa-chips button) {width:auto}
+#wnQuickAskApproved .wnqa .qa-plus {margin-inline-start:auto;flex:0 0 44px}
+#wnQuickRequest #wnQuickAskApproved .ask-head>svg {width:72.48%;margin:0 6.8% 0 auto;max-height:none;height:auto}
+
+/* One finish for all signed-in destinations. Keep native labels and controls. */
+@media (forced-colors:none) {
+ :root[data-wn-theme] main.wrap.wn-r-signed > #mainNavigation.main-navigation {
+  background:#17141d!important;border:1px solid #302938!important;
+  border-radius:17px!important;gap:0!important;padding:4px!important
+ }
+ :root[data-wn-theme] main.wrap.wn-r-signed > #mainNavigation.main-navigation > button.nav-button.wn-r-nav-art:is(#wnRHomeNav,#navLists,#navQuickAsk,#navQuickRequest,#wnRPeopleNav) {
+  background:linear-gradient(180deg,#393021 0%,#261f16 53%,#151311 100%)!important;
+  border:1px solid #d3b67f!important;border-radius:12px!important;
+  box-shadow:inset 0 1px 0 #ffe7b114!important;color:#f8f6f1!important
+ }
+ :root[data-wn-theme] main.wrap.wn-r-signed > #mainNavigation.main-navigation > button.nav-button.wn-r-nav-art:is(#wnRHomeNav,#navLists,#navQuickAsk,#navQuickRequest,#wnRPeopleNav):is(.active,[aria-current=page]) {
+  box-shadow:inset 0 -2px #c59aff!important
+ }
+}
+/* Mask only the Quick Offers artwork. The rim of the phone is separate from the light. */
+#qaDialog #qaLanding #wnQuickOffersApproved .courier img {
+ clip-path:none;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 430'%3E%3Cpath fill='white' d='M47 354 Q19 349 31 309 Q35 292 48 282 Q44 270 59 263 Q68 247 109 231 Q125 220 141 219 Q142 207 160 203 L170 189 Q174 184 197 191 C139 113 209 15 298 14 C364 12 417 60 415 133 Q417 169 395 191 Q379 211 352 224 L353 237 Q365 241 364 250 L385 254 L406 205 Q409 197 418 198 L458 202 Q470 203 466 215 L445 267 Q456 275 454 295 Q465 301 463 312 Q477 322 476 354 H171 Q185 378 176 406 Q174 415 165 411 Q159 423 149 420 Q139 429 131 417 Q128 420 124 411 Q112 417 116 390 Q118 378 110 370 L70 364 Q50 363 47 354 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#qaDialog #qaLanding #wnQuickOffersApproved .courier::after {
+ display:block;content:"";inset:0;pointer-events:none;mix-blend-mode:normal;filter:none;
+ background:radial-gradient(ellipse 15% 17% at 79% 60%,rgba(41,12,64,.71),rgba(41,12,64,.48) 42%,transparent 100%);
+ clip-path:polygon(52% 56%,72% 53%,74% 55%,76% 58%,80% 59%,77% 70%,77% 78%,52% 78%);
+}
+@media(forced-colors:none){
+ #notificationDialog[data-na-view=inbox] .wu-foot {
+  background:#17141d;border:1px solid #302938;border-radius:17px;padding:4px;
+  bottom:env(safe-area-inset-bottom);margin-bottom:calc(10px + env(safe-area-inset-bottom))
+ }
+ #notificationDialog#notificationDialog#notificationDialog[data-na-view=inbox] .wu-foot button {
+  background:linear-gradient(180deg,#393021,#261f16 53%,#151311)!important;
+  border:1px solid #d3b67f!important;border-radius:12px!important;
+  align-self:stretch;align-content:center;gap:3px;min-height:58px;padding:4px 1px!important;
+  font-family:var(--app-font,inherit);font-size:clamp(10px,2.8vw,13px)
+ }
+ #notificationDialog .wu-foot button img{width:27px}
 }

@@ -2571,7 +2571,7 @@ class Handler(SimpleHTTPRequestHandler):
         })
         public_files.update({
             '/assets/quick-pair/art/offer-character.png',
-            '/assets/wutsnew.js','/assets/wutsnew.css','/assets/envelope-surfer.png',
+            '/assets/wutsnew.js','/assets/wutsnew.css','/assets/envelope-surfer.png','/assets/quick-offers-jersey.svg','/assets/wutsnew-crossed.svg',
         })
         public_files.update({'/assets/wutbounce/worlds.png','/assets/wutbounce/gamekeeper.png'})
         public_files.add('/assets/wutbounce/gallery.css')
