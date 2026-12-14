@@ -3289,37 +3289,24 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 
   </div>
 
-  <input type="file"
-         id="receiptFile"
-         accept="image/*"
-         class="hide">
-
-  <div class="receipt-actions">
-
-    <button type="button"
-            id="receiptScan"
-            class="outline">
-      Scan receipt
+  <p id="receiptHint" class="muted"></p>
+  <div id="receiptSaved" hidden>
+    <button id="receiptView" type="button" class="outline">
+      <img id="receiptPreview" alt="">
+      <span id="receiptViewLabel"></span>
     </button>
-
-    <button type="button"
-            id="receiptManual"
-            class="outline">
-      Enter actual total
-    </button>
-
-    <button type="button"
-            id="receiptClear"
-            class="outline hide">
-      Remove actual total
-    </button>
-
+    <button id="receiptRemove" type="button" class="outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
   </div>
-
-  <p id="receiptStatus"
-     role="status">
-  </p>
-
+  <p id="receiptStatus" role="status" aria-live="polite"></p>
+  <div class="receipt-actions">
+    <div class="wn-photo-pair">
+      <button type="button" id="receiptScan" class="outline">Take photo</button>
+      <button type="button" id="receiptChoose" class="outline">Choose photo</button>
+    </div>
+    <button type="button" id="receiptRead" class="outline" hidden></button>
+    <button type="button" id="receiptManual" class="outline">Enter actual total</button>
+    <button type="button" id="receiptClear" class="outline hide">Remove actual total</button>
+  </div>
 </details>
   <button type="button"
           id="tripSummaryClose"
@@ -4323,7 +4310,8 @@ function renderPhotoDialog() {
 async function compressPhoto(
   file,
   maxDimension = 1200,
-  maxEncodedLength = 260_000
+  maxEncodedLength = 260_000,
+  asReceiptBlob = false
 ) {
   if (!file || file.size > 20_000_000) {
     throw new Error('Invalid or oversized image');
@@ -4367,6 +4355,12 @@ async function compressPhoto(
       canvas.height
     );
 
+    if(asReceiptBlob){
+      return await new Promise((resolve,reject)=>canvas.toBlob(
+        blob=>blob?resolve(blob):reject(new Error('Could not encode receipt')),
+        'image/jpeg',.90
+      ));
+    }
     for (const quality of [0.85, 0.7, 0.55, 0.4]) {
       const encoded = canvas
         .toDataURL('image/jpeg', quality)
@@ -6181,6 +6175,7 @@ function rows(done) {
           ${i.qty ? `<small class="muted">· ${escapeHTML(i.qty)}</small>` : ''}${wnMetaHTML(i)}
         </button>
 
+        ${i.photo?wnItemPhotoButton(i):''}
         ${list.template==='bills'?'':budgetPriceButton(i)}
         <button type="button" class="wn-more-item" aria-expanded="false" aria-controls="wnTools-${escapeHTML(i.id)}" aria-label="${wnLang('More actions for ','Más acciones para ')+escapeHTML(i.name)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/></svg></button>
         <div class="wn-item-actions" id="wnTools-${escapeHTML(i.id)}" role="group" aria-label="${escapeHTML(i.name)}" hidden>${wnInlineButtons(i)}
@@ -6612,6 +6607,107 @@ function shoppingTrips(list) {
   return history;
 }
 
+// Inputs live in the active dialog so a selection belongs to the original item or trip.
+function wnPickImage(host, camera, receive) {
+  const input=document.createElement('input');
+  input.type='file';
+  input.accept='image/*';
+  input.hidden=true;
+  input.className='hide';
+  if(camera)input.setAttribute('capture','environment');
+  const dispose=()=>{
+    input.remove();
+    host.removeEventListener('close',dispose);
+  };
+  input.onchange=()=>{
+    const file=input.files?.[0];
+    dispose();
+    if(file && host.open)receive(file);
+  };
+  input.oncancel=dispose;
+  host.addEventListener('close',dispose,{once:true});
+  host.append(input);
+  input.click();
+}
+
+// Use the native rear camera on phones. Give webcam users a live preview.
+async function wnTakePhoto(host,receive) {
+  if(!host.open || document.querySelector('#wnCamera[open]'))return;
+  if(matchMedia('(pointer: coarse)').matches || !navigator.mediaDevices?.getUserMedia){
+    wnPickImage(host,true,receive);
+    return;
+  }
+  const d=wnSheet(photoText('Take photo','Tomar foto'),'wnCamera');
+  const video=wnEl('video'),msg=wnEl('p',photoText('Opening camera…','Abriendo la cámara…'));
+  video.muted=true;
+  video.playsInline=true;
+  video.autoplay=true;
+  video.hidden=true;
+  msg.setAttribute('role','status');
+  const controls=wnEl('div',null,'wn-quick-controls');
+  let stream,disposed=false;
+  function stop(){
+    disposed=true;
+    stream?.getTracks().forEach(track=>track.stop());
+    video.srcObject=null;
+    host.removeEventListener('close',close);
+    window.removeEventListener('pagehide',close);
+    document.removeEventListener('visibilitychange',visibility);
+  }
+  function close(){stop();if(d.open)d.close();}
+  function visibility(){if(document.hidden)close();}
+  function unavailable(){
+    if(!d.open)return;
+    stop();
+    video.hidden=true;
+    shoot.hidden=true;
+    msg.textContent=photoText(
+      'Camera unavailable. Check camera access for this site or choose a photo.',
+      'Cámara no disponible. Revisa los permisos del sitio o elige una foto.'
+    );
+  }
+  const shoot=wnButton(photoText('Capture','Capturar'),()=>{
+    if(disposed || !video.videoWidth || !video.videoHeight)return;
+    shoot.disabled=true;
+    const canvas=document.createElement('canvas');
+    canvas.width=video.videoWidth;
+    canvas.height=video.videoHeight;
+    try{
+      canvas.getContext('2d').drawImage(video,0,0);
+      canvas.toBlob(blob=>{
+        if(!d.open || disposed || !host.open)return;
+        if(!blob){unavailable();return;}
+        close();
+        receive(blob);
+      },'image/jpeg',.94);
+    }catch{unavailable();}
+  },'primary');
+  shoot.disabled=true;
+  controls.append(shoot,wnButton(photoText('Choose photo','Elegir foto'),()=>{
+    close();
+    if(host.open)wnPickImage(host,false,receive);
+  }),wnButton(photoText('Cancel','Cancelar'),close));
+  d.append(msg,video,controls);
+  d.addEventListener('close',stop,{once:true});
+  host.addEventListener('close',close,{once:true});
+  window.addEventListener('pagehide',close);
+  document.addEventListener('visibilitychange',visibility);
+  d.showModal();
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}
+    });
+    if(disposed || !d.open || !host.open){stop();return;}
+    stream.getVideoTracks()[0].addEventListener('ended',unavailable,{once:true});
+    video.srcObject=stream;
+    video.hidden=false;
+    await video.play();
+    if(disposed || !d.open || !host.open){stop();return;}
+    msg.textContent='';
+    shoot.disabled=false;
+  }catch{unavailable();}
+}
+
 // Receipt Scanning
 
 const RECEIPT_KEY =
@@ -6709,16 +6805,25 @@ function saveActualTripTotal(target, total) {
 
 function renderReceiptPanel(trip, budget) {
 
-  receiptTarget = {
-    listId: current,
-    trip,
-    budget
-  };
-
-$('receiptPanel').classList.remove('hide');
-
-$('receiptHeading').textContent =
-  actualTripTotal(current,trip.id)!==null ? budgetText('View receipt','Ver recibo') : budgetText('Add Receipt', 'Añadir recibo');
+  const target=receiptTarget,hasPhoto=!!target?.photo;
+  $('receiptPanel').classList.remove('hide');
+  $('receiptHeading').textContent=hasPhoto || actualTripTotal(current,trip.id)!==null
+    ? budgetText('View receipt','Ver recibo'):budgetText('Add Receipt','Añadir recibo');
+  $('receiptSaved').hidden=$('receiptRead').hidden=!hasPhoto;
+  $('receiptViewLabel').textContent=budgetText('View photo','Ver foto');
+  const remove=budgetText('Remove photo','Eliminar foto');
+  $('receiptRemove').title=remove;
+  $('receiptRemove').setAttribute('aria-label',remove);
+  $('receiptHint').textContent=budgetText(
+    'Receipt photos stay in this browser and are private to your profile.',
+    'Las fotos de recibos se guardan en este navegador y son privadas para tu perfil.'
+  );
+  $('receiptScan').textContent=budgetText('Take photo','Tomar foto');
+  $('receiptChoose').textContent=budgetText('Choose photo','Elegir foto');
+  $('receiptRead').disabled=receiptBusy || !!target?.scan;
+  $('receiptRead').textContent=target?.scan?budgetText('Reading total…','Leyendo total…'):
+    target?.suggestion!=null?budgetText('Review ','Revisar ')+budgetMoney(target.suggestion):
+    budgetText('Scan total','Escanear total');
 
   $('receiptActualLabel').textContent =
     budgetText('Actual total', 'Total real');
@@ -6727,12 +6832,6 @@ $('receiptHeading').textContent =
     budgetText(
       'Actual budget remaining',
       'Presupuesto restante real'
-    );
-
-  $('receiptScan').textContent =
-    budgetText(
-      'Scan receipt',
-      'Escanear recibo'
     );
 
   $('receiptManual').textContent =
@@ -6817,14 +6916,12 @@ function confirmReceiptTotal(target, suggestion) {
   ) return;
 
   if (saveActualTripTotal(target, total)) {
+    stopReceiptScan(target);
+    target.suggestion=null;
 
     refreshReceiptViews(target);
 
-    $('receiptStatus').textContent =
-      budgetText(
-        '✓ Actual total saved.',
-        '✓ Total real guardado.'
-      );
+    receiptMessage(budgetText('✓ Actual total saved.', '✓ Total real guardado.'));
   }
 }
 
@@ -6917,12 +7014,230 @@ function detectReceiptTotal(text) {
     : null;
 }
 
-$('receiptScan').onclick = () => {
+// Receipt photos stay in this browser. Use a separate store from backed-up totals.
+// Resolve writes only after the full transaction has committed.
+function receiptStore(key,mode='get',value) {
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open('wn-private-receipts',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('photos');
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result;
+      try {
+        const tx=db.transaction('photos',mode==='get'?'readonly':'readwrite');
+        const store=tx.objectStore('photos');
+        const request=mode==='get'?store.get(key):
+          mode==='put'?store.put(value,key):
+          mode==='add'?store.add(value,key):store.delete(key);
+        tx.oncomplete=()=>resolve(request.result);
+        tx.onabort=()=>reject(tx.error);
+      }catch(error){reject(error);}
+      finally{db.close();}
+    };
+  });
+}
 
-  if (!receiptBusy && receiptTarget) {
-    $('receiptFile').click();
+function receiptCurrent(target) {
+  return !!target && receiptTarget===target && target.listId===current &&
+    target.epoch===wnManagedEpoch && target.owner===wnManagedAccount &&
+    $('tripSummaryDialog').open;
+}
+
+function receiptMessage(message='',error=false) {
+  $('receiptStatus').textContent=message;
+  $('receiptStatus').dataset.error=String(error);
+}
+
+function receiptSaving(value) {
+  receiptBusy=value;
+  for(const id of ['receiptScan','receiptChoose','receiptRead','receiptManual',
+                  'receiptClear','receiptRemove','receiptView','tripSummaryClose']){
+    $(id).disabled=value;
+  }
+}
+
+function stopReceiptScan(target) {
+  const scan=target?.scan;
+  if(!scan)return;
+  target.scan=null;
+  clearTimeout(scan.timer);
+  if(scan.worker)void Promise.resolve().then(()=>scan.worker.terminate()).catch(()=>{});
+}
+
+function resetReceipt() {
+  stopReceiptScan(receiptTarget);
+  if(receiptTarget?.url)URL.revokeObjectURL(receiptTarget.url);
+  receiptTarget=null;
+  $('receiptPreview').removeAttribute('src');
+  $('receiptSaved').hidden=$('receiptRead').hidden=true;
+  receiptSaving(false);
+  receiptMessage();
+}
+
+function setReceiptImage(target,blob) {
+  stopReceiptScan(target);
+  if(target.url)URL.revokeObjectURL(target.url);
+  target.photo=blob;
+  target.url=blob?URL.createObjectURL(blob):null;
+  target.suggestion=null;
+  if(blob){
+    $('receiptPreview').src=target.url;
+    $('receiptPanel').open=true;
+  }else{
+    $('receiptPreview').removeAttribute('src');
+  }
+  renderReceiptPanel(target.trip,target.budget);
+}
+
+async function loadTripReceipt(target) {
+  if(!target.owner)return;
+  try {
+    const blob=await receiptStore(target.key);
+    if(receiptCurrent(target) && !target.changed && blob instanceof Blob){
+      setReceiptImage(target,blob);
+    }
+  }catch{
+    if(receiptCurrent(target) && !target.changed){
+      receiptMessage(budgetText('Could not open photo storage. You can still enter a total.',
+        'No se pudo abrir el almacenamiento. Puedes introducir el total.'),true);
+    }
+  }
+}
+
+async function saveReceiptPhoto(target,file) {
+  if(!receiptCurrent(target) || receiptBusy || !file)return;
+  if(!file.size || file.size>20_000_000 || (file.type && !file.type.startsWith('image/'))){
+    receiptMessage(budgetText('Choose a photo up to 20 MB.','Elige una foto de hasta 20 MB.'),true);
+    return;
+  }
+  stopReceiptScan(target);
+  receiptSaving(true);
+  receiptMessage(budgetText('Saving photo…','Guardando foto…'));
+  let blob;
+  try {
+    blob=await compressPhoto(file,2560,0,true);
+    if(!receiptCurrent(target))return;
+    if(target.photo && !confirm(budgetText('Replace this receipt photo?','¿Reemplazar la foto del recibo?'))){
+      receiptMessage();
+      return;
+    }
+    await receiptStore(target.key,target.photo?'put':'add',blob);
+    if(!receiptCurrent(target))return;
+    target.changed=true;
+    setReceiptImage(target,blob);
+    receiptMessage(budgetText('Photo saved on this device.','Foto guardada en este dispositivo.'));
+    if(actualTripTotal(target.listId,target.trip.id)===null)void readReceipt(target);
+  }catch(error){
+    if(!receiptCurrent(target))return;
+    if(error?.name==='ConstraintError'){
+      receiptMessage(budgetText('A photo was already saved. Reopen this trip to view it.',
+        'Ya hay una foto guardada. Abre la compra para verla.'),true);
+      return;
+    }
+    receiptMessage(blob?
+      budgetText('Photo not saved. Check available space and site storage.',
+        'No se guardó la foto. Revisa el espacio y el almacenamiento del sitio.'):
+      budgetText('Photo not saved. Try a JPEG or PNG.','No se guardó la foto. Prueba con JPEG o PNG.'),true);
+  }finally{
+    if(receiptTarget===target){
+      receiptSaving(false);
+      renderReceiptPanel(target.trip,target.budget);
+    }
+  }
+}
+
+function chooseReceipt(useCamera) {
+  const target=receiptTarget,host=$('tripSummaryDialog');
+  if(!receiptCurrent(target) || receiptBusy)return;
+  if(!target.owner){
+    receiptMessage(budgetText('Sign in to save a photo.','Inicia sesión para guardar una foto.'),true);
+    return;
+  }
+  const receive=file=>saveReceiptPhoto(target,file);
+  if(useCamera)void wnTakePhoto(host,receive);
+  else wnPickImage(host,false,receive);
+}
+$('receiptScan').onclick=()=>chooseReceipt(true);
+$('receiptChoose').onclick=()=>chooseReceipt(false);
+
+$('receiptRemove').onclick=async()=>{
+  const target=receiptTarget;
+  if(!receiptCurrent(target) || !target.photo || receiptBusy)return;
+  if(!confirm(budgetText('Remove the photo from this device? The total will stay.',
+    '¿Eliminar la foto de este dispositivo? El total se conservará.')))return;
+  receiptSaving(true);
+  stopReceiptScan(target);
+  try{
+    await receiptStore(target.key,'delete');
+    if(!receiptCurrent(target))return;
+    target.changed=true;
+    setReceiptImage(target,null);
+    receiptMessage(budgetText('Photo removed.','Foto eliminada.'));
+  }catch{
+    if(receiptCurrent(target))receiptMessage(budgetText('Could not remove the photo.','No se pudo eliminar la foto.'),true);
+  }finally{
+    if(receiptTarget===target)receiptSaving(false);
   }
 };
+
+$('receiptView').onclick=()=>{
+  const target=receiptTarget;
+  if(!receiptCurrent(target) || !target.url)return;
+  const d=wnSheet(budgetText('Receipt','Recibo'),'wnReceiptImage');
+  const img=wnEl('img'),area=wnEl('div',null,'wn-zoom');
+  img.src=target.url;
+  img.alt=budgetText('Receipt photo','Foto del recibo');
+  const zoom=wnButton('',()=>{
+    zoom.setAttribute('aria-pressed',String(zoom.getAttribute('aria-pressed')!=='true'));
+  });
+  zoom.setAttribute('aria-label',budgetText('Zoom receipt','Ampliar recibo'));
+  zoom.setAttribute('aria-pressed','false');
+  zoom.append(img);area.append(zoom);
+  d.append(area,wnButton(budgetText('Close','Cerrar'),()=>d.close()));
+  d.showModal();
+};
+
+// Scanning is optional. A failed, slow or canceled scan must never lose the photo,
+// change the total without confirmation, or block the Done button.
+async function readReceipt(target) {
+  if(!receiptCurrent(target) || !target.photo || target.scan)return;
+  const scan={};
+  target.scan=scan;
+  target.suggestion=null;
+  const live=()=>receiptCurrent(target) && target.scan===scan;
+  function finish(suggestion) {
+    if(!live())return;
+    stopReceiptScan(target);
+    target.suggestion=suggestion;
+    renderReceiptPanel(target.trip,target.budget);
+    if(suggestion===null)receiptMessage(budgetText(
+      'Photo saved. Enter the total manually or scan again.',
+      'Foto guardada. Introduce el total o vuelve a escanear.'));
+    else receiptMessage(budgetText('Photo saved. Check the amount before saving it.',
+      'Foto guardada. Revisa el importe antes de guardarlo.'));
+  }
+  scan.timer=setTimeout(()=>finish(null),30000);
+  renderReceiptPanel(target.trip,target.budget);
+  try{
+    const lib=await loadReceiptLibrary();
+    if(!live())return;
+    const worker=await lib.createWorker('eng');
+    if(!live()){await worker.terminate();return;}
+    scan.worker=worker;
+    const result=await worker.recognize(target.photo);
+    finish(detectReceiptTotal(result.data.text));
+  }catch{finish(null);}
+}
+
+$('receiptRead').onclick=()=>{
+  const target=receiptTarget;
+  if(receiptBusy || !receiptCurrent(target) || !target.photo)return;
+  if(target.suggestion!=null)confirmReceiptTotal(target,target.suggestion);
+  else void readReceipt(target);
+};
+$('tripSummaryDialog').addEventListener('close',()=>{
+  if(!$('tripSummaryDialog').open)resetReceipt();
+});
 
 $('receiptManual').onclick = () => {
 
@@ -6951,121 +7266,12 @@ $('receiptClear').onclick = () => {
   const target = receiptTarget;
 
   if (saveActualTripTotal(target, null)) {
+    stopReceiptScan(target);
+    target.suggestion=null;
 
     refreshReceiptViews(target);
 
     $('receiptStatus').textContent = '';
-  }
-};
-
-$('receiptFile').onchange = async () => {
-
-  const file = $('receiptFile').files[0];
-
-  $('receiptFile').value = '';
-
-  if (
-    !file ||
-    receiptBusy ||
-    !receiptTarget
-  ) return;
-
-  if (
-    file.size > 20_000_000 ||
-    !file.type.startsWith('image/')
-  ) {
-
-    $('receiptStatus').textContent =
-      budgetText(
-        'Choose an image smaller than 20 MB.',
-        'Elige una imagen menor de 20 MB.'
-      );
-
-    return;
-  }
-
-  const target = receiptTarget;
-
-  receiptBusy = true;
-
-  $('receiptScan').disabled = true;
-  $('receiptManual').disabled = true;
-  $('receiptClear').disabled = true;
-  $('tripSummaryClose').disabled = true;
-
-  let worker = null;
-
-  try {
-
-    $('receiptStatus').textContent =
-      budgetText(
-        'Preparing receipt scanner…',
-        'Preparando escáner…'
-      );
-
-    const Tesseract =
-      await loadReceiptLibrary();
-
-    worker = await Tesseract.createWorker(
-      'eng'
-    );
-
-    $('receiptStatus').textContent =
-      budgetText(
-        'Reading receipt…',
-        'Leyendo recibo…'
-      );
-
-    const result = await worker.recognize(file);
-
-    const detected = detectReceiptTotal(
-      result.data.text
-    );
-
-    if (
-      current !== target.listId ||
-      receiptTarget?.trip.id !== target.trip.id ||
-      !$('tripSummaryDialog').open
-    ) return;
-
-    $('receiptStatus').textContent =
-      detected === null
-
-        ? budgetText(
-            'Total uncertain. Enter it manually.',
-            'Total incierto. Introdúcelo manualmente.'
-          )
-
-        : budgetText(
-            'Check the detected total before saving.',
-            'Verifica el total detectado antes de guardar.'
-          );
-
-    confirmReceiptTotal(target, detected);
-
-  } catch {
-
-    $('receiptStatus').textContent =
-      budgetText(
-        'Could not scan receipt. You can enter the total manually.',
-        'No se pudo escanear el recibo. Puedes introducir el total manualmente.'
-      );
-
-  } finally {
-
-    if (worker) {
-
-      try {
-        await worker.terminate();
-      } catch {}
-    }
-
-    receiptBusy = false;
-
-    $('receiptScan').disabled = false;
-    $('receiptManual').disabled = false;
-    $('receiptClear').disabled = false;
-    $('tripSummaryClose').disabled = false;
   }
 };
 
@@ -7538,6 +7744,11 @@ function showTripSummary(trip, budget) {
 
   if (!trip) return;
 
+  resetReceipt();
+  receiptTarget={
+    listId:current,trip,budget,epoch:wnManagedEpoch,owner:wnManagedAccount,
+    key:[wnManagedAccount,current,trip.id],photo:null,changed:false
+  };
   $('receiptPanel').open = actualTripTotal(current,trip.id)!==null;
 
   $('receiptStatus').textContent = '';
@@ -7725,6 +7936,7 @@ function showTripSummary(trip, budget) {
           );
   }
 
+  void loadTripReceipt(receiptTarget);
   const dialog = $('tripSummaryDialog');
 
   if (!dialog.open) {
@@ -8617,11 +8829,20 @@ async function wnSaveShoppingItem(target, inline = false) {
 $('photoSaveItem').onclick = () => wnSaveShoppingItem(photoTarget);
 // Inline item shortcuts reuse the existing photo and Saved Items handlers.
 let wnInlinePhotoTarget = null;
-function wnInlineButtons(i){
-  const id=escapeHTML(i.id), name=escapeHTML(i.name), saved=!!findSavedItem(i.name);
+// Keep the reference image on the item row. Only empty items need an add-photo shortcut.
+$('detail').addEventListener('error',event=>{
+  if(event.target.matches?.('.wn-item-thumb img'))event.target.hidden=true;
+},true);
+
+function wnItemPhotoButton(i){
+  const id=escapeHTML(i.id),name=escapeHTML(i.name);
   const camera=photoText(i.photo?'View photo':'Add a photo',i.photo?'Ver foto':'Añadir foto');
+  return `<button type="button" class="outline wn-inline-camera${i.photo?' has-photo wn-item-thumb':''}" data-wn-camera="${id}" aria-label="${camera}: ${name}" title="${camera}">${i.photo?`<img class="item-photo" src="${escapeHTML(photoURL(i))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<svg class="wn-row-icon wn-row-icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>'}</button>`;
+}
+function wnInlineButtons(i){
+  const id=escapeHTML(i.id),name=escapeHTML(i.name),saved=!!findSavedItem(i.name);
   const favorite=photoText(saved?'Remove from Saved Items':'Save to Saved Items',saved?'Quitar de artículos guardados':'Guardar artículo');
-  return `<button type="button" class="outline wn-inline-camera${i.photo?' has-photo':''}" data-wn-camera="${id}" aria-label="${camera}: ${name}" title="${camera}">${i.photo?`<img class="item-photo" src="${escapeHTML(photoURL(i))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<svg class="wn-row-icon wn-row-icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>'}</button><button type="button" class="outline wn-inline-star" data-wn-favorite="${id}" aria-pressed="${saved}" aria-label="${favorite}: ${name}" title="${favorite}"><svg class="wn-row-icon wn-row-icon-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9Z"/></svg></button>`;
+  return `${i.photo?'':wnItemPhotoButton(i)}<button type="button" class="outline wn-inline-star" data-wn-favorite="${id}" aria-pressed="${saved}" aria-label="${favorite}: ${name}" title="${favorite}"><svg class="wn-row-icon wn-row-icon-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9Z"/></svg></button>`;
 }
 $('detail').addEventListener('click',async e=>{
   const camera=e.target.closest('[data-wn-camera]'), star=e.target.closest('[data-wn-favorite]');
@@ -12648,7 +12869,7 @@ profileDialog.addEventListener('close', () => {
     id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
     const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Ask</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
-    const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/wn-connection-duo.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make every day easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
+    const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/get-started-character.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make every day easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
     let welcomeSeen=false;try{welcomeSeen=localStorage.getItem('wn-universal-welcome-v5')==='1';}catch{}function chooseWelcome(mode){welcomeSeen=true;try{localStorage.setItem('wn-universal-welcome-v5','1');}catch{}onboard.close();if(mode==='hands'){prefs.shortcut=true;prefs.spoken=true;savePrefs();open(id('openIdentityProfile'));}else if(mode==='prefs'){open(id('openIdentityProfile'));id('wnUPreferences').open=true;}}id('wnUWStandard').onclick=()=>{chooseWelcome('standard');if(!activeIdentity){profileButton.click();wnAccountMode('create');}};for(const [key,mode] of [['wnUWCreate','create'],['wnUWLogin','login']])id(key).onclick=()=>{chooseWelcome('standard');profileButton.click();wnAccountMode(mode);};id('wnUWHands').onclick=()=>chooseWelcome('hands');id('wnUWPrefs').onclick=()=>chooseWelcome('prefs');onboard.addEventListener('cancel',e=>{e.preventDefault();chooseWelcome('standard');});
     function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=es()?'Invitar':'Invite';if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Pide algo':'Quick Ask');const rLabel=es()?'Pide algo':'Quick Ask';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!welcomeSeen&&wnIdentityChecked&&!activeIdentity&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','A little help makes a big difference.','Un poco de ayuda hace una gran diferencia.'],['wnUWCopy','Share a list. Shop together. Make every day easier.','Comparte una lista. Compren juntos. Haz cada día más fácil.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','I already have an account','Ya tengo una cuenta'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility settings','Configuración de accesibilidad'],['wnUWAccessSummary','Accessibility options','Opciones de accesibilidad'],['wnUWFooter','Thoughtfulness made simple.','Un gesto sencillo puede hacer mucho.']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
     // Curated recipe suggestions (not an external AI or recipe database).
@@ -15176,6 +15397,38 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
 <script src="assets/quick-pair/quick.js?v=launch1"></script>
 <script src="assets/quick-pair/integration.js?v=launch1"></script>
 <style id="wnLaunchStyles">
+#receiptPanel [hidden],#wnCamera [hidden]{display:none!important}
+#receiptPanel .receipt-actions{gap:9px;margin-top:12px}
+#receiptPanel button{min-width:0;min-height:46px;height:auto;padding:10px 7px;font-size:calc(.94rem * var(--wn-type-scale,1));line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.wn-photo-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:8px}
+#receiptPanel #receiptScan::before{width:22px;height:22px;vertical-align:middle;display:inline-block;content:"";background:var(--wn23-camera) center/contain no-repeat;margin-inline-end:5px}
+#receiptPanel #receiptHint,#receiptPanel #receiptStatus{line-height:1.4;margin:10px 0;font-size:calc(.9rem * var(--wn-type-scale,1));overflow-wrap:anywhere}
+#receiptStatus:empty{display:none}
+#receiptSaved{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+#receiptPanel #receiptView{display:flex;align-items:center;gap:12px;padding:8px 12px;text-align:start}
+#receiptPreview{width:44px;height:58px;object-fit:contain;background:#08070b;border-radius:5px;flex-shrink:0}
+#receiptPanel #receiptRemove{min-width:46px;width:46px;padding:8px;display:grid;place-items:center}
+#receiptRemove svg{width:21px;height:21px}
+#receiptPanel #receiptClear,#receiptPanel #receiptRemove{color:var(--app-danger,#ffb8b8)!important}
+#receiptPanel #receiptStatus[data-error="true"]{color:var(--app-danger,#ffb8b8)!important}
+:root dialog#wnReceiptImage[open]{width:min(96vw,800px)!important;padding:14px!important;grid-template-rows:auto minmax(0,1fr) auto}
+#wnReceiptImage .wn-zoom{overflow:auto;min-width:0;max-height:62vh;border-radius:10px;background:#08070b;overscroll-behavior:contain}
+#wnReceiptImage .wn-zoom button{display:block;border:0!important;border-radius:0;padding:0;background:none!important;cursor:zoom-in;min-height:0}
+#wnReceiptImage .wn-zoom img{width:100%;height:auto;display:block}
+#wnReceiptImage .wn-zoom button[aria-pressed=true]{width:210%;max-width:none;cursor:zoom-out}
+#wnCamera video{width:100%;max-height:48dvh;background:#07060a;border-radius:14px;object-fit:contain}
+#wnCamera .wn-quick-controls{display:flex;flex-wrap:wrap;gap:9px}
+#wnCamera .wn-quick-controls button{min-width:0;flex:1 1 112px}
+:root main.wrap #detail :is(#items,#completed) .item button.wn-item-thumb{
+  flex:0 0 46px;display:grid;place-items:center;position:relative;width:46px;min-width:46px;height:46px;min-height:46px;
+  margin:0;padding:2px!important;border-radius:12px!important;overflow:hidden;
+  background:var(--wn-detail-base,#18141e)!important;border:1px solid var(--wn-detail-edge,#665274)!important;box-shadow:none!important}
+#detail .item .wn-item-thumb .item-photo{
+  display:block;width:40px;height:40px;object-fit:cover;border-radius:9px;pointer-events:none;margin:0;position:relative}
+#detail .item .wn-item-thumb::before{content:"";position:absolute;inset:8px;background:var(--wn23-camera) center/contain no-repeat}
+#detail .item .wn-item-thumb .item-photo[hidden]{display:none!important}
+#detail .item .wn-item-thumb:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
 :root dialog.wn-sheet[open]{display:grid!important;gap:14px;margin:auto!important;inset:0!important;width:min(92vw,420px)!important;max-height:88dvh!important;padding:22px!important;border:1px solid #44394f!important;border-radius:24px!important;overflow:auto;background:#121016!important;color:#fbf8ff!important;box-shadow:0 18px 56px #000a}
 .wn-sheet::backdrop{background:#000b}
 .wn-sheet :is(h2,h3,p){margin:0;line-height:1.4;overflow-wrap:anywhere}
