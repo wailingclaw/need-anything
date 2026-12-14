@@ -1263,7 +1263,78 @@ class PushRequestSession(requests.Session):
 
 # Account device push: no user content or list keys in lock-screen payloads.
 ACCOUNT_PUSH_ENABLED = os.environ.get('ACCOUNT_PUSH_ENABLED','false').lower()=='true'
-ACCOUNT_PUSH_VISIBILITY = "WITH visible AS (\n                                  SELECT n.id, n.kind, n.connection_id, n.created_at, n.read_at,\n                                         NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,\n                                         NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,\n                                         i.id AS actor_id, i.username, i.display_name,\n                                         i.emblem, i.emblem_color, i.emblem_collection, i.personal_art, NULL::uuid AS quick_ask_recipient_id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identities i ON i.id = n.actor_id\n                                  JOIN public.identity_connections c ON c.id = n.connection_id\n                                  WHERE n.recipient_id = %s\n                                    AND ((n.kind = 'connection_request' AND c.status = 'pending'\n                                          AND c.recipient_id = n.recipient_id AND c.requester_id = n.actor_id)\n                                      OR (n.kind = 'connection_accepted' AND c.status = 'accepted'\n                                          AND c.requester_id = n.recipient_id AND c.recipient_id = n.actor_id))\n                                    AND NOT EXISTS (\n                                      SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id = n.recipient_id AND b.blocked_id = n.actor_id)\n                                         OR (b.blocker_id = n.actor_id AND b.blocked_id = n.recipient_id)\n                                    )\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,\n                                         i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id\n                                  JOIN public.identity_shared_circles c ON c.id=m.circle_id\n                                  JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='circle_invitation' AND m.status='pending' AND n.recipient_id=m.member_id AND n.actor_id=m.owner_id)\n                                      OR (n.kind='circle_accepted' AND m.status='accepted' AND n.recipient_id=m.owner_id AND n.actor_id=m.member_id))\n                                    AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)\n                                      OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b\n                                      WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)\n                                         OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id\n                                  JOIN public.lists l ON l.id=v.list_id\n                                  JOIN public.identity_connections k ON k.id=v.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s AND v.expires_at>now()\n                                    AND ((n.kind='list_invitation' AND v.status IN ('pending','accepted') AND n.recipient_id=v.recipient_id AND n.actor_id=v.sender_id)\n                                      OR (n.kind='list_accepted' AND v.status='accepted' AND n.recipient_id=v.sender_id AND n.actor_id=v.recipient_id))\n                                    AND ((k.requester_id=v.sender_id AND k.recipient_id=v.recipient_id) OR (k.recipient_id=v.sender_id AND k.requester_id=v.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))\n                                  UNION ALL\n                                  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,\n                                         NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,\n                                         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,r.id\n                                  FROM public.identity_notifications n\n                                  JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id\n                                  JOIN public.identity_quick_asks a ON a.id=r.ask_id\n                                  JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'\n                                  JOIN public.identities i ON i.id=n.actor_id\n                                  WHERE %s AND n.recipient_id=%s\n                                    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now() AND r.status='pending')\n                                      OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no'))\n                                      OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))\n                                    AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))\n                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))\n                                    AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))\n                                ) SELECT v.kind FROM visible v JOIN public.identity_notifications n ON n.id=v.id WHERE v.id=%s AND n.dismissed_at IS NULL"
+# After acceptance the same inbox row carries later messages. Both sides
+# use the reply preference, even when the original row was a request.
+ACCOUNT_PUSH_VISIBILITY = """WITH visible AS (
+  SELECT n.id, n.kind, n.connection_id, n.created_at, n.read_at,
+         NULL::uuid AS shared_invitation_id, NULL::uuid AS circle_id, NULL::text AS circle_name,
+         NULL::uuid AS list_invitation_id, NULL::text AS list_name, NULL::text AS list_status,
+         i.id AS actor_id, i.username, i.display_name,
+         i.emblem, i.emblem_color, i.emblem_collection, i.personal_art, NULL::uuid AS quick_ask_recipient_id
+  FROM public.identity_notifications n
+  JOIN public.identities i ON i.id = n.actor_id
+  JOIN public.identity_connections c ON c.id = n.connection_id
+  WHERE n.recipient_id = %s
+    AND ((n.kind = 'connection_request' AND c.status = 'pending'
+          AND c.recipient_id = n.recipient_id AND c.requester_id = n.actor_id)
+      OR (n.kind = 'connection_accepted' AND c.status = 'accepted'
+          AND c.requester_id = n.recipient_id AND c.recipient_id = n.actor_id))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.identity_blocks b
+      WHERE (b.blocker_id = n.recipient_id AND b.blocked_id = n.actor_id)
+         OR (b.blocker_id = n.actor_id AND b.blocked_id = n.recipient_id)
+    )
+  UNION ALL
+  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
+         m.id,c.id,c.name,NULL::uuid,NULL::text,NULL::text,i.id AS actor_id,i.username,i.display_name,
+         i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid
+  FROM public.identity_notifications n
+  JOIN public.identity_shared_circle_members m ON m.id=n.shared_invitation_id
+  JOIN public.identity_shared_circles c ON c.id=m.circle_id
+  JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
+  JOIN public.identities i ON i.id=n.actor_id
+  WHERE %s AND n.recipient_id=%s
+    AND ((n.kind='circle_invitation' AND m.status='pending' AND n.recipient_id=m.member_id AND n.actor_id=m.owner_id)
+      OR (n.kind='circle_accepted' AND m.status='accepted' AND n.recipient_id=m.owner_id AND n.actor_id=m.member_id))
+    AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)
+      OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+      WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
+         OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id))
+  UNION ALL
+  SELECT n.id,n.kind,n.connection_id,n.created_at,n.read_at,
+         NULL::uuid,NULL::uuid,NULL::text,v.id,l.data::jsonb->>'name',v.status,
+         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,NULL::uuid
+  FROM public.identity_notifications n
+  JOIN public.identity_list_invitations v ON v.id=n.list_invitation_id
+  JOIN public.lists l ON l.id=v.list_id
+  JOIN public.identity_connections k ON k.id=v.connection_id AND k.status='accepted'
+  JOIN public.identities i ON i.id=n.actor_id
+  WHERE %s AND n.recipient_id=%s AND v.expires_at>now()
+    AND ((n.kind='list_invitation' AND v.status IN ('pending','accepted') AND n.recipient_id=v.recipient_id AND n.actor_id=v.sender_id)
+      OR (n.kind='list_accepted' AND v.status='accepted' AND n.recipient_id=v.sender_id AND n.actor_id=v.recipient_id))
+    AND ((k.requester_id=v.sender_id AND k.recipient_id=v.recipient_id) OR (k.recipient_id=v.sender_id AND k.requester_id=v.recipient_id))
+    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))
+  UNION ALL
+  SELECT n.id,CASE WHEN n.kind='quick_ask_request' AND r.status='yes'
+                   THEN 'quick_ask_response' ELSE n.kind END,n.connection_id,n.created_at,n.read_at,
+         NULL::uuid,NULL::uuid,NULL::text,NULL::uuid,NULL::text,NULL::text,
+         i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,r.id
+  FROM public.identity_notifications n
+  JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id
+  JOIN public.identity_quick_asks a ON a.id=r.ask_id
+  JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'
+  JOIN public.identities i ON i.id=n.actor_id
+  WHERE %s AND n.recipient_id=%s
+    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now()
+          AND (r.status='pending' OR (r.status='yes' AND n.created_at>r.responded_at)))
+      OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no')
+          AND (n.created_at<=r.responded_at OR (a.status='open' AND a.expires_at>now())))
+      OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))
+    AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))
+    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))
+    AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))
+) SELECT v.kind FROM visible v JOIN public.identity_notifications n ON n.id=v.id WHERE v.id=%s AND n.dismissed_at IS NULL"""
 ACCOUNT_PUSH_PREFS = {'connection_request':'connection_requests','connection_accepted':'connection_accepted','circle_invitation':'circle_invitations','circle_accepted':'circle_accepted','quick_ask_request':'quick_ask_requests','quick_ask_response':'quick_ask_responses','quick_ask_completed':'quick_ask_completed','list_invitation':'list_invitations','list_accepted':'list_accepted'}
 _account_push_thread = None
 
@@ -1354,24 +1425,40 @@ def account_push_batch():
     from pywebpush import webpush, WebPushException
     # Only new, unread events after opt-in. Claim before network I/O; no duplicate retries.
     with connect() as db:
-        rows=db.execute("""SELECT n.id AS notification_id,n.kind,n.recipient_id,d.endpoint_hash,d.session_id
+        rows=db.execute("""SELECT n.id AS notification_id,n.kind,n.recipient_id,n.created_at,d.endpoint_hash,d.session_id
           FROM public.identity_notifications n JOIN public.identity_sessions s ON s.identity_id=n.recipient_id
           JOIN public.identity_push_devices d ON d.session_id=s.id
           WHERE s.revoked_at IS NULL AND s.expires_at>now() AND n.dismissed_at IS NULL
             AND n.created_at>=d.enrolled_at AND n.created_at>now()-interval '5 minutes'
-            AND NOT EXISTS(SELECT 1 FROM public.identity_push_attempts a WHERE a.notification_id=n.id AND a.endpoint_hash=d.endpoint_hash)
+            AND (n.kind NOT IN ('quick_ask_request','quick_ask_response') OR n.read_at IS NULL)
+            AND NOT EXISTS(SELECT 1 FROM public.identity_push_attempts a
+                WHERE a.notification_id=n.id AND a.endpoint_hash=d.endpoint_hash
+                  AND a.attempted_at>=n.created_at)
           ORDER BY n.created_at LIMIT 30""").fetchall()
     for row in rows:
         with connect() as db:
             device=db.execute('SELECT d.subscription,d.language FROM public.identity_push_devices d JOIN public.identity_sessions s ON s.id=d.session_id WHERE d.endpoint_hash=%s AND d.session_id=%s AND s.identity_id=%s AND s.revoked_at IS NULL AND s.expires_at>now() FOR UPDATE OF d',(row['endpoint_hash'],row['session_id'],row['recipient_id'])).fetchone()
             if not device: continue
+            # Serialize with a new message, dismissal or read on this inbox row.
+            # A changed timestamp means a newer message will be picked up next pass.
+            source=db.execute("""SELECT actor_id FROM public.identity_notifications
+                WHERE id=%s AND created_at=%s AND dismissed_at IS NULL
+                  AND (kind NOT IN ('quick_ask_request','quick_ask_response') OR read_at IS NULL)
+                FOR UPDATE""",(row['notification_id'],row['created_at'])).fetchone()
+            if not source: continue
             owner=row['recipient_id']
             flags=lambda *names: all(os.environ.get(n,'false').lower()=='true' for n in names)
             visible=db.execute(ACCOUNT_PUSH_VISIBILITY,(owner,flags('CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED'),owner,os.environ.get('LIST_INVITATIONS_ENABLED','true').lower()=='true',owner,flags('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED'),owner,row['notification_id'])).fetchone()
-            claim=db.execute('INSERT INTO public.identity_push_attempts(notification_id,endpoint_hash) SELECT id,%s FROM public.identity_notifications WHERE id=%s ON CONFLICT DO NOTHING RETURNING notification_id',(row['endpoint_hash'],row['notification_id'])).fetchone()
+            # One claim per device for the newest unread message. Repeated
+            # polls or competing workers must never resend the same update.
+            claim=db.execute("""INSERT INTO public.identity_push_attempts AS prev
+                (notification_id,endpoint_hash,attempted_at) VALUES (%s,%s,clock_timestamp())
+                ON CONFLICT (notification_id,endpoint_hash) DO UPDATE
+                    SET attempted_at=EXCLUDED.attempted_at
+                    WHERE prev.attempted_at < %s
+                RETURNING notification_id""",(row['notification_id'],row['endpoint_hash'],row['created_at'])).fetchone()
             if not claim or not visible: continue
-            source=db.execute('SELECT actor_id FROM public.identity_notifications WHERE id=%s',(row['notification_id'],)).fetchone()
-            if not source or wutsnew.muted(db,owner,source['actor_id']): continue
+            if wutsnew.muted(db,owner,source['actor_id']): continue
             # Circle-specific mute applies to circle-originated Quick Ask and accepted circle notices.
             muted=db.execute("""SELECT 1 FROM public.identity_notifications n
                 LEFT JOIN public.identity_quick_ask_recipients r ON r.id=n.quick_ask_recipient_id
