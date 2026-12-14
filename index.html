@@ -2630,7 +2630,21 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 .wn-pickup-panel strong{overflow-wrap:anywhere}
 .wn-pickup-panel button{min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere}
 .wn-pickup-panel .primary{grid-column:1/-1;width:100%}
-#wnNetwork{padding:12px;border-radius:14px;background:#2e251a;color:#fff2ce;border:1px solid #b29a67;line-height:1.4;margin:8px 0}
+#wnNetwork{
+  position:sticky;top:max(8px,env(safe-area-inset-top));z-index:24;
+  box-sizing:border-box;display:flex;align-items:center;gap:.65rem;
+  width:fit-content;max-width:min(25rem,calc(100% - 24px));margin:8px auto;
+  padding:10px 15px;border:1px solid #a37b4c;border-radius:18px;
+  background:#282119;color:#ffedcf;box-shadow:0 4px 14px #0005;
+  font-size:1rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere;
+}
+#wnNetwork::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#ffbf68;box-shadow:0 0 8px #ffae4285}
+#wnNetwork[data-kind=saving],#wnNetwork[data-kind=ok]{background:#102728;color:#d7fffb;border-color:#438a85}
+#wnNetwork[data-kind=saving]::before,#wnNetwork[data-kind=ok]::before{background:#59fbdf;box-shadow:0 0 8px #4bffe580}
+#detail [data-check]:indeterminate{opacity:1;accent-color:#f7ba63}
+@media(forced-colors:active){#wnNetwork{border-color:CanvasText}#wnNetwork::before{background:CanvasText;box-shadow:none}}
+:root main #detail.wn-list-waiting > :not(#back):not(.top){display:none!important}
+#detail.wn-list-waiting #count{font-size:1rem;line-height:1.45;max-width:28em}
 .wn-sheet .wn-contact{min-height:44px;display:flex;justify-content:center;align-items:center;overflow-wrap:anywhere}
 #wnPrivacyInfo,#wnDeleteAccount,#wnAddPickup{max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
 #wnPrivacyInfo p,#wnDeleteAccount p,#wnAddPickup small{line-height:1.5;overflow-wrap:anywhere}
@@ -3754,6 +3768,7 @@ function wnClearListView(){
   for(const d of document.querySelectorAll('dialog[open]')){if(!['profileDialog','identityDialog'].includes(d.id))d.close();}
 }
 function wnDropManaged(id){
+  wnForgetSync(id);
   wnForgetResume(id);
   state.links=state.links.filter(l=>l.id!==id);delete lists[id];delete seenEvents[id];lastCallMembers.delete(id);
   if(current===id)wnClearListView();save();saveSeenEvents();render();
@@ -3788,7 +3803,7 @@ async function wnManagedSync(force=false){
 }
 window.wnManagedIdentityChanged=function(id){
   if(id===wnManagedAccount)return;
-  wnManagedEpoch++;actionRevision++;wnManagedLast=0;
+  wnManagedEpoch++;actionRevision++;wnManagedLast=0;wnResetSync();
   const previous=wnManagedAccount;
   wnManagedAccount=id;
   if(previous){
@@ -4345,7 +4360,20 @@ function categoryForItem(name) {
   return '📦 Other';
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hide');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').classList.add('hide'),4500)}
-async function api(path,data){const epoch=wnManagedEpoch;let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-WutNeed-Account':wnManagedAccount||''},body:JSON.stringify(data),cache:'no-store'});let j=await r.json();if(epoch!==wnManagedEpoch)throw Error('Account changed');if(!r.ok)throw Error(j.error||'Connection failed');return j}
+async function api(path,data){
+  const epoch=wnManagedEpoch;
+  const bounded=(path==='/api/action'&&data.action==='check')||path==='/api/identity/managed-lists/catalog';
+  const controller=bounded?new AbortController():null;
+  const timeout=bounded?setTimeout(()=>controller.abort(),15000):null;
+  try{
+    const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-WutNeed-Account':wnManagedAccount||''},
+      body:JSON.stringify(data),cache:'no-store',signal:controller?.signal});
+    const j=await r.json();
+    if(epoch!==wnManagedEpoch)throw Error('Account changed');
+    if(!r.ok)throw Error(j.error||'Connection failed');
+    return j;
+  }finally{clearTimeout(timeout);}
+}
 
 
 function linkFor(l){return `${location.origin}/?list=${encodeURIComponent(l.id)}&key=${encodeURIComponent(l.key)}`}
@@ -4652,18 +4680,103 @@ $('detail').addEventListener('click', e => {
     openPhotoDialog(button.dataset.photoItem);
   }
 });
+// Track uncertain checkmarks in this account and tab only. Never replay a write.
+const wnStaleLists=new Set(), wnUnverified=new Map();
+let wnSavingCheck=null, wnSyncNotice=null, wnNoticeTimer=null;
+function wnForgetSync(id){
+  wnStaleLists.delete(id);
+  wnUnverified.delete(id);
+  if(wnSyncNotice?.id===id)wnSyncNotice=null;
+}
+function wnResetSync(){
+  wnStaleLists.clear();wnUnverified.clear();wnSyncNotice=null;
+  clearTimeout(wnNoticeTimer);
+  clearTimeout(wnSavingCheck?.timer);wnSavingCheck=null;
+}
+function wnShowSync(id,kind,en,es){
+  if(id!==current)return;
+  clearTimeout(wnNoticeTimer);
+  wnSyncNotice={id,kind,en,es};
+  wnNoticeTimer=setTimeout(()=>{
+    wnSyncNotice=null;window.wnNetworkStatus?.();
+  },kind==='warning'?6000:2400);
+  window.wnNetworkStatus?.();
+}
+function wnBeginCheck(id){
+  wnSyncNotice=null;
+  const job={id,slow:false};
+  job.timer=setTimeout(()=>{
+    if(wnSavingCheck!==job)return;
+    job.slow=true;window.wnNetworkStatus?.();
+  },450);
+  wnSavingCheck=job;
+  return job;
+}
+function wnCheckUnknown(id,extra){
+  if(!wnUnverified.has(id))wnUnverified.set(id,new Map());
+  wnUnverified.get(id).set(extra.itemId,extra.done);
+  wnStaleLists.add(id);
+}
+function wnListVerified(id,list){
+  const pending=wnUnverified.get(id),stale=wnStaleLists.delete(id);
+  wnUnverified.delete(id);
+  if(id!==current)return;
+  if(!pending){
+    if(stale)wnShowSync(id,'ok','List updated','Lista actualizada');
+    return;
+  }
+  let mismatch=false;
+  for(const [key,done] of pending){
+    const row=list.items.find(i=>i.id===key);
+    if(!row||row.done!==done)mismatch=true;
+  }
+  if(pending.size>1){
+    if(mismatch)wnShowSync(id,'warning','List updated. Review your checkmarks.','Lista actualizada. Revisa las marcas.');
+    else wnShowSync(id,'ok','Changes confirmed','Cambios confirmados');
+    return;
+  }
+  const key=pending.keys().next().value, row=list.items.find(i=>i.id===key);
+  if(!row){wnShowSync(id,'warning','Item no longer on this list','El artículo ya no está en la lista');return;}
+  const characters=Array.from(String(row.name||''));
+  const name=characters.length>28?characters.slice(0,27).join('')+'…':characters.join('');
+  wnShowSync(id,mismatch?'warning':'ok',
+    (row.done?'Checked · ':'Unchecked · ')+name,
+    (row.done?'Con marca · ':'Sin marcar · ')+name);
+}
+async function wnListRead(link){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  try{
+    const r=await fetch(`/api/list?id=${encodeURIComponent(link.id)}&key=${encodeURIComponent(link.key)}`,
+      {cache:'no-store',signal:controller.signal});
+    if(!r.ok)return {status:r.status};
+    const data=await r.json();
+    if(!Array.isArray(data?.list?.items))throw Error('Missing list');
+    return {data};
+  }finally{clearTimeout(timer);}
+}
 let refreshInProgress = false;
 
-async function refresh(silent=true) {
+async function refresh(silent=true,verify=false) {
   if (refreshInProgress || !navigator.onLine) return;
   refreshInProgress = true;
 
-  try {await wnManagedSync();const linksToRefresh = current
+  try {if(!verify)await wnManagedSync();const linksToRefresh = current
   ? state.links.filter(l => l.id === current)
   : [...state.links];
 
-for (let l of linksToRefresh) {const requestRevision = actionRevision;try{let r=await fetch(`/api/list?id=${encodeURIComponent(l.id)}&key=${encodeURIComponent(l.key)}`,{cache:'no-store'});if(!r.ok){if(l.managed&&r.status===404&&requestRevision===actionRevision)wnDropManaged(l.id);continue;}let data=await r.json(),prev=lists[l.id];if (busy || requestRevision !== actionRevision || !state.links.some(x=>x.id===l.id)) continue;if(data.managed){l.managed=true;l.owner=data.owner;save();}
-
+for(const l of linksToRefresh){
+  const requestRevision=actionRevision;
+  try{
+    const {data,status}=await wnListRead(l);
+    if(busy||requestRevision!==actionRevision||!state.links.some(x=>x.id===l.id&&x.key===l.key))continue;
+    if(!data){
+      if(l.managed&&status===404)wnDropManaged(l.id);
+      else wnStaleLists.add(l.id);
+      continue;
+    }
+    const prev=lists[l.id];
+    if(data.managed){l.managed=true;l.owner=data.owner;save();}
 if (draggingItem && l.id === current) continue;if (!Object.prototype.hasOwnProperty.call(seenEvents, l.id)) {
   seenEvents[l.id] = (data.list.events || [])
 .filter(isListUpdate)
@@ -4672,6 +4785,7 @@ if (draggingItem && l.id === current) continue;if (!Object.prototype.hasOwnPrope
 }
 lists[l.id]=data.list;
 lists[l.id].updatedAt=data.version;
+wnListVerified(l.id,data.list);
 
 if (current === l.id) {
   seenEvents[l.id] = (data.list.events || [])
@@ -4684,7 +4798,15 @@ if(prev&&data.list.events?.length){let old=new Set((prev.events||[]).map(x=>x.id
   ? `¡${e.by} está de compras! ¿Necesitas algo?`
   : `${e.by} is shopping! Need anything?`);if(e.type==='lastCall')toast(language === 'es'
   ? `🔔 ¡Última llamada de ${e.by}!`
-  : `🔔 Last call from ${e.by}!`)}}}}catch(e){if(!silent)toast(t('connectionError'))}}if (!draggingItem && !busy) render();
+  : `🔔 Last call from ${e.by}!`)}}}}
+  catch(e){
+    if(!busy&&requestRevision===actionRevision&&state.links.some(x=>x.id===l.id&&x.key===l.key)){
+      wnStaleLists.add(l.id);
+
+    }
+  }
+}
+if (!draggingItem && !busy) render();
 
   } finally {
     refreshInProgress = false;
@@ -4995,7 +5117,7 @@ async function act(action, extra = {}) {
   if(['done','start'].includes(action)&&wnRemovals.size)wnStopRemovals();
   if (busy) return false;
   if(!navigator.onLine){
-    toast(wnLang('Offline. Reconnect and try again.','Sin conexión. Vuelve a conectarte e inténtalo de nuevo.'));
+    if(!wnManagedAccount||!current)toast(wnLang('Offline. Reconnect and try again.','Sin conexión. Vuelve a conectarte e inténtalo de nuevo.'));
     render();return false;
   }
   const l = getLink();
@@ -5007,12 +5129,17 @@ async function act(action, extra = {}) {
 
   const epoch=wnManagedEpoch;
   const previousList = structuredClone(lists[l.id]);
+  const check=action==='check'?wnBeginCheck(l.id):null;
+  let verify=false;
 
   try {
     // Update the screen immediately.
     applyOptimisticUpdate(lists[l.id], action, extra);
     render();
 
+    // Check identity again after waiting for push information.
+    const endpoint=extra.senderEndpoint??await getSenderEndpoint();
+    if(epoch!==wnManagedEpoch||!state.links.some(link=>link.id===l.id&&link.key===l.key))return false;
     // Save the change to the server.
     const result = await api('/api/action', {
       id: l.id,
@@ -5020,16 +5147,21 @@ async function act(action, extra = {}) {
       action,
 person: window.wnListActor || 'Guest',
 memberId: memberId,
-senderEndpoint: extra.senderEndpoint ?? await getSenderEndpoint(),
+senderEndpoint:endpoint,
       ...extra
     });
 
     if(epoch!==wnManagedEpoch)return false;
+    if(check&&!Array.isArray(result?.list?.items))throw Error('Missing list');
     if(action==='done')window.wnDiscoveryCheck?.();
     // Replace temporary information with confirmed data.
     if (epoch===wnManagedEpoch&&state.links.some(link => link.id === l.id)) {
       lists[l.id] = result.list;
       lists[l.id].updatedAt = result.version;
+      if(check){
+        if(check.slow)wnShowSync(l.id,'ok','Saved','Guardado');
+        wnListVerified(l.id,result.list);
+      }
 
       seenEvents[l.id] = (result.list.events || [])
 .filter(isListUpdate)
@@ -5047,6 +5179,14 @@ senderEndpoint: extra.senderEndpoint ?? await getSenderEndpoint(),
       lists[l.id] = previousList;
     }
 
+    if(check){
+      if(state.links.some(link=>link.id===l.id&&link.key===l.key)){
+        wnCheckUnknown(l.id,extra);
+        verify=true;
+      }
+      return false;
+    }
+
     toast(extra.removeGuard
       ?e.message==='Item changed'
         ?wnLang('The list changed. Removal canceled.','La lista cambió. Se canceló la eliminación.')
@@ -5056,9 +5196,14 @@ senderEndpoint: extra.senderEndpoint ?? await getSenderEndpoint(),
     return false;
 
   } finally {
-    busy = false;
+    if(check){
+      clearTimeout(check.timer);
+      if(wnSavingCheck===check)wnSavingCheck=null;
+    }
+    busy=false;
     actionRevision++;
     render();
+    if(verify&&epoch===wnManagedEpoch&&current===l.id)void refresh(true,true);
   }
 }// Smart Budget
 const BUDGET_KEY = 'need-anything-budget-v1';
@@ -6343,6 +6488,7 @@ window.addEventListener('offline',wnStopRemovals);
 window.addEventListener('pagehide',wnStopRemovals);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)wnStopRemovals();});
 function render(){
+  window.wnNetworkStatus?.();
   if(wnRemovals.size)queueMicrotask(wnReviewRemovals);
   window.wnCheckPickup?.();
   $('appBrand').classList.toggle('hide', !!current);
@@ -6350,8 +6496,9 @@ function render(){
 
   wnDeviceShow.hidden=!(wnManagedAccount&&deviceLinks.length);
   wnDeviceShow.textContent=wnLang('Show lists saved on this device','Mostrar listas guardadas en este dispositivo');
-  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small>${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small>${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
 renderLastCall(current ? list : null);
+$('detail').classList.toggle('wn-list-waiting',!!current&&!list);
 
 if (!current) {wnToolsList=null;wnListToolsShow(null);return;}
 
@@ -6359,9 +6506,18 @@ renderBudget(list);
 renderTripHistory(list);
 
 if (!list) {
+  wnToolsList=null;wnListToolsShow(null);
   $('detail').dataset.wnTemplate='';$('wnBillSummary').hidden=true;
-  delete $('listTitle').dataset.wnTr;$('listTitle').textContent = t('loadingList');
-  $('count').textContent = '';
+  for(const key of ['items','completed','shoppingBanner']){
+    const el=$(key);el.replaceChildren();delete el.dataset.lastHTML;
+  }
+  delete $('listTitle').dataset.wnTr;
+  $('listTitle').textContent=activeLink?.name||wnLang('Your list','Tu lista');
+  $('count').textContent=!navigator.onLine
+    ?wnLang('Reconnect to load this list.','Vuelve a conectarte para cargar esta lista.')
+    :wnStaleLists.has(current)
+      ?wnLang('Trying again automatically…','Reintentando automáticamente…')
+      :t('loadingList');
   return;
 }
 wnListToolsSync(list);wnTr.node($('listTitle'),list.name);$('count').textContent=`${list.items.filter(i=>!i.done).length} ${t('leftToGet')}`;$('shoppingBanner').classList.toggle('hide',!list.shopping);if(list.shopping)$('shoppingBanner').innerHTML=`<strong><span class="shopping-status-dot" aria-hidden="true"></span> ${escapeHTML(list.shopping.by)} ${language === 'es' ? '¡está de compras!' : 'is shopping!'}</strong>${list.shopping.lastCall?'':`<p>${t('addBelow')}</p>`}`;
@@ -6440,8 +6596,10 @@ $('detail').querySelectorAll(
 '[data-check], [data-remove], [data-drag], [data-photo-item], [data-budget-price], [data-wn-edit], [data-wn-camera], [data-wn-favorite], ' +
   '#addForm button, #startShop, #lastCall, #doneShop'
 ).forEach(button => {
+  const unknown=button.hasAttribute('data-check')&&!!wnUnverified.get(current)?.has(button.dataset.check);
+  if(button.hasAttribute('data-check'))button.indeterminate=unknown;
   button.disabled =
-    busy ||
+    busy || unknown ||
     (button.id === 'lastCall' && !!list.shopping?.lastCall);
 });
 }
@@ -12008,13 +12166,40 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   connection.id='wnNetwork';
   connection.setAttribute('role','status');
   document.body.prepend(connection);
+  connection.setAttribute('aria-atomic','true');
   function networkStatus(){
-    connection.textContent=wnLang('Offline. Changes need a connection.','Sin conexión. Necesitas internet para guardar.');
-    connection.hidden=navigator.onLine||!activeIdentity;
+    const pending=wnUnverified.has(current);
+    const saving=wnSavingCheck?.id===current;
+    let kind='warning',message='';
+    if(activeIdentity){
+      if(!navigator.onLine){
+        message=pending||saving
+          ?wnLang('Offline. Change unconfirmed.','Sin conexión. Cambio sin confirmar.')
+          :wnLang('Offline. Changes won’t save.','Sin conexión. No se guardarán los cambios.');
+      }else if(saving&&wnSavingCheck.slow){
+        kind='saving';message=wnLang('Saving…','Guardando…');
+      }else if(pending){
+        message=wnLang('Change unconfirmed. Checking list…','Cambio sin confirmar. Revisando la lista…');
+      }else if(wnStaleLists.has(current)){
+        message=getList()
+          ?wnLang('Can’t refresh. List may be out of date.','No se pudo actualizar. La lista podría estar desactualizada.')
+          :wnLang('Can’t load this list yet.','Aún no se puede cargar la lista.');
+      }else if(wnSyncNotice?.id===current){
+        kind=wnSyncNotice.kind;message=wnLang(wnSyncNotice.en,wnSyncNotice.es);
+      }
+    }
+    if(connection.textContent!==message)connection.textContent=message;
+    if(connection.dataset.kind!==kind)connection.dataset.kind=kind;
+    if(connection.hidden!==!message)connection.hidden=!message;
   }
-  window.addEventListener('offline',networkStatus);
+  window.addEventListener('offline',()=>{
+    if(current)wnStaleLists.add(current);
+    networkStatus();
+    if(current&&!getList())render();
+  });
   window.addEventListener('online',()=>{
     networkStatus();
+    if(current&&!getList())render();
     if($('toast').textContent===wnLang('Offline. Reconnect and try again.','Sin conexión. Vuelve a conectarte e inténtalo de nuevo.'))$('toast').classList.add('hide');
     if(activeIdentity){void refresh(false);void notePoll();}
   });
