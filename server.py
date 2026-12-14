@@ -944,7 +944,7 @@ def update_identity_profile(raw_token, data):
 
 # Private identity deletion
 
-def delete_identity(raw_token, password):
+def delete_identity(raw_token, password, expected_owner):
     password = validate_identity_password(password)
 
     with connect() as db:
@@ -952,7 +952,7 @@ def delete_identity(raw_token, password):
             db, raw_token
         )
 
-        if identity is None:
+        if identity is None or str(identity['id'])!=expected_owner:
             return 'unauthorized'
 
         credentials = db.execute(
@@ -1418,6 +1418,7 @@ def deliver_wn95(sub,payload,ttl):
             time.sleep(2)
 
 import wutsnew
+import account_pages
 
 
 def account_push_batch():
@@ -1941,6 +1942,8 @@ def qa_api(handler, action):
     if viewer is None:
         return handler.reply(401,{'error':'Not signed in'})
     actor=viewer['id']
+    if action=='thread' and handler.headers.get('X-WutNeed-Account',str(actor))!=str(actor):
+        return handler.reply(409,{'error':'Account changed. Reopen the conversation.'})
     rate_action = 'send' if action == 'send-connected' else action
     if not persistent_identity_rate_allowed('quick-ask:'+rate_action+':'+str(actor), 10 if rate_action=='send' else 60, 3600 if rate_action=='send' else 60):
         return handler.reply(429,{'error':'Please try again later'})
@@ -2388,6 +2391,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path in account_pages.PAGES:
+            # No sign-in, analytics, script, remote font, cookie or database needed.
+            body=account_pages.render_page(u.path,parse_qs(u.query).get('lang',['en'])[0]=='es')
+            self.send_response(200)
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Length',str(len(body)))
+            self.send_header('Cache-Control','no-cache')
+            self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+            return
 
         if u.path.startswith('/api/identity/'):
             if not IDENTITY_ENABLED:
@@ -4708,6 +4722,8 @@ class Handler(SimpleHTTPRequestHandler):
                         })
 
                     data = self.read_identity_json()
+                    if data.get('rulesVersion')!=account_pages.RULES_VERSION:
+                        return self.reply(400, {'error':'Refresh and agree to the community rules before creating your account.'})
 
                     username = normalize_username(
                         data.get('username')
@@ -4885,7 +4901,8 @@ class Handler(SimpleHTTPRequestHandler):
 
                     result = delete_identity(
                         raw_token,
-                        data.get('password')
+                        data.get('password'),
+                        data.get('accountId')
                     )
 
                     if result == 'unauthorized':

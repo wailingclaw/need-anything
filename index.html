@@ -2624,7 +2624,44 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
 <script defer src="/assets/wutsnew.js?v=tap1"></script>
-<link rel="stylesheet" href="/assets/wutbounce/gallery.css"></head>
+<link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
+.wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
+.wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
+.wn-pickup-panel strong{overflow-wrap:anywhere}
+.wn-pickup-panel button{min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere}
+.wn-pickup-panel .primary{grid-column:1/-1;width:100%}
+#wnNetwork{padding:12px;border-radius:14px;background:#2e251a;color:#fff2ce;border:1px solid #b29a67;line-height:1.4;margin:8px 0}
+#wnReport textarea,#wnReport select{min-width:0;width:100%;font-size:1rem}
+#wnReport .wn-copy{font-size:1rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:27vh;overflow:auto;user-select:text}
+#wnReport button,.wn-sheet .wn-contact{min-height:44px}
+#wnReport .wn-contact,.wn-sheet .wn-contact{display:flex;justify-content:center;align-items:center;overflow-wrap:anywhere}
+#wnPrivacyInfo,#wnDeleteAccount,#wnReport,#wnAddPickup{max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+#wnPrivacyInfo p,#wnDeleteAccount p,#wnReport p,#wnAddPickup small{line-height:1.5;overflow-wrap:anywhere}
+:where(button,a,input,summary,select,textarea):focus-visible{outline:3px solid #c9aeff!important;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.wn-pickup-panel,#wnNetwork,.wu-row,#wnReport{transition:none!important;animation:none!important}}
+:root[data-wn-theme=black] #wnPickedUp.wn-pickup-panel{background:linear-gradient(125deg,#2a2136,#19171f);color:#fbf7ff;border:1px solid #725f86}
+:root[data-wn-theme=black] #wnPickedUp.wn-pickup-panel button.primary:not(:disabled){color:#24142f!important;background:#d6b5ff!important;border:1px solid #e0caff!important}
+:root #wnPickedUp.wn-pickup-panel button{padding:9px!important;min-width:0!important;line-height:1.35!important}
+#identityProfileDialog .wn-rules-box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+#identityProfileDialog .wn-rules-box a{display:flex;align-items:center;color:#d5baff!important;font:inherit;text-underline-offset:3px;min-height:44px;padding:3px;text-align:left}
+#identityProfileDialog .wn-rules-box label{display:flex;align-items:center;min-height:48px;gap:12px;grid-column:1/-1;line-height:1.4}
+#identityProfileDialog #wnRulesCheck{appearance:auto;width:24px!important;min-width:24px!important;min-height:24px!important;height:24px!important;accent-color:#cbaafa;flex:none}
+#wnReport .wn-copy[hidden],#wnReport [role=status]:empty{display:none!important}
+#identityProfileDialog:has(#identityGuestPanel:not(.hide),#identityRecoveryNotice:not(.hide)) #identityDialogHeading{max-width:calc(100% - 54px);margin-left:0!important;text-align:left;overflow-wrap:anywhere;line-height:1.2;text-wrap:balance}
+#identityProfileDialog #identityRecoveryNotice>strong[hidden],#identityProfileDialog #wnRecoveryFile[hidden],#identityProfileDialog #wnKeyFeedback:empty{display:none!important}
+#identityProfileDialog #wnKeyFeedback{margin:0;line-height:1.45}
+#identityProfileDialog :is(#wnUseKey,#wnAutofill){font:inherit;min-height:46px;white-space:normal;line-height:1.3}
+#identityProfileDialog #identityGuestPanel.wn-auth-guest form>label,#identityProfileDialog .wn-rules-box label,#identityProfileDialog .wn-rules-box a{font-size:calc(15px * var(--wn-type-scale,1))!important}
+#identityProfileDialog .wn-rules-box{align-items:center}
+#identityProfileDialog #identityRecoveryNotice .row button{min-width:0;line-height:1.3;white-space:normal}
+#identityProfileDialog:has(#identityRecoveryNotice:not(.hide)) #closeIdentityProfile{display:none!important}
+#identityProfileDialog:has(#identityRecoveryNotice:not(.hide)) #identityDialogHeading{max-width:100%;margin:auto!important;text-align:center}
+#identityProfileDialog #identityGuestPanel #identityRecoverForm :is(#wnUseKey,#wnAutofill){background:#221b2c!important;color:#f3eaff!important;border:1px solid #67517a!important;text-align:center;font-size:calc(15px * var(--wn-type-scale,1))!important;padding:10px!important}
+#identityProfileDialog #identityGuestPanel #identityRecoverForm #wnAutofill{background:transparent!important;color:#dec1ff!important;border:0!important;text-decoration:underline;text-underline-offset:3px}
+#identityProfileDialog #identityGuestPanel .wn-signup-privacy summary::after{content:'⌄';margin-inline-start:auto}
+#identityProfileDialog #identityGuestPanel .wn-signup-privacy[open] summary::after{content:'⌃'}
+</style>
+</head>
 <body><main class="wrap"><header class="brand" id="appBrand"><button type="button" class="logo" id="wnBrandLogo" aria-label="Switch logo finish / Cambiar logotipo" aria-pressed="false" ><img id="wnBrandImage" alt="WutNeed? logo" style="object-fit:contain;display:block"></button>
 <div class="wn-brand-copy"><h1>WutNeed?</h1><p class="muted">Thoughtfulness made simple.</p></div><button type="button"
         id="languageSwitch"
@@ -3595,14 +3632,113 @@ $('languageSwitch').onclick = async () => {
 };
 
 applyLanguage();const notificationPermission = () =>
-  ('Notification' in window) ? Notification.permission : 'unsupported';let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{};
+  ('Notification' in window) ? Notification.permission : 'unsupported';
 let pushRegistration=null;
-let memberId = localStorage.getItem('need-anything-member-id');
-if (!memberId) {
-  memberId = crypto.randomUUID();
-  localStorage.setItem('need-anything-member-id', memberId);
-}let deviceLinks=(Array.isArray(saved.links)?saved.links:[]).filter(l=>l&&!l.managed);
-let state={person:saved.person||'',links:[]},current=null,lists={},lastEvents={},busy=false;
+// Keep shopping data out of the UI until the signed-in identity is known.
+// Old unscoped records have no reliable owner. Never claim them at first login.
+const wnPrivate = {
+  owner:null,
+  prefix(id){ return 'wn-personal-v2:'+id+':'; },
+  key(name){
+    if(!this.owner)throw Error('Sign in first');
+    return name===LANGUAGE_KEY ? name : this.prefix(this.owner)+name;
+  },
+  getItem(name){return this.owner?localStorage.getItem(this.key(name)):null;},
+  setItem(name,value){localStorage.setItem(this.key(name),value);},
+  removeItem(name){localStorage.removeItem(this.key(name));},
+  read(name,fallback){
+    try {
+      const value=JSON.parse(this.getItem(name));
+      if(value && typeof value==='object' && Array.isArray(value)===Array.isArray(fallback))return value;
+    }catch{}
+    return fallback;
+  }
+};
+let memberId=crypto.randomUUID(), deviceLinks=[], pendingDeviceLink=null;
+let state={person:'Guest',links:[]},current=null,lists={},lastEvents={},busy=false;
+function wnLoadPersonal(owner){
+  wnPrivate.owner=owner;
+  const prior=wnPrivate.read(KEY,{});
+  deviceLinks=Array.isArray(prior.links)?prior.links.filter(l=>l&&!l.managed&&l.id&&l.key):[];
+  state={person:prior.person||'Guest',links:[]};
+  memberId=crypto.randomUUID();
+  if(owner){
+    try{
+      memberId=wnPrivate.getItem('member-id')||memberId;
+      wnPrivate.setItem('member-id',memberId);
+    }catch{}
+  }
+  savedItems=wnPrivate.read(SAVED_ITEMS_KEY,[]).filter(x=>x&&typeof x.name==='string'&&typeof x.id==='string');
+  seenEvents=wnPrivate.read(SEEN_KEY,{});
+  budgetData=wnPrivate.read(BUDGET_KEY,{});
+  priceMemory=wnPrivate.read(PRICE_MEMORY_KEY,{});
+  priceWatchHistory=wnPrivate.read(PRICE_WATCH_KEY,{});
+  tripBudgetHistory=wnPrivate.read(TRIP_BUDGET_KEY,{});
+  receiptHistory=wnPrivate.read(RECEIPT_KEY,{});
+  priceWatchEnabled=priceMemoryEnabled=false;
+  try{
+    priceMemoryEnabled=wnPrivate.getItem(PRICE_MEMORY_ENABLED_KEY)==='true';
+    priceWatchEnabled=wnPrivate.getItem(PRICE_WATCH_ENABLED_KEY)==='true';
+  }catch{}
+  if(owner && pendingDeviceLink){
+    const link=pendingDeviceLink;
+    pendingDeviceLink=null;
+    deviceLinks=deviceLinks.filter(l=>l.id!==link.id);
+    state.links.push(link);
+    current=link.id;
+    try{save();}catch{toast(wnLang('Link opened for this visit only.','Enlace abierto solo para esta visita.'));}
+  }
+  savedItemDraft=null;
+  wnInlinePhotoTarget=null;
+  draggingItem=null;
+  $('savedItemPreview').removeAttribute('src');
+  for(const k of ['savedItemName','savedItemQty','savedItemFile','backupFile','receiptTotal','itemName','qty']){
+    const e=$(k);if(e && 'value' in e)e.value='';
+  }
+  for(const k of ['priceWatchEntries','backupStatus','savedItemStatus','tripHistoryEntries','spendingInsightsContent']){
+    const e=$(k);if(e)e.replaceChildren();
+  }
+  resetReceipt();
+  closeSavedItems();
+  renderSavedItems();
+  renderPriceMemory();
+  renderPriceWatch();
+  window.wnClearPickup?.();
+}
+async function wnPurgePersonal(owner){
+  // Called only after the user's explicit, password-confirmed account deletion.
+  let complete=true;
+  try {
+    const keys=Object.keys(localStorage).filter(k=>
+      k.startsWith(wnPrivate.prefix(owner))||k.startsWith('wn-pickup-v1:'+owner+':')||
+      k.startsWith('whatneed-quick-ask-recent:v1:'+encodeURIComponent(owner)+':')||
+      k==='wn-bounce-v4:'+owner||k==='whatneed-little-world-preview-favorites:'+owner);
+    for(const k of keys)localStorage.removeItem(k);
+    sessionStorage.removeItem(wnPrivate.prefix(owner)+ACTIVE_LIST_KEY);
+  }catch{complete=false;}
+  try {
+    await new Promise((resolve,reject)=>{
+      const open=indexedDB.open('wn-private-receipts',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('photos');
+      open.onerror=open.onblocked=reject;
+      open.onsuccess=()=>{
+        const db=open.result;
+        try{
+          const tx=db.transaction('photos','readwrite');
+          const req=tx.objectStore('photos').openCursor();
+          req.onsuccess=()=>{
+            const c=req.result;
+            if(!c)return;
+            if(Array.isArray(c.key)&&c.key[0]===owner)c.delete();
+            c.continue();
+          };
+          tx.oncomplete=resolve;tx.onabort=reject;
+        }catch(e){reject(e);}finally{db.close();}
+      };
+    });
+  } catch {complete=false;}
+  return complete;
+}
 const wnDeviceShow=document.createElement('button');
 wnDeviceShow.type='button';wnDeviceShow.className='outline full';wnDeviceShow.id='wnDeviceShow';wnDeviceShow.hidden=true;
 $('lists').after(wnDeviceShow);
@@ -3612,7 +3748,7 @@ wnDeviceShow.onclick=()=>{
   state.links.push(...deviceLinks.filter(l=>!ids.has(l.id)));deviceLinks=[];
   save();render();void refresh(false);
 };
-const save=()=>localStorage.setItem(KEY,JSON.stringify({...state,links:deviceLinks.concat(state.links.filter(l=>!l.managed))}));
+const save=()=>wnPrivate.owner&&wnPrivate.setItem(KEY,JSON.stringify({...state,links:deviceLinks.concat(state.links.filter(l=>!l.managed))}));
 // Managed lists are fetched from the signed-in account, never saved in device backups.
 let wnManagedAccount=null, wnManagedEpoch=0, wnManagedPending=null, wnManagedLast=0, wnManagedLoading=false, wnManagedCatalogRevision=0;
 function wnMemberFor(l){return l?.managed&&wnManagedAccount?wnManagedAccount:memberId;}
@@ -3659,16 +3795,15 @@ window.wnManagedIdentityChanged=function(id){
   const previous=wnManagedAccount;
   wnManagedAccount=id;
   if(previous){
-    deviceLinks.push(...state.links.filter(l=>!l.managed));
-    for(const l of state.links)delete seenEvents[l.id];
-    state.links=[];lists={};lastEvents={};lastCallMembers.clear();
+    lists={};lastEvents={};lastCallMembers.clear();
     wnClearListView();
     for(const k of ['tripHistoryEntries','tripProducts','listTitle','tripSummaryDate','tripSummaryBy','count','membersHeading','spendingInsightsContent']){
       const n=$(k);if(n){n.replaceChildren();delete n.dataset.lastHTML;}
     }
     $('toast').classList.add('hide');
-    save();saveSeenEvents();
+    wnManagedPending=null;
   }
+  wnLoadPersonal(id);
   render();
   if(id)void wnManagedSync(true).then(()=>refresh(false));
 };
@@ -3689,21 +3824,6 @@ const SAVED_ITEMS_KEY = 'need-anything-saved-items';
 let savedItems = [];
 let savedEditing = false;
 
-try {
-  const stored = JSON.parse(
-    localStorage.getItem(SAVED_ITEMS_KEY) || '[]'
-  );
-
-  if (Array.isArray(stored)) {
-    savedItems = stored.filter(item =>
-      item &&
-      typeof item.id === 'string' &&
-      typeof item.name === 'string'
-    );
-  }
-} catch {
-  savedItems = [];
-}
 function validSavedPhoto(photo) {
   return (
     typeof photo === 'string' &&
@@ -3743,7 +3863,7 @@ function persistSavedItems(nextItems) {
   }
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       SAVED_ITEMS_KEY,
       JSON.stringify(nextItems)
     );
@@ -4025,20 +4145,17 @@ renderSavedItems();
 const ACTIVE_LIST_KEY = 'need-anything-active-list';
 
 function rememberActiveList() {
+  if(!wnPrivate.owner)return;
   if (current) {
-    sessionStorage.setItem(ACTIVE_LIST_KEY, current);
+    sessionStorage.setItem(wnPrivate.key(ACTIVE_LIST_KEY), current);
   } else {
-    sessionStorage.removeItem(ACTIVE_LIST_KEY);
+    sessionStorage.removeItem(wnPrivate.key(ACTIVE_LIST_KEY));
   }
 }
 const SEEN_KEY = 'need-anything-seen-events';
 let seenEvents = {};
-try {
-  seenEvents = JSON.parse(localStorage.getItem(SEEN_KEY)) || {};
-} catch {}
-
-const saveSeenEvents = () =>
-  localStorage.setItem(SEEN_KEY, JSON.stringify(seenEvents));let leavingList = false;
+const saveSeenEvents = () => wnPrivate.owner &&
+  wnPrivate.setItem(SEEN_KEY, JSON.stringify(seenEvents));let leavingList = false;
 let memberActivityRequest = null;
 
 async function updateMemberActivity() {
@@ -4496,7 +4613,7 @@ $('detail').addEventListener('click', e => {
 let refreshInProgress = false;
 
 async function refresh(silent=true) {
-  if (refreshInProgress) return;
+  if (refreshInProgress || !navigator.onLine) return;
   refreshInProgress = true;
 
   try {await wnManagedSync();const linksToRefresh = current
@@ -4834,7 +4951,10 @@ function wnMotion(element, frames, duration) {
 
 async function act(action, extra = {}) {
   if (busy) return false;
-
+  if(!navigator.onLine){
+    toast(wnLang('Offline. Reconnect and try again.','Sin conexión. Vuelve a conectarte e inténtalo de nuevo.'));
+    render();return false;
+  }
   const l = getLink();
 
   if (!l || !lists[l.id]) return false;
@@ -4861,6 +4981,7 @@ senderEndpoint: await getSenderEndpoint(),
       ...extra
     });
 
+    if(epoch!==wnManagedEpoch)return false;
     if(action==='done')window.wnDiscoveryCheck?.();
     // Replace temporary information with confirmed data.
     if (epoch===wnManagedEpoch&&state.links.some(link => link.id === l.id)) {
@@ -4878,6 +4999,7 @@ senderEndpoint: await getSenderEndpoint(),
 
   } catch (e) {
     // Restore the previous state if saving fails.
+    if(epoch!==wnManagedEpoch)return false;
     if (epoch===wnManagedEpoch&&state.links.some(link => link.id === l.id)) {
       lists[l.id] = previousList;
     }
@@ -4896,18 +5018,6 @@ const BUDGET_KEY = 'need-anything-budget-v1';
 
 let budgetData = {};
 
-try {
-  const stored = JSON.parse(
-    localStorage.getItem(BUDGET_KEY) || '{}'
-  );
-
-  if (stored && typeof stored === 'object' &&
-      !Array.isArray(stored)) {
-    budgetData = stored;
-  }
-} catch {
-  budgetData = {};
-}
 // Price Memory
 const PRICE_MEMORY_KEY = 'need-anything-price-memory-v1';
 const PRICE_MEMORY_ENABLED_KEY = 'need-anything-price-memory-enabled';
@@ -4915,22 +5025,6 @@ const PRICE_MEMORY_ENABLED_KEY = 'need-anything-price-memory-enabled';
 let priceMemory = {};
 let priceMemoryEnabled = false;
 
-try {
-  const stored = JSON.parse(
-    localStorage.getItem(PRICE_MEMORY_KEY) || '{}'
-  );
-
-  if (stored && typeof stored === 'object' &&
-      !Array.isArray(stored)) {
-    priceMemory = stored;
-  }
-
-  priceMemoryEnabled =
-    localStorage.getItem(PRICE_MEMORY_ENABLED_KEY) === 'true';
-
-} catch {
-  priceMemory = {};
-}
 // Price Watch
 const PRICE_WATCH_KEY =
   'need-anything-price-watch-v1';
@@ -4940,25 +5034,6 @@ const PRICE_WATCH_ENABLED_KEY =
 
 let priceWatchEnabled = false;
 let priceWatchHistory = {};
-
-try {
-  const stored = JSON.parse(
-    localStorage.getItem(PRICE_WATCH_KEY) || '{}'
-  );
-
-  if (stored && typeof stored === 'object' &&
-      !Array.isArray(stored)) {
-    priceWatchHistory = stored;
-  }
-
-  priceWatchEnabled =
-    localStorage.getItem(
-      PRICE_WATCH_ENABLED_KEY
-    ) === 'true';
-
-} catch {
-  priceWatchHistory = {};
-}
 
 // Record a manually entered price
 function recordPriceWatch(item, price) {
@@ -5016,7 +5091,7 @@ function recordPriceWatch(item, price) {
   const next = Object.fromEntries(entries);
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       PRICE_WATCH_KEY,
       JSON.stringify(next)
     );
@@ -5214,7 +5289,7 @@ $('priceWatchToggle').onclick = () => {
   const next = !priceWatchEnabled;
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       PRICE_WATCH_ENABLED_KEY,
       String(next)
     );
@@ -5277,7 +5352,7 @@ function rememberItemPrice(item, price) {
   const next = Object.fromEntries(entries);
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       PRICE_MEMORY_KEY,
       JSON.stringify(next)
     );
@@ -5363,7 +5438,7 @@ $('priceMemoryToggle').onclick = () => {
   const next = !priceMemoryEnabled;
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       PRICE_MEMORY_ENABLED_KEY,
       String(next)
     );
@@ -5399,7 +5474,7 @@ function saveBudget(next) {
   };
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       BUDGET_KEY,
       JSON.stringify(updated)
     );
@@ -6126,6 +6201,7 @@ $('wnListHistory').onclick=()=>wnListToolsShow($('tripHistoryPanel').hidden?'his
 $('wnListMembers').onclick=()=>wnListToolsShow($('membersPanel').hidden?'members':null);
 $('tripHistoryPanel').addEventListener('toggle',()=>{if(!$('tripHistoryPanel').open&&!$('tripHistoryPanel').hidden){$('tripHistoryPanel').hidden=true;$('wnListHistory').setAttribute('aria-expanded','false');$('wnListHistory').focus();}});
 function render(){
+  window.wnCheckPickup?.();
   $('appBrand').classList.toggle('hide', !!current);
   const activeLink=getLink();$('deleteList').textContent=activeLink?.managed&&activeLink.owner?(language==='es'?'Eliminar lista':'Delete list'):t('leaveList');
 
@@ -6423,8 +6499,13 @@ $('addForm').onsubmit = async e => {
 $('detail').addEventListener('change',async e=>{
   if(!e.target.matches('[data-check]'))return;
   const itemId=e.target.dataset.check,done=e.target.checked,listId=current;
-  if(await act('check',{itemId,done}) && done && current===listId){
+  const saved=await act('check',{itemId,done});
+  if(!saved && current===listId && e.target.isConnected){
+    e.target.checked=!!getList()?.items.find(i=>i.id===itemId)?.done;
+  }
+  if(saved && done && current===listId){
     const check=[...$('detail').querySelectorAll('[data-check]')].find(x=>x.dataset.check===itemId&&x.checked);
+    window.wnShowPickup?.(listId,itemId);
     wnMotion(check,[{transform:'scale(1)'},{transform:'scale(1.14)',offset:.45},{transform:'scale(1)'}],220);
   }
 });
@@ -6507,22 +6588,6 @@ const TRIP_BUDGET_KEY =
 
 let tripBudgetHistory = {};
 
-try {
-  const stored = JSON.parse(
-    localStorage.getItem(TRIP_BUDGET_KEY) || '{}'
-  );
-
-  if (
-    stored &&
-    typeof stored === 'object' &&
-    !Array.isArray(stored)
-  ) {
-    tripBudgetHistory = stored;
-  }
-} catch {
-  tripBudgetHistory = {};
-}
-
 // Identify a private trip budget
 function tripBudgetKey(listId, tripId) {
   return JSON.stringify([listId, tripId]);
@@ -6560,7 +6625,7 @@ function saveTripBudget(listId, trip, budget) {
   );
 
   try {
-    localStorage.setItem(
+    wnPrivate.setItem(
       TRIP_BUDGET_KEY,
       JSON.stringify(next)
     );
@@ -6718,24 +6783,6 @@ let receiptTarget = null;
 let receiptBusy = false;
 let receiptLibrary = null;
 
-try {
-
-  const stored = JSON.parse(
-    localStorage.getItem(RECEIPT_KEY) || '{}'
-  );
-
-  if (
-    stored &&
-    typeof stored === 'object' &&
-    !Array.isArray(stored)
-  ) {
-    receiptHistory = stored;
-  }
-
-} catch {
-  receiptHistory = {};
-}
-
 function actualTripTotal(listId, tripId) {
 
   const record = receiptHistory[
@@ -6783,7 +6830,7 @@ function saveActualTripTotal(target, total) {
 
   try {
 
-    localStorage.setItem(
+    wnPrivate.setItem(
       RECEIPT_KEY,
       JSON.stringify(next)
     );
@@ -8004,34 +8051,11 @@ async function init() {
   let id = q.get('list');
   let key = q.get('key');
 
-  if (id && key) {
-    deviceLinks=deviceLinks.filter(l=>l.id!==id);
-    const existingLink = state.links.find(l => l.id === id);
-
-    if (existingLink) {
-      existingLink.key = key;
-    } else {
-      state.links.push({
-        id,
-        key,
-        name: 'Shared list'
-      });
-
-      delete seenEvents[id];
-      saveSeenEvents();
-    }
-
-    save();
-  }if (id && key) {
-  current = id;
-  history.replaceState({}, '', location.pathname);
-} else {
-  const rememberedList = sessionStorage.getItem(ACTIVE_LIST_KEY);
-
-  if (rememberedList && state.links.some(l => l.id === rememberedList)) {
-    current = rememberedList;
+  if(id&&key){
+    pendingDeviceLink={id,key,name:'Shared list'};
+    history.replaceState({},'',location.pathname);
   }
-}if('serviceWorker' in navigator && window.isSecureContext){try{pushRegistration=await navigator.serviceWorker.register('/sw.js')}catch(e){console.warn('Service worker unavailable')}}
+  if('serviceWorker' in navigator && window.isSecureContext){try{pushRegistration=await navigator.serviceWorker.register('/sw.js')}catch(e){console.warn('Service worker unavailable')}}
 if(!state.person){state.person='Guest';save();}render();await refresh(false);
 if(pushRegistration&&notificationPermission()==='granted'){for(const l of state.links)subscribeList(l).catch(()=>{});$('pushStatus').textContent=t('notificationsEnabled')}
 $('enablePush').classList.toggle('hide', notificationPermission() === 'granted');
@@ -8080,8 +8104,8 @@ function renderBackupLanguage() {
 
   $('backupPrivacy').textContent =
     es
-      ? 'Tu copia contiene información privada de acceso a tus listas. Guárdala en un lugar seguro.'
-      : 'Your backup contains private list access information. Keep it somewhere safe.';
+      ? 'La copia puede contener enlaces privados. Guárdala con cuidado. Solo esta cuenta puede restaurar una copia nueva en la app. Las fotos de recibos se quedan en este dispositivo.'
+      : 'This file can contain private list links. Keep it safe. Only this account can restore a new backup in the app. Receipt photos stay on this device.';
 
   $('backupClose').textContent =
     es ? 'Listo' : 'Done';
@@ -8103,10 +8127,11 @@ function personalBackupKeys() {
 }
 
 function collectPersonalBackup() {
+  if(!wnPrivate.owner || wnPrivate.owner!==wnManagedAccount)throw Error('Sign in first');
   const data = {};
 
   for (const key of personalBackupKeys()) {
-    const value = localStorage.getItem(key);
+    const value = wnPrivate.getItem(key);
 
     if (value !== null) {
       data[key] = value;
@@ -8115,7 +8140,8 @@ function collectPersonalBackup() {
 
   return {
     app: 'Need Anything?',
-    format: 1,
+    format: 2,
+    owner: wnPrivate.owner,
     exportedAt: new Date().toISOString(),
     data
   };
@@ -8136,7 +8162,7 @@ function exportPersonalBackup() {
     link.href = url;
 
     link.download =
-      'Need-Anything-Backup-' +
+      'WutNeed-Backup-' +
       new Date().toISOString().slice(0, 10) +
       '.json';
 
@@ -8166,7 +8192,9 @@ function validatePersonalBackup(backup) {
   if (
     !backup ||
     backup.app !== 'Need Anything?' ||
-    backup.format !== 1 ||
+    !wnPrivate.owner ||
+    !((backup.format===2 && backup.owner===wnPrivate.owner) ||
+      (backup.format===1 && !Object.hasOwn(backup,'owner'))) ||
     !backup.data ||
     typeof backup.data !== 'object' ||
     Array.isArray(backup.data)
@@ -8333,7 +8361,7 @@ function validatePersonalBackup(backup) {
         parsed.person.length > 40 ||
         !Array.isArray(parsed.links) ||
         !parsed.links.every(link =>
-          link &&
+          link && !link.managed &&
           typeof link.id === 'string' &&
           typeof link.key === 'string' &&
           typeof link.name === 'string' &&
@@ -8352,7 +8380,8 @@ function validatePersonalBackup(backup) {
 }
 
 async function restorePersonalBackup(file) {
-  if (!file) return;
+  const owner=wnPrivate.owner,epoch=wnManagedEpoch;
+  if(!file||!owner)return;
 
   if (file.size > 5 * 1024 * 1024) {
     $('backupStatus').textContent = budgetText(
@@ -8366,6 +8395,11 @@ async function restorePersonalBackup(file) {
 
   try {
     backup = JSON.parse(await file.text());
+    if(owner!==wnPrivate.owner||epoch!==wnManagedEpoch)return;
+    if(backup?.format===2 && backup.owner!==owner){
+      $('backupStatus').textContent=wnLang('This backup belongs to another account.','Esta copia pertenece a otra cuenta.');
+      return;
+    }
 
     if (!validatePersonalBackup(backup)) {
       throw new Error('Invalid backup');
@@ -8379,6 +8413,9 @@ async function restorePersonalBackup(file) {
     return;
   }
 
+  if(backup.format===1&&!confirm(wnLang(
+    'Older backup with no account label. Only continue if this file is yours. Import into your signed-in account?',
+    'Copia antigua sin cuenta. Continúa solo si el archivo es tuyo. ¿Importar a tu cuenta actual?')))return;
   if (!confirm(budgetText(
     'Restore this backup? Included personal data will replace the corresponding data on this device. Shared shopping lists on the server will not be changed.',
     '¿Restaurar esta copia? Los datos incluidos reemplazarán los datos correspondientes de este dispositivo. Las listas compartidas del servidor no cambiarán.'
@@ -8386,19 +8423,19 @@ async function restorePersonalBackup(file) {
     return;
   }
 
+  if(owner!==wnPrivate.owner||epoch!==wnManagedEpoch)return;
   const previous = new Map();
-
   try {
     for (const key of Object.keys(backup.data)) {
       previous.set(
         key,
-        localStorage.getItem(key)
+        wnPrivate.getItem(key)
       );
     }
 
     for (const [key, value] of
          Object.entries(backup.data)) {
-      localStorage.setItem(key, value);
+      wnPrivate.setItem(key, value);
     }
 
   } catch {
@@ -8407,9 +8444,9 @@ async function restorePersonalBackup(file) {
     for (const [key, value] of previous) {
       try {
         if (value === null) {
-          localStorage.removeItem(key);
+          wnPrivate.removeItem(key);
         } else {
-          localStorage.setItem(key, value);
+          wnPrivate.setItem(key, value);
         }
       } catch {
         rollbackFailed = true;
@@ -8435,12 +8472,19 @@ async function restorePersonalBackup(file) {
     'Datos restaurados. La aplicación se recargará.'
   ));
 
+  window.wnSessionChanged?.();
   location.reload();
 }
 
 $('openBackup').onclick = () => {
   renderBackupLanguage();
-  $('backupStatus').textContent = '';
+  if(!wnPrivate.owner)return;
+  let old=false;
+  try{old=personalBackupKeys().some(k=>k!==LANGUAGE_KEY&&localStorage.getItem(k)&&!['[]','{}','false'].includes(localStorage.getItem(k))&&
+    (k!==KEY||JSON.parse(localStorage.getItem(k))?.links?.length));}catch{}
+  $('backupStatus').textContent = old?wnLang(
+    'Older data on this browser has no account label. It is kept separate. You can restore your own older backup file.',
+    'Hay datos antiguos sin cuenta en este navegador. Se mantienen separados. Puedes restaurar tu propio archivo de copia.'):'';
   $('backupDialog').showModal();
 };
 
@@ -8568,6 +8612,7 @@ $('savedItemFile').onchange = async () => {
   if (!file || !savedItemDraft ||
       savedItemPhotoBusy) return;
 
+  const sourceDraft=savedItemDraft;
   setSavedItemPhotoBusy(true);
 
   $('savedItemStatus').textContent = photoText(
@@ -8584,6 +8629,7 @@ $('savedItemFile').onchange = async () => {
       throw new Error('Invalid photo');
     }
 
+    if(!sourceDraft||savedItemDraft!==sourceDraft)return;
     savedItemDraft.photo = photo;
 
     renderSavedItemEditor();
@@ -10981,7 +11027,7 @@ document.getElementById('saveMyEmblem')
   }
   let wn95CachedNotes=null;
   async function notePoll() {
-    if(noteDialog.open && window.wuts?.paused())return;
+    if(!navigator.onLine||noteDialog.open && window.wuts?.paused())return;
     if(!noteOwner || noteBusy || document.hidden || (noteDialog.open&&noteDialog.dataset.naView!=='inbox')) return;
     if(noteDialog.open){if(noteItems.querySelector('.wn-note-details[open],.wn-inbox-menu[open]')||noteItems.querySelector('textarea:focus')||[...noteItems.querySelectorAll('textarea')].some(x=>x.value.trim())||noteOffset!==null)return;const g=noteGeneration,e=noteEpoch;noteBusy=true;try{const result=await identityRequest('notifications/list',{offset:0});if(noteOpen(g,e)&&JSON.stringify(result)!==wn95NoteFingerprint)await noteLoad(g,e,false,result);}catch(error){if(noteCurrent(g))noteError(error,g);}finally{if(noteCurrent(g)){noteBusy=false;noteControls();}}return;}
     const g=noteGeneration; noteBusy=true;
@@ -11295,6 +11341,76 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   }
   // Keep the relationship private on this device. Never copy a conversation into list metadata.
   const pickupCache=new Map();
+  // Only show a pickup action for the exact item linked on this account.
+  const pickupBar=wnEl('section',null,'wn-pickup-panel');
+  pickupBar.id='wnPickedUp';pickupBar.hidden=true;
+  pickupBar.setAttribute('aria-live','polite');
+  $('addForm').after(pickupBar);
+  const pickupJobs=new Set();
+  let currentPickup=null;
+  window.wnClearPickup=()=>{
+    currentPickup=null;pickupBar.replaceChildren();pickupBar.hidden=true;
+  };
+  window.wnCheckPickup=()=>{
+    if(currentPickup && (currentPickup.list!==current ||
+        !lists[current]?.items.some(i=>i.id===currentPickup.item&&i.done)))window.wnClearPickup();
+  };
+  window.wnShowPickup=(list,item)=>{
+    const owner=activeIdentity?.id,epoch=wnManagedEpoch;
+    const row=lists[list]?.items.find(i=>i.id===item&&i.done);
+    if(!owner||list!==current||!row)return;
+    const prefix='wn-pickup-v1:'+owner+':';
+    const keys=new Set(pickupCache.keys());
+    try{for(const k of Object.keys(localStorage))if(k.startsWith(prefix))keys.add(k);}catch{}
+    const matches=[];
+    for(const key of keys){
+      if(!key.startsWith(prefix))continue;
+      const x={quickAskRecipientId:key.slice(prefix.length)};
+      const r=pickupLink(x);
+      if(r?.list===list&&r.item===item&&r.done&&!r.shared&&r.who&&Date.parse(r.until)>Date.now())matches.push([x,r]);
+    }
+    if(!matches.length)return;
+    window.wnClearPickup();
+    currentPickup={list,item};
+    const close=wnButton(wnLang('Dismiss','Cerrar'),window.wnClearPickup);
+    const heading=wnEl('strong',wnLang('Picked up · ','Recogido · ')+row.name);
+    pickupBar.append(heading,close);
+    for(const [x,r] of matches){
+      const key=pickupKey(x);
+      const valid=()=>activeIdentity?.id===owner && epoch===wnManagedEpoch &&
+          current===list && currentPickup?.list===list && currentPickup.item===item;
+      const button=wnButton(wnLang('Tell @'+r.who+' it’s picked up','Avisar a @'+r.who+' que ya lo recogí'),async()=>{
+        if(!valid()||pickupJobs.has(key))return;
+        const currentLink=pickupLink(x);
+        if(!currentLink?.done||currentLink.shared||currentLink.item!==item||currentLink.list!==list||
+           !(Date.parse(currentLink.until)>Date.now())){
+          button.disabled=true;button.textContent=wnLang('Reply no longer available','Respuesta no disponible');return;
+        }
+        const body=wnLang('Picked up ✓','Recogido ✓');
+        if(!confirm(wnLang('Send to @','Enviar a @')+r.who+' · '+body+'?'))return;
+        pickupJobs.add(key);button.disabled=true;
+        const clientId=currentLink.clientId||crypto.randomUUID();
+        rememberPickup(x,{...currentLink,clientId});
+        button.textContent=wnLang('Sending…','Enviando…');
+        try{
+          await identityRequest('quick-ask/thread',{recipientId:x.quickAskRecipientId,body,clientId});
+          if(activeIdentity?.id!==owner||epoch!==wnManagedEpoch)return;
+          rememberPickup(x,{...currentLink,clientId,shared:true});
+          if(valid())button.textContent=wnLang('Sent to @','Enviado a @')+r.who+' ✓';
+        }catch(err){
+          if(!valid())return;
+          if([403,404,409].includes(err.status))button.textContent=wnLang('Conversation closed','Conversación cerrada');
+          else{
+            button.disabled=false;
+            button.textContent=wnLang('Send unconfirmed · Retry @','Sin confirmar · Reintentar @')+r.who;
+          }
+        }finally{pickupJobs.delete(key);}
+      },'primary');
+      pickupBar.append(button);
+    }
+    pickupBar.hidden=false;
+    requestAnimationFrame(()=>{if(!pickupBar.hidden)pickupBar.scrollIntoView({block:'nearest',behavior:'instant'});});
+  };
   function pickupKey(x){return 'wn-pickup-v1:'+activeIdentity.id+':'+x.quickAskRecipientId;}
   function pickupLink(x){
     if(!activeIdentity||!x.quickAskRecipientId)return null;
@@ -11307,7 +11423,12 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     return {...record,name:list?.name,done:item?.done};
   }
   function rememberPickup(x,record){
-    const key=pickupKey(x);pickupCache.set(key,record);
+    const key=pickupKey(x);
+    const prior=pickupCache.get(key);
+    if(prior?.item===record.item&&prior.list===record.list){
+      record={...prior,...record};
+    }
+    pickupCache.set(key,record);
     try{localStorage.setItem(key,JSON.stringify(record))}catch{}
   }
   function openPickup(x){
@@ -11350,6 +11471,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       const l=choices.find(l=>l.id===target.value),name=input.value.trim();
       if(!l||!name||save.disabled||pickupLink(x)||epoch!==wnManagedEpoch||!noteDialog.open||!state.links.some(k=>k.id===l.id&&k.managed&&k.key===l.key))return;
       if(busy){status.textContent=wnLang('Wait for the previous change.','Espera a que termine el cambio anterior.');return;}
+      if(!navigator.onLine){status.textContent=wnLang('Offline. Reconnect to add this item.','Sin conexión. Conéctate para agregar el artículo.');return;}
       const before=lists[l.id].items;
       const same=before.filter(i=>!i.done&&i.name.trim().toLowerCase()===name.toLowerCase());
       if(same.length&&!confirm(wnLang('Already on the list. Link to that item instead?','Ya está en la lista. ¿Usar ese artículo?')))return;
@@ -11364,7 +11486,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
           item=result.list.items.find(i=>i.name===name&&!before.some(v=>v.id===i.id));
           if(!item)throw Error('Item not verified');
         }
-        rememberPickup(x,{list:l.id,item:item.id});
+        rememberPickup(x,{list:l.id,item:item.id,who:x.actor?.username,until:x.expiresAt,clientId:crypto.randomUUID()});
         d.close();finished();
       }catch(err){
         if(epoch===wnManagedEpoch)status.textContent=wnLang('Could not confirm. Check your list before trying again.','No se confirmó. Revisa la lista antes de volver a intentarlo.');
@@ -11669,6 +11791,46 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   naHero.after(qaCircleShortcut);
   // End Quick Ask category-first interface.
 
+  // Shared cookies change in every tab. Invalidate older screens when a
+  // sign-in, sign-out, restore or account deletion changes the session.
+  const sessionSignal='wn-session-refresh-v2';
+  let peerChannel;
+  try{peerChannel=new BroadcastChannel(sessionSignal);}catch{}
+  function signalSession(){
+    try{localStorage.setItem(sessionSignal,crypto.randomUUID());}
+    catch{peerChannel?.postMessage('refresh');}
+  }
+  window.wnSessionChanged=signalSession;
+  let resettingSession=false;
+  function resetOtherTab(){
+    if(resettingSession)return;
+    resettingSession=true;
+    document.documentElement.style.visibility='hidden';
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    location.reload();
+  }
+  if(peerChannel)peerChannel.onmessage=resetOtherTab;
+  window.addEventListener('storage',e=>{
+    if(e.key===sessionSignal||e.key===null)resetOtherTab();
+    else if(e.key?.startsWith('wn-pickup-v1:'))pickupCache.delete(e.key);
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted)resetOtherTab();});
+  const connection=wnEl('div',null,'wn-network');
+  connection.id='wnNetwork';
+  connection.setAttribute('role','status');
+  document.body.prepend(connection);
+  function networkStatus(){
+    connection.textContent=wnLang('Offline. Changes need a connection.','Sin conexión. Necesitas internet para guardar.');
+    connection.hidden=navigator.onLine||!activeIdentity;
+  }
+  window.addEventListener('offline',networkStatus);
+  window.addEventListener('online',()=>{
+    networkStatus();
+    if($('toast').textContent===wnLang('Offline. Reconnect and try again.','Sin conexión. Vuelve a conectarte e inténtalo de nuevo.'))$('toast').classList.add('hide');
+    if(activeIdentity){void refresh(false);void notePoll();}
+  });
+  window.wnNetworkStatus=networkStatus;
+  networkStatus();
   async function identityRequest(path, data) {
     const options = {
       credentials: 'same-origin',
@@ -11683,6 +11845,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
       options.body = JSON.stringify(data);
     }
 
+    if(path==='quick-ask/thread'&&activeIdentity)options.headers['X-WutNeed-Account']=activeIdentity.id;
     const response = await fetch(
       '/api/identity/' + path,
       options
@@ -11699,6 +11862,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
       throw error;
     }
 
+    if(['login','logout','register','recover','delete'].includes(path))signalSession();
     if(['quick-ask/send','quick-ask/send-connected','quick-ask/close'].includes(path))window.wnDiscoveryCheck?.();
     return result;
   }
@@ -11706,6 +11870,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   function renderIdentity(identity) {
     const pushAccountChanged=activeIdentity?.id!==identity?.id;
     activeIdentity = identity || null;window.wnBounceChanged?.();window.wnDiscoveryOwner?.();window.wnManagedIdentityChanged?.(activeIdentity?.id||null);window.wnRecipeAccountChanged?.();window.wnSmartAccountChanged?.();window.wnListDraftAccountChanged?.();
+    window.wnNetworkStatus?.();
     wnTr.setOwner(activeIdentity?.id||null);
     window.wnListActor = activeIdentity ? '@'+activeIdentity.username : 'Guest';
     if(pushAccountChanged){
@@ -11938,6 +12103,7 @@ function wnAccountMode(mode){
   for(const [name,form] of [['login',loginForm],['create',createForm],['recover',recoverForm]]){
     form.classList.toggle('hide',name!==mode);if(name!==mode)form.reset();
   }
+  wnAuthDialog.scrollTop=0;
   wnBackToSignIn.classList.toggle('hide',mode==='login');
   wnAuthCreateToggle.classList.toggle('hide',mode!=='login');
   wnAuthRecoverToggle.classList.toggle('hide',mode!=='login');
@@ -11946,7 +12112,7 @@ function wnAccountMode(mode){
   const accountCopy={
     login: es?['Bienvenido de nuevo','Inicia sesión para ver tus listas compartidas.']:['Welcome back','Log in to see your shared lists.'],
     create: es?['Crea tu cuenta','Un nombre de usuario y una contraseña para empezar.']:['Create your account','Choose a username and password to get started.'],
-    recover: es?['Recupera tu cuenta','Usa tu clave de recuperación para recuperar el acceso.']:['Recover your account','Use your recovery key to restore access.']
+    recover: es?['Recupera tu cuenta','Puedes pegar la clave o elegir el archivo de WutNeed.']:['Recover your account','Paste your recovery key or choose your saved WutNeed file.']
   };
   if(activeIdentity){wnAuthHeading.textContent=es?'Mi perfil':'My Profile';wnAuthLead.textContent=es?'Tu cuenta y tus preferencias.':'Your account and preferences.';}
   else{wnAuthHeading.textContent=accountCopy[mode][0];wnAuthLead.textContent=accountCopy[mode][1];}
@@ -11958,27 +12124,103 @@ function wnAccountMode(mode){
   recoverForm.querySelector('button[type="submit"]').textContent=es?'Recuperar cuenta':'Recover account';
   if(wnDiscoverableLabel)wnDiscoverableLabel.querySelector('span').textContent=es?'Permitir que me encuentren por mi nombre de usuario exacto y me envíen solicitudes.':'Let people find me by my exact @username and send connection requests.';
   if(wnDiscoverableNote)wnDiscoverableNote.textContent=es?'Tú decides si aceptas. Puedes cambiarlo en cualquier momento en Privacidad.':'You choose whether to accept. Change this anytime in Privacy settings.';
-  const privacySummary=createForm.querySelector('.wn-signup-privacy summary');if(privacySummary)privacySummary.textContent=es?'Opción de privacidad':'Privacy option';
+  const privacySummary=createForm.querySelector('.wn-signup-privacy summary');
+  const discoverable=$('identityNewDiscoverable');
+  if(privacySummary&&discoverable){
+    const showSearch=()=>{privacySummary.textContent=wnLang('Username search','Búsqueda por usuario')+
+      ' · '+(discoverable.checked?wnLang('On','Sí'):wnLang('Off','No'));};
+    discoverable.onchange=showSearch;showSearch();
+  }
   status.textContent='';
 }
 document.getElementById('identityCreateToggle').addEventListener('click',()=>wnAccountMode('create'));
-document.getElementById('identityRecoverToggle').addEventListener('click',()=>wnAccountMode('recover'));
+document.getElementById('identityRecoverToggle').addEventListener('click',()=>{
+  const username=$('identityUsername').value;
+  wnAccountMode('recover');
+  $('identityRecoverUsername').value=username;
+});
 wnBackToSignIn.addEventListener('click',()=>wnAccountMode('login'));
 profileButton.addEventListener('click',()=>{if(!activeIdentity&&recoveryNotice.classList.contains('hide'))wnAccountMode('login');});
 
-const wnRecoveryActions=document.createElement('div');wnRecoveryActions.className='row';
-for(const [label,action] of [['Copy key',async()=>{try{await navigator.clipboard.writeText(recoveryOutput.textContent);status.textContent='Recovery key copied. Keep it somewhere private.';}catch{status.textContent='Select and copy the key manually.';}}],['Download key',()=>{const blob=new Blob(['WutNeed? recovery key\n'+recoveryOutput.textContent+'\nKeep private.'],{type:'text/plain'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='WUTNEED-recovery-key.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);} ]]){const b=document.createElement('button');b.type='button';b.className='outline';b.textContent=label;b.onclick=action;wnRecoveryActions.append(b);}recoveryOutput.after(wnRecoveryActions);
+const recoverKey=$('identityRecoverKey');
+const recoverUser=$('identityRecoverUsername');
+const recoverLogin=$('identityUsername');
+const keyFile=wnEl('input');
+keyFile.type='file';keyFile.accept='.txt,text/plain';keyFile.hidden=true;keyFile.id='wnRecoveryFile';
+const keyButton=wnLocalized('button','Use saved key file','Usar archivo de clave');
+keyButton.type='button';keyButton.className='outline full';keyButton.id='wnUseKey';
+const keyFeedback=wnEl('p',null,'muted');keyFeedback.id='wnKeyFeedback';keyFeedback.setAttribute('role','status');
+const recoveryHint=wnLocalized('button','Saved your password? Try autofill','¿Guardaste la contraseña? Prueba el autocompletado');
+recoveryHint.type='button';recoveryHint.id='wnAutofill';recoveryHint.className='outline full';
+recoveryHint.onclick=()=>{
+  const username=recoverUser.value.trim();
+  wnAccountMode('login');
+  recoverLogin.value=username;
+  $(username?'identityPassword':'identityUsername').focus();
+};
+recoverForm.prepend(recoveryHint);
+recoverKey.after(keyButton,keyFile,keyFeedback);
+keyButton.onclick=()=>{keyFile.value='';keyFile.click();};
+let keySelection=0;
+recoverKey.addEventListener('input',()=>{keySelection++;keyFeedback.textContent='';});
+recoverForm.addEventListener('reset',()=>{keySelection++;keyFeedback.textContent='';});
+keyFile.onchange=async()=>{
+  const selected=keyFile.files?.[0];keyFile.value='';
+  if(!selected)return;
+  const turn=++keySelection;
+  const canUse=()=>turn===keySelection&&!identityBusy&&profileDialog.open&&
+    !activeIdentity&&!recoverForm.classList.contains('hide');
+  if(!canUse())return;
+  recoverKey.value='';keyFeedback.textContent='';
+  try{
+    if(selected.size>1024)throw Error();
+    const data=(await selected.text()).trim().replace(/\r\n?/g,'\n');
+    if(!canUse())return;
+    const result=/^WutNeed\? recovery key\n([A-Za-z0-9_-]{43})\nKeep private\.$/.exec(data);
+    if(!result)throw Error();
+    recoverKey.value=result[1];
+    keyFeedback.textContent=wnLang('Key filled in. It will be checked when you reset.','Clave ingresada. Se verificará al restablecer la contraseña.');
+    $(recoverUser.value.trim()?'identityRecoverPassword':'identityRecoverUsername').focus();
+  }catch{
+    if(canUse())keyFeedback.textContent=wnLang('Choose WUTNEED-recovery-key.txt or paste your key.','Elige WUTNEED-recovery-key.txt o pega tu clave.');
+  }
+};
+profileDialog.addEventListener('close',()=>{
+  keySelection++;recoverKey.value='';keyFile.value='';keyFeedback.textContent='';
+  $('identityRecoverPassword').value='';
+});
+const wnRecoveryActions=wnEl('div',null,'row');
+const copyRecovery=wnLocalized('button','Copy key','Copiar clave');
+const downloadRecovery=wnLocalized('button','Save key file','Guardar archivo');
+for(const b of [copyRecovery,downloadRecovery]){b.type='button';b.className='outline';wnRecoveryActions.append(b);}
+copyRecovery.onclick=async()=>{
+  if(!recoveryOutput.textContent)return;
+  try{
+    await navigator.clipboard.writeText(recoveryOutput.textContent);
+    status.textContent=wnLang('Copied. Store it in a private password manager.','Se copió. Guárdala en un gestor de contraseñas privado.');
+  }catch{status.textContent=wnLang('Select and copy the key manually.','Selecciona y copia la clave manualmente.');}
+};
+downloadRecovery.onclick=()=>{
+  if(!recoveryOutput.textContent)return;
+  const blob=new Blob(['WutNeed? recovery key\n'+recoveryOutput.textContent+'\nKeep private.'],{type:'text/plain'});
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download='WUTNEED-recovery-key.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+  status.textContent=wnLang('Check Downloads for WUTNEED-recovery-key.txt. Keep the file private.','Busca WUTNEED-recovery-key.txt en Descargas. Guarda el archivo en privado.');
+};
+recoveryOutput.after(wnRecoveryActions);
 let wnNewlyRegistered=false;
 function showRecoveryKey(key) {
   const es=language==='es';
   wnAuthHeading.textContent=es?'Guarda tu clave de recuperación':'Save your recovery key';
   wnAuthDialog.dataset.wnAccountMode='recovery-key';
-  const step=document.createElement('p');step.className='wn-auth-step';step.textContent=es?'2 de 2':'2 of 2';
+  recoveryNotice.querySelector('strong').hidden=true;
+  recoveryNotice.querySelector('.wn-auth-step')?.remove();
   const note=recoveryNotice.querySelector('p');
-  if(note)note.textContent=es?'Esta es la única forma de recuperar tu cuenta si olvidas tu contraseña. Se muestra una sola vez. Guárdala en un lugar privado.':'This is the only way to recover your account if you forget your password. It is shown once. Keep it somewhere private.';
+  if(note)note.textContent=es?
+    'Si pierdes la contraseña, necesitarás esta clave. Solo se muestra ahora. Guárdala en un gestor de contraseñas o en un archivo privado. Nunca la compartas.':
+    'If you lose your password, you’ll need this key. We only show it once. Keep it in your password manager or save the file on a private device. Never share it.';
   const done=document.getElementById('identityRecoveryDone');done.querySelector('span').textContent=es?'Guardé mi clave':'I saved my key';
-  if(!recoveryNotice.querySelector('.wn-auth-later')){const later=document.createElement('p');later.className='wn-auth-later';later.textContent=es?'Puedes configurar tu perfil más tarde.':'You can set up your profile later.';done.after(later);}
-  recoveryNotice.prepend(step);
+  profileDialog.scrollTop=0;
   recoveryOutput.textContent = key;
   recoveryNotice.classList.remove('hide');
   memberPanel.classList.add('hide');
@@ -11987,6 +12229,7 @@ function showRecoveryKey(key) {
 document.getElementById('identityRecoveryDone')
   .addEventListener('click', () => {
     recoveryOutput.textContent = '';
+    status.textContent='';
     recoveryNotice.classList.add('hide');
     wnNewlyRegistered=false;
     renderIdentity(activeIdentity);
@@ -12030,6 +12273,7 @@ createForm.addEventListener('submit', async event => {
       password: document.getElementById(
         'identityNewPassword'
       ).value,
+      rulesVersion: rulesCheck.checked?'2026-12-14':null,
       discoverable: document.getElementById('identityNewDiscoverable').checked
     });
 
@@ -12064,7 +12308,8 @@ recoverForm.addEventListener('submit', async event => {
     recoverForm.querySelector('button[type="submit"]');
 
   submitButton.disabled = true;
-  status.textContent = 'Recovering your account...';
+  status.textContent=wnLang('Recovering your account…','Recuperando tu cuenta…');
+  keyFeedback.textContent='';keySelection++;
 
   try {
     const result = await identityRequest('recover', {
@@ -13869,7 +14114,13 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   profilePage(null,false);
   // Public contact for support, reports, and account assistance. Edit here.
   const supportAddress='wailingclaw@gmail.com';
-  const privacyPolicyUrl=''; // Optional published HTTPS policy. Leave empty until approved.
+  function wnReadPage(path,en,es){
+    const link=wnLocalized('a',en,es);
+    link.href=path+'?lang='+language;
+    link.target='_blank';link.rel='noopener noreferrer';link.className='wn-contact';
+    link.addEventListener('click',()=>{link.href=path+'?lang='+language;});
+    return link;
+  }
   function supportLink(title,subject,body=''){
     const link=wnEl('a',title,'wn-contact');
     link.href='mailto:'+supportAddress+'?subject='+encodeURIComponent('WutNeed? · '+subject)+'&body='+encodeURIComponent(body);
@@ -13891,25 +14142,40 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
       for(const item of items)picker.add(new Option(item.name+(item.qty?' · '+item.qty:''),item.id));
       label.append(picker);d.append(label);
     }else if(ref!=='WutNeed?')d.append(wnEl('p',ref));
+    const copy=wnButton(wnLang('Copy report','Copiar denuncia'),async()=>{
+      const body=supportAddress+'\nWutNeed? · '+wnLang('Report','Denuncia')+'\n'+reportText();
+      try{
+        await navigator.clipboard.writeText(body);
+        if(d.open)feedback.textContent=wnLang('Copied. Paste it into an email and send it.','Copiado. Pégalo en un correo y envíalo.');
+      }catch{
+        if(!d.open)return;
+        fallback.hidden=false;fallback.value=body;fallback.focus();fallback.select();
+        feedback.textContent=wnLang('Copy the text below and email it to us.','Copia el texto de abajo y envíalo por correo.');
+      }
+    });
+    const feedback=wnEl('p');feedback.setAttribute('role','status');
+    const fallback=wnEl('textarea',null,'wn-copy');fallback.hidden=true;fallback.readOnly=true;fallback.rows=4;
+    fallback.setAttribute('aria-label',wnLang('Report to copy','Denuncia para copiar'));
+    const reportText=()=>(picker?.value?ref+' · Item '+picker.value:ref)+'\n\n'+message.value;
     const update=()=>{
+      fallback.hidden=true;fallback.value='';feedback.textContent='';
       const scope=picker?.value?ref+' · Item '+picker.value:ref;
       link.href=supportLink('','Report',scope+'\n\n'+message.value).href;
     };
     if(picker)picker.onchange=update;
     message.oninput=update;update();
     d.append(message,wnEl('p',wnLang('Your email app will open a draft to ','Se abrirá un borrador para ')+supportAddress+wnLang('. Review it and press Send. Leave out passwords and recovery keys.','. Revísalo y toca Enviar. No incluyas contraseñas ni claves de recuperación.')),
-      link,wnButton(wnLang('Close','Cerrar'),()=>d.close()));
+      link,copy,feedback,fallback,wnReadPage('/community','Community rules','Normas de convivencia'),
+      wnButton(wnLang('Close','Cerrar'),()=>d.close()));
     d.showModal();
   }
   function privacyInfo(){
     const d=wnSheet(wnLang('Privacy & data','Privacidad y datos'),'wnPrivacyInfo');
-    if(/^https:\/\//i.test(privacyPolicyUrl)){
-      const link=wnEl('a',wnLang('Read the privacy policy','Leer la política de privacidad'),'wn-contact');
-      link.href=privacyPolicyUrl;link.rel='noopener noreferrer';link.target='_blank';d.append(link);
-    }
+    d.append(wnReadPage('/privacy','Read the privacy policy','Leer la política de privacidad'),
+      wnReadPage('/delete-account','Account deletion options','Opciones para eliminar la cuenta'));
     for(const [title,text] of [
       [wnLang('Profile and sharing','Perfil y uso compartido'),wnLang('Your account uses a username and password. Privacy settings control discovery and connection requests. People you invite can see shared items and activity. Messages go to the people you select.','Tu cuenta usa un nombre de usuario y contraseña. Controla la visibilidad y las solicitudes en Privacidad. Las personas invitadas ven los artículos y la actividad compartida. Los mensajes llegan a los destinatarios elegidos.')],
-      [wnLang('On this device','En este dispositivo'),wnLang('Saved items, budget details, receipts, device-linked lists and downloaded backups can remain after sign-out. On a shared device, clear site data and remove personal downloads after saving what you need.','Los favoritos, presupuestos, recibos, listas del dispositivo y copias descargadas pueden permanecer al cerrar sesión. En equipos compartidos, guarda lo necesario y borra los datos del sitio y las descargas personales.')],
+      [wnLang('On this device','En este dispositivo'),wnLang('Signing out hides your local shopping data. Use a separate browser profile on shared devices. Downloads remain accessible outside WutNeed.','Cerrar sesión oculta los datos locales de tus compras. Usa perfiles separados en dispositivos compartidos. Las descargas siguen disponibles fuera de WutNeed.')],
       [wnLang('Optional features','Funciones opcionales'),wnLang('Push alerts may appear on a locked phone. Browser voice services may process speech. WutBounce saves progress. Sharing scores with friends is optional.','Los avisos pueden aparecer con la pantalla bloqueada. El servicio de voz del navegador puede procesar audio. WutBounce guarda tu progreso. Compartir la puntuación es opcional.')],
       [wnLang('Account deletion','Eliminación de cuenta'),wnLang('Go to My Profile → Settings → Delete account. Shared records may remain for other members. For privacy questions or help, contact us below.','Ve a Mi perfil → Configuración → Eliminar cuenta. Los registros compartidos pueden permanecer para otros miembros. Para consultas de privacidad, escríbenos.')]
     ])d.append(wnEl('h3',title),wnEl('p',text));
@@ -13918,7 +14184,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   function deleteAccount(){
     const owner=activeIdentity?.id,username=activeIdentity?.username;
     const d=wnSheet(wnLang('Delete account','Eliminar cuenta'),'wnDeleteAccount');
-    d.append(wnEl('p',wnLang('This permanently removes your WutNeed account. You will lose account access and rewards. Lists and activity shared with others may remain. Device data and downloaded backups are separate.','Esto elimina tu cuenta de WutNeed permanentemente. Perderás el acceso y los premios. Las listas y actividades compartidas pueden permanecer. Los datos locales y copias descargadas se guardan por separado.')));
+    d.append(wnEl('p',wnLang('This permanently removes your WutNeed account. You will lose account access and rewards. Lists and activity shared with others may remain. This account’s saved shopping data and receipt photos on this browser will be removed. Downloads, older unassigned data and copies on other devices remain.','Esto elimina tu cuenta de WutNeed permanentemente. Perderás el acceso y los premios. Las listas y actividades compartidas pueden permanecer. Se eliminarán los datos de compras y las fotos de recibos de esta cuenta en este navegador. Quedarán las descargas, los datos antiguos sin asignar y las copias de otros dispositivos.')));
     if(!owner){
       d.append(wnButton(wnLang('Sign in to continue','Iniciar sesión para continuar'),()=>{
         d.close();if(!profileDialog.open)profileButton.click();wnAccountMode('login');
@@ -13943,26 +14209,30 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
         try{
           const fresh=await identityRequest('me');
           if(!d.open||fresh.identity?.id!==owner||owner!==activeIdentity?.id)throw Error(wnLang('Account changed. Sign in again.','La cuenta cambió. Vuelve a iniciar sesión.'));
-          const result=await identityRequest('delete',{password:pwd.value,confirm:true});
+          const result=await identityRequest('delete',{accountId:owner,password:pwd.value,confirm:true});
           if(result.ok!==true)throw Error(wnLang('Deletion could not be confirmed.','No se pudo confirmar la eliminación.'));
-          d.close();renderIdentity(null);profileDialog.close();toast(wnLang('Account deleted.','Cuenta eliminada.'));
+          d.close();renderIdentity(null);profileDialog.close();
+          const cleaned=await wnPurgePersonal(owner);
+          toast(cleaned?wnLang('Account deleted.','Cuenta eliminada.'):wnLang('Account deleted. Clear this browser’s site data to finish local cleanup.','Cuenta eliminada. Borra los datos del sitio para terminar la limpieza local.'));
         }catch(err){error.textContent=err.message;}
         finally{pwd.value='';check.checked=false;identityBusy=check.disabled=false;remove.disabled=true;}
       };
     }
+    d.append(wnReadPage('/delete-account','Deletion and data retention','Eliminación y conservación de datos'));
     d.append(wnEl('p',wnLang('Need help? Never email a password or recovery key.','¿Necesitas ayuda? Nunca envíes contraseñas ni claves por correo.')),
       supportLink(supportAddress,'Account deletion request'),wnButton(wnLang('Cancel','Cancelar'),()=>{if(!identityBusy)d.close()}));
     d.showModal();
   }
-  function infoButton(en,es,fn,cls='outline'){
-    const button=wnLocalized('button',en,es);button.type='button';button.className=cls;button.onclick=fn;return button;
-  }
-  const info=()=>infoButton('Privacy & data','Privacidad y datos',privacyInfo);
-  createForm.querySelector('button[type=submit]').before(info());
+  const rulesCheck=wnEl('input');rulesCheck.type='checkbox';rulesCheck.required=true;rulesCheck.id='wnRulesCheck';
+  const rulesBox=wnEl('div',null,'wn-rules-box');
+  const agreement=wnEl('label',null,'wn-check');
+  agreement.append(rulesCheck,wnLocalized('span','I agree to the community rules','Acepto las normas de convivencia'));
+  rulesBox.append(wnReadPage('/privacy','Privacy policy','Política de privacidad'),wnReadPage('/community','Community rules','Normas de convivencia'),agreement);
+  createForm.querySelector('button[type=submit]').before(rulesBox);
   const supportPanel=helpTopic('support','Email support','Contactar por correo',[
     ['p','Tell us what happened and which device you use. Keep passwords and recovery keys private.','Cuéntanos qué pasó y qué dispositivo usas. No compartas contraseñas ni claves de recuperación.']
   ]);
-  supportPanel.append(supportLink(supportAddress,'Support'));
+  supportPanel.append(supportLink(supportAddress,'Support'),wnReadPage('/community','Community rules','Normas de convivencia'));
   const reportOption=subRow('report','Report a concern','Denunciar un problema');
   reportOption.onclick=()=>reportContent('WutNeed?');helpContent.append(reportOption);
 
