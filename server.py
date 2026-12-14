@@ -1323,7 +1323,7 @@ def account_push_api(handler,action):
         if not persistent_identity_rate_allowed('push-test:'+str(viewer['id']),3,300): return handler.reply(429,{'error':'Please wait before testing again'})
         if not matched: return handler.reply(409,{'error':'This browser subscription differs; repair device registration first'})
         try:
-            deliver_wn95(device['subscription'],{'title':'WutNeed?','body':'Test notification' if device['language']=='en' else 'Notificación de prueba','url':'/','tag':'wn95-test'},120)
+            deliver_wn95(device['subscription'],{'title':'WutNeed?','body':'Test notification' if device['language']=='en' else 'Notificación de prueba','url':'/#wnpush=inbox','tag':'wn95-test'},120)
             logging.info('Account push test accepted by provider')
             return handler.reply(200,{'accepted':True})
         except Exception as exc:
@@ -1389,7 +1389,7 @@ def account_push_batch():
             sub=device['subscription']
             if not valid_push_endpoint(sub.get('endpoint')): continue
             body='Tienes una nueva notificación.' if device['language']=='es' else 'You have a new notification.'
-            deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':'/','tag':'wn95-'+str(row['notification_id'])},120)
+            deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':'/#wnpush=note.'+str(row['notification_id']),'tag':'wn95-'+str(row['notification_id'])},120)
             logging.info('Account push accepted by provider: %s',visible['kind'])
         except WebPushException as exc:
             if getattr(getattr(exc,'response',None),'status_code',None) in (404,410):
@@ -1414,11 +1414,24 @@ def start_account_push():
         _account_push_thread=threading.Thread(target=account_push_worker,daemon=True,name='account-push')
         _account_push_thread.start()
 
+def list_push_url(list_id,member_id,kind,trip_id=None):
+    # This fragment selects an already accessible list. It never grants membership.
+    if not member_id or kind not in ('start','lastCall','lastCallResponse','done','changes'):
+        return '/#wnpush=inbox'
+    digest=hashlib.sha256(f'wn1:{member_id}:{list_id}'.encode()).hexdigest()[:32]
+    if kind=='changes':
+        return f'/#wnpush=changes.{digest}'
+    if not isinstance(trip_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',trip_id):
+        return '/#wnpush=inbox'
+    return f'/#wnpush={kind}.{digest}.{trip_id}'
+
+
 def send_push(
     list_id,
     initiator_endpoint,
     message,
-    url,
+    kind,
+    trip_id,
     message_es=None,
     target_member_id=None
 ):
@@ -1482,7 +1495,7 @@ def send_push(
                     data=json.dumps({
                         'title': 'WutNeed?',
                         'body': body,
-                        'url': '/' if managed else url
+                        'url': list_push_url(list_id,recipient_member_id,kind,trip_id)
                     }),
                     vapid_private_key=private,
                     vapid_claims={'sub': 'mailto:' + email},
@@ -1532,7 +1545,7 @@ def wn95_activity_batch():
             sub.pop('wnSession',None)
             count=r['pending']; body=(f'Tienes {count} cambios recientes en una lista compartida.' if sub.get('language')=='es' else f'{count} recent changes on a shared shopping list.')
             if managed:body='Tienes una nueva notificación.' if sub.get('language')=='es' else 'You have a new notification.'
-            deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':'/','tag':'wn95-list-'+hashlib.sha256(r['list_id'].encode()).hexdigest()[:16]},300)
+            deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':list_push_url(r['list_id'],sub.get('memberId'),'changes'),'tag':'wn95-list-'+hashlib.sha256(r['list_id'].encode()).hexdigest()[:16]},300)
             logging.info('List activity push accepted by provider')
         except Exception as exc:
             code=getattr(getattr(exc,'response',None),'status_code',None)
@@ -5567,7 +5580,8 @@ class Handler(SimpleHTTPRequestHandler):
                         lid,
                         str(data.get('senderEndpoint', '')),
                         message,
-                        '/?list=' + lid + '&key=' + key,
+                        action,
+                        (obj['lastTrip'] if action=='done' else obj['shopping'])['id'],
                         message_es
                     )
 
@@ -5594,7 +5608,8 @@ class Handler(SimpleHTTPRequestHandler):
                             lid,
                             str(data.get('senderEndpoint', '')),
                             message,
-                            '/?list=' + lid + '&key=' + key,
+                            action,
+                            shop['id'],
                             message_es,
                             shopper_id
                         )

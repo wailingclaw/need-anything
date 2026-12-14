@@ -2623,7 +2623,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=launch1"></script>
+<script defer src="/assets/wutsnew.js?v=tap1"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"></head>
 <body><main class="wrap"><header class="brand" id="appBrand"><button type="button" class="logo" id="wnBrandLogo" aria-label="Switch logo finish / Cambiar logotipo" aria-pressed="false" ><img id="wnBrandImage" alt="WutNeed? logo" style="object-fit:contain;display:block"></button>
 <div class="wn-brand-copy"><h1>WutNeed?</h1><p class="muted">Thoughtfulness made simple.</p></div><button type="button"
@@ -11708,6 +11708,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
     naSyncNavigation();
     syncPeopleAccount();
     syncNotificationAccount();
+    if(pushAccountChanged && wnIdentityChecked)scheduleAlert();
     document.getElementById('mainNavigation')
       .classList.toggle('hide', !activeIdentity);
     guestPanel.classList.toggle(
@@ -13970,6 +13971,213 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     if(!link||!list||listReport.hidden)return;
     reportContent(wnLang('Shared list','Lista compartida'),list.items);
   };
+  // A tap selects a destination. Membership and the current trip still come
+  // from the signed-in app. Never accept a list key or a reply from an alert.
+  let waitingAlert=null,alertTimer=0,alertSerial=0,initialAlertCheck=false;
+  const alertLabels={
+    missing:()=>wnLang('This alert is no longer available for this account.','Este aviso ya no está disponible para esta cuenta.'),
+    ended:()=>wnLang('This shopping trip has ended.','Esta compra ha terminado.'),
+    retry:()=>wnLang('Could not load the update. Check your connection and try again.','No se pudo cargar el aviso. Comprueba tu conexión e inténtalo de nuevo.')
+  };
+  function parseAlert(hash){
+    if(hash==='#wnpush=inbox')return {kind:'inbox'};
+    const note=/^#wnpush=note\.([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32})$/i.exec(hash);
+    if(note)return {kind:'note',id:note[1].toLowerCase()};
+    const match=/^#wnpush=(start|lastCall|lastCallResponse|done|changes)\.([a-f0-9]{32})(?:\.([A-Za-z0-9_-]{32}))?$/.exec(hash);
+    if(!match || (match[1]==='changes')!==!match[3])return null;
+    return {kind:match[1],ref:match[2],trip:match[3]};
+  }
+  function queueAlert(hash){
+    const target=parseAlert(hash);
+    if(!target)return false;
+    waitingAlert={...target,serial:++alertSerial};
+    scheduleAlert();
+    return true;
+  }
+  function receiveAlertHash(){
+    if(queueAlert(location.hash)){
+      const url=new URL(location.href);
+      url.hash='';url.searchParams.delete('wnopen');
+      history.replaceState(history.state,'',url.pathname+url.search);
+    }
+  }
+  window.addEventListener('hashchange',receiveAlertHash);
+  navigator.serviceWorker?.addEventListener('message',event=>{
+    if(event.origin!==location.origin || event.data?.type!=='wn-notification')return;
+    if(queueAlert(event.data.hash))event.ports[0]?.postMessage('received');
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleAlert();});
+  function scheduleAlert(ms=0){
+    clearTimeout(alertTimer);
+    if(waitingAlert)alertTimer=setTimeout(openWaitingAlert,ms);
+  }
+  function alertNotice(text,retry){
+    const d=wnSheet(wnLang('Notification','Notificación'),'wnAlertNotice');
+    d.append(wnEl('p',text));
+    if(retry)d.append(wnButton(wnLang('Try again','Reintentar'),()=>{
+      d.close();waitingAlert={...retry,serial:++alertSerial};scheduleAlert();
+    },'primary'));
+    d.append(wnButton(wnLang('Close','Cerrar'),()=>d.close()));
+    d.showModal();
+  }
+  profileDialog.addEventListener('close',()=>{
+    if(!activeIdentity && waitingAlert?.asked)waitingAlert=null;
+  });
+  function readyForAlert(alert){
+    if(busy||photoBusy||receiptBusy||draggingItem||leavingList||identityBusy||qaBusy||circlesBusy||peopleBusy||window.wuts?.sending?.())return false;
+    const opened=[...document.querySelectorAll('dialog[open]')];
+    const changingList=alert.ref && current && current!==alert.list;
+    const draft=changingList && ($('itemName').value.trim() || $('qty').value.trim());
+    const protectedView=opened.some(d=>d!==noteDialog || d.querySelector('textarea')?.value?.trim() ||
+      d.querySelector('form:not([hidden]) input:focus') || d.dataset.naView!=='inbox');
+    if((draft||protectedView) && !confirm(wnLang(
+      'Open this alert and leave the current screen? Unsaved changes may be lost.',
+      '¿Abrir el aviso y salir de la pantalla actual? Puedes perder cambios sin guardar.')))return null;
+    for(const d of opened)if(d!==noteDialog || alert.ref)d.close();
+    return true;
+  }
+  async function openWaitingAlert(){
+    const alert=waitingAlert;
+    if(!alert || document.hidden)return;
+    if(!wnIdentityChecked){
+      if(initialAlertCheck){
+        waitingAlert=null;
+        const d=wnSheet(wnLang('Notification','Notificación'),'wnAlertNotice');
+        d.append(wnEl('p',alertLabels.retry()),
+          wnButton(wnLang('Try again','Reintentar'),()=>{
+            d.close();waitingAlert=alert;initialAlertCheck=false;
+            loadIdentity().then(()=>{initialAlertCheck=true;scheduleAlert();});
+          },'primary'),wnButton(wnLang('Close','Cerrar'),()=>d.close()));
+        d.showModal();
+      }
+      return;
+    }
+    if(document.readyState==='loading'){scheduleAlert(50);return;}
+    if(!activeIdentity){
+      if(!alert.asked){
+        alert.asked=true;
+        if($('wnUWelcome')?.open)$('wnUWelcome').close();
+        if(!profileDialog.open)profileButton.click();
+        wnAccountMode('login');
+        status.textContent=wnLang('Sign in to open your notification.','Inicia sesión para abrir la notificación.');
+      }
+      return;
+    }
+    if(noteBusy||identityBusy||wnManagedLoading){
+      alert.started??=Date.now();
+      if(Date.now()-alert.started<15000){scheduleAlert(100);return;}
+      waitingAlert=null;delete alert.started;alertNotice(alertLabels.retry(),alert);return;
+    }
+    waitingAlert=null;
+    const owner=activeIdentity.id,epoch=wnManagedEpoch;
+    const live=()=>alert.serial===alertSerial&&epoch===wnManagedEpoch&&owner===activeIdentity?.id;
+    try{
+      // Another tab can change the signed-in session while this window is asleep.
+      const me=await identityRequest('me').catch(e=>{
+        if(e.status===401)return {identity:null};
+        throw e;
+      });
+      if(!live())return;
+      if(!me.identity){
+        waitingAlert={...alert,asked:false};
+        renderIdentity(null);
+        scheduleAlert();
+        return;
+      }
+      if(me.identity.id!==owner){
+        renderIdentity(me.identity);
+        alertNotice(alertLabels.missing());
+        return;
+      }
+      if(alert.ref){
+        const listsForAlert=async()=>{
+          const links=[...state.links,...deviceLinks];
+          const matches=await Promise.all(links.map(async l=>{
+            const id=l.managed?owner:memberId;
+            const data=new TextEncoder().encode('wn1:'+id+':'+l.id);
+            const hash=await crypto.subtle.digest('SHA-256',data);
+            const ref=Array.from(new Uint8Array(hash,0,16),n=>n.toString(16).padStart(2,'0')).join('');
+            return ref===alert.ref?l:null;
+          }));
+          return matches.find(Boolean);
+        };
+        let link=await listsForAlert();
+        if(!link && live()){await wnManagedSync(true);link=await listsForAlert();}
+        if(!live())return;
+        if(!link){alertNotice(alertLabels.missing());return;}
+        const query=new URLSearchParams({id:link.id,key:link.key});
+        const response=await fetch('/api/list?'+query,{cache:'no-store'});
+        if(!live())return;
+        if([401,403,404].includes(response.status)){alertNotice(alertLabels.missing());return;}
+        if(!response.ok)throw Error('List unavailable');
+        const fresh=await response.json();
+        if(!live())return;
+        if(!fresh.list || !!fresh.managed!==!!link.managed ||
+            ![...state.links,...deviceLinks].some(l=>l.id===link.id && l.key===link.key)){
+          alertNotice(alertLabels.missing());return;
+        }
+        const shop=fresh.list.shopping;
+        const done=shoppingTrips(fresh.list).find(t=>t.id===alert.trip);
+        const last=alert.kind==='lastCall'||alert.kind==='lastCallResponse';
+        if(alert.kind==='done'?!done:alert.trip && (shop?.id!==alert.trip || (last&&!shop.lastCall))){
+          alertNotice(alertLabels.ended());return;
+        }
+        alert.list=link.id;
+        const ready=readyForAlert(alert);
+        if(!ready){if(ready===false)alertNotice(wnLang('Finish your current action first.','Termina la acción actual primero.'),alert);return;}
+        // Invalidate older list refreshes before rendering this verified snapshot.
+        actionRevision++;
+        if(!state.links.some(l=>l.id===link.id)){
+          deviceLinks=deviceLinks.filter(l=>l.id!==link.id);state.links.push(link);save();
+        }
+        lists[link.id]=fresh.list;
+        lists[link.id].updatedAt=fresh.version;
+        if(current!==link.id){closeSavedItems();$('addForm').reset();updateSavedStar();}
+        current=link.id;
+        seenEvents[current]=(fresh.list.events||[]).filter(isListUpdate).map(e=>e.id);
+        saveSeenEvents();render();window.wnSelectInvitationList?.();
+        wnListToolsShow(null);
+        if(done)showTripSummary(done,savedTripBudget(current,done.id));
+        else{
+          const panel=last?$('lastCallPanel'):alert.kind==='start'?$('shoppingBanner'):$('listTitle');
+          panel.tabIndex=-1;
+          panel.focus({preventScroll:true});
+          requestAnimationFrame(()=>{
+            if(live()&&current===link.id)panel.scrollIntoView({behavior:'instant',block:last?'center':'start'});
+          });
+        }
+        void updateMemberActivity();void loadMembers();
+        // A list tap only clears its own matching WutsNew event.
+        if(link.managed && alert.kind!=='lastCallResponse'){
+          const page=await identityRequest('notifications/list',{offset:0}).catch(()=>null);
+          if(!live()||page?.ownerId!==owner)return;
+          const x=page.items.find(n=>n.listId===link.id && n.kind===alert.kind &&
+            (alert.kind==='changes'||n.trip===alert.trip));
+          if(x && !x.readAt){
+            await identityRequest('notifications/read',{notificationId:x.id}).catch(()=>{});
+            if(live())void notePoll();
+          }
+        }
+        return;
+      }
+      const ready=readyForAlert(alert);
+      if(!ready){if(ready===false)alertNotice(wnLang('Finish your current action first.','Termina la acción actual primero.'),alert);return;}
+      noteClearDialog();naNotificationView('inbox');
+      if(!noteDialog.open)noteDialog.showModal();
+      await noteRun(async(g,e)=>{
+        await noteLoad(g,e);
+        if(!live()||!noteOpen(g,e))return;
+        if(!alert.id){window.wuts?.revealAlert?.(null);return;}
+        if(!window.wuts?.revealAlert?.(alert.id)){
+          alertNotice(alertLabels.missing());return;
+        }
+        await identityRequest('notifications/read',{notificationId:alert.id}).catch(()=>{});
+      });
+    }catch{
+      if(live())alertNotice(alertLabels.retry(),alert);
+    }
+  }
+
   function publicAccountPage(){
     if(!wnIdentityChecked||$('wnDeleteAccount')||$('wnPrivacyInfo'))return;
     if(location.hash==='#delete-account')deleteAccount();
@@ -14086,7 +14294,12 @@ return '<span class="portrait '+(mini?'mini ':'')+(i===10?'legend':'')+'"><img a
   // The Studio remains a non-purchasable preview; do not imply a whole collection costs $0.49.
   document.querySelectorAll('#wnRStudio .wn-r-studio-grid article > span').forEach(e=>e.replaceWith(wnLocalized('span','Preview','Vista previa')));
   naTranslateStatic();
-  loadIdentity().then(publicAccountPage);
+  loadIdentity().then(()=>{
+    initialAlertCheck=true;
+    publicAccountPage();
+    receiveAlertHash();
+    scheduleAlert();
+  });
 
 
 })();

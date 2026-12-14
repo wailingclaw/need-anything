@@ -193,6 +193,7 @@ function sentRow(x){
 function row(x){
  const card=api.card(x),copy=card.querySelector('.notification-person>div:nth-child(2)')
  card.classList.add('wu-row')
+ card.dataset.notice=x.id
  const time=copy.querySelector('small')
  time.textContent=relative(x.createdAt);time.setAttribute('aria-label',(x.readAt?'':tr('Unread ','Sin leer '))+new Date(x.createdAt).toLocaleString())
  copy.querySelector('strong').textContent='@'+x.actor.username
@@ -318,6 +319,27 @@ dialog.addEventListener('close',()=>{
  serial++;sentGeneration++;sent=[];sentNext=null;sentLoading=false;sentError=false;thread=null;tab=0;api=null;events=[];input.value='';history.replaceChildren();menu.replaceChildren();shell();undo.replaceChildren();clearTimeout(expiry)
  pending.forEach(clearTimeout);pending.clear();hidden.clear()
 })
-window.wuts={paused:()=>!!thread||saving||!menu.hidden||!!list.querySelector('details[open]'),
+// Resolve only against the current account's visible inbox.
+function revealAlert(notificationId){
+ if(!api?.valid())return false
+ const item=events.find(x=>x.id===notificationId&&!hidden.has(x.id))
+ if(saving)return false
+ serial++;thread=null;tab=0;dialog.scrollTop=0;input.value='';retry=null
+ draw()
+ if(!item)return false
+ if(item.quickAskRecipientId&&!(ask(item)&&needs(item))){
+   openThread(item)
+   return true
+ }
+ const card=Array.from(list.children).find(c=>c.dataset.notice===item.id)
+ if(!card)return false
+ card.tabIndex=-1
+ card.focus({preventScroll:true})
+ card.scrollIntoView({block:'center',behavior:'instant'})
+ card.animate?.([{outline:'2px solid #dbbeff'},{outline:'2px solid transparent'}],
+   {duration:2300,easing:'ease-in'})
+ return true
+}
+window.wuts={revealAlert,sending:()=>saving,paused:()=>!!thread||saving||!menu.hidden||!!list.querySelector('details[open]'),
  render(rows,ctx){api=ctx;if(tab===2&&!sentLoading&&!thread)loadSent();events=rows.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));draw()}}
 })()
