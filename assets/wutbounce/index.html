@@ -266,11 +266,11 @@ return '<span class="sample s'+j+' v'+n+'"></span>'}
 function back(title,fn){
 panel.scrollTop=0;panel.innerHTML=''
 btn('‹ Back',fn);panel.lastChild.className='back'
-panel.insertAdjacentHTML('beforeend','<h1>'+title+'</h1><small>'+total+' lifetime bricks</small>')}
+panel.insertAdjacentHTML('beforeend','<h1>'+title+'</h1><small>'+total+(total===1?' lifetime brick':' lifetime bricks')+'</small>')}
 function customize(){
 back('My collection',menu)
 let next=limits.find(n=>n>total)
-panel.insertAdjacentHTML('beforeend','<div class="progress"><div style="width:'+(next?total/next*100:100)+'%"></div></div><small>'+(next?(next-total)+' bricks to '+names[limits.indexOf(next)]:'All milestones reached')+'</small>')
+panel.insertAdjacentHTML('beforeend','<div class="progress"><div style="width:'+(next?total/next*100:100)+'%"></div></div><small>'+(next?(next-total)+((next-total)===1?' brick':' bricks')+' to '+names[limits.indexOf(next)]:'All milestones reached')+'</small>')
 row(portrait(equip,true),'Companions',names[equip]||'Original',collection)
 gear.forEach(([label,...opts],j)=>row(sample(j,styles[j]),label,opts[styles[j]],()=>picker(j)))}
 function row(art,label,value,action){
@@ -279,7 +279,7 @@ panel.lastChild.innerHTML='<span class="art">'+art+'</span><b>'+label+'</b><smal
 function picker(j){
 let [label,...opts]=gear[j];back(label,customize)
 opts.forEach((v,n)=>{let cost=n?[10,20,40,60][j]*(n===2?5:1):0
-row(sample(j,n),v,total<cost?cost+' bricks':styles[j]===n?'✓ Equipped':'Equip',()=>{styles[j]=n;save();hud();picker(j)})
+row(sample(j,n),v,total<cost?cost+(cost===1?' brick':' bricks')+'':styles[j]===n?'✓ Equipped':'Equip',()=>{styles[j]=n;save();hud();picker(j)})
 panel.lastChild.disabled=total<cost})}
 
 
@@ -295,7 +295,7 @@ let [a,b,w,h]=box
 if(!mini&&file==="trio")return '<span class="portrait '+(i===10?"legend":"")+'" style="height:'+(56*h/w)+'cqw;background:url(trio.png) '+(100*a/(W-w))+'% '+(100*b/(H-h))+'% / '+(100*W/w)+'% auto"></span>'; if(mini){a+=w*.19;b+=h*(i===10?.08:.01);w*=.62;h*=.49}
 let z=Math.max(1/w,(mini?1:64/56)/h)
 return '<span class="portrait '+(mini?'mini ':'')+(i===10?'legend':'')+'"><img alt="'+(names[i]||'Original')+'" src="'+file+'.png" style="width:'+W*z*100+'%;height:'+H*z*(mini?100:87.5)+'%;left:'+(50-(a+w/2)*z*100)+'%;top:'+(50-(b+h/2)*z*(mini?100:87.5))+'%"></span>'}
-function hud(){pace.textContent=modes[mode]+' ⇄';bar.style.filter=['','sepia(1) saturate(4)','hue-rotate(-55deg) saturate(.65)'][styles[0]];stats.innerHTML=worlds[world]+' <small>'+'Board '+level+' · '+score+' bricks</small>';
+function hud(){pace.textContent=modes[mode]+' ⇄';bar.style.filter=['','sepia(1) saturate(4)','hue-rotate(-55deg) saturate(.65)'][styles[0]];stats.innerHTML=worlds[world]+' <small>'+'Board '+level+' · '+score+(score===1?' brick':' bricks')+'</small>';
 lives.innerHTML='<span class="life"></span>'.repeat(Math.min(5,left))+(left>5?' +'+(left-5):'');
 lives.setAttribute('aria-label',left+' lives')}
 
@@ -406,7 +406,7 @@ panel.scrollTop=0;panel.hidden=false;let end=state==='over',i=end&&earned.length
 panel.innerHTML='<div class="eyebrow">WutBounce?</div><h1>'+(end?'Score '+score:returned?'Welcome back':'Paused')+'</h1>'+(end&&earned.length?portrait(i):'')+(end&&earned.length?'Emblem unlocked<h2>'+earned.map(n=>names[n]).join(' · ')+'</h2>':'')+'<div class="numbers">'+[level,score,left,best].map((v,j)=>'<div><b>'+v+'</b><small>'+['Board','Bricks','Lives','Best'][j]+'</small></div>').join('')+'</div>'+(local?'':'<small>Session only</small>')
 if(end&&i>=0&&equip!==i)btn('Equip '+names[i],()=>{equip=i;styles[3]=0;save();hud();menu()})
 btn(end?'Play again':'Continue playing',end?reset:resume);panel.lastChild.className='primary'
-row(portrait(equip,true),'My collection',total+' bricks',customize);settings()
+row(portrait(equip,true),'My collection',total+(total===1?' brick':' bricks')+'',customize);settings()
 if(!end&&started){btn('New game',()=>{panel.innerHTML='<h2>Replace this game?</h2><p>Your lifetime rewards stay yours.</p>';btn('Keep playing',resume);btn('Start over',()=>{reset();save()})});panel.lastChild.className='link'}}
 function btn(t,f){let b=document.createElement('button');b.textContent=t;b.onclick=f;panel.append(b)}
 function collection(){
@@ -414,7 +414,7 @@ back('Companions',customize)
 ;[-1,...names.keys()].forEach(i=>{
 const account=window.parent===window?{}:window.parent.wbAccountRewards?.()||{};
 let open=i<0||limits[i]<=Math.max(total,account.total||0)||i>=12&&(secret||account.secret)
-row(open?portrait(i,true):'<span class="gem">◇</span>',i>=12&&!open?'Hidden challenge':names[i]||'Original',open?(equip===i?'✓ Equipped':'View'):i>=12?'Board 1 · 5 lives':limits[i]+' bricks',()=>reveal(i))
+row(open?portrait(i,true):'<span class="gem">◇</span>',i>=12&&!open?'Hidden challenge':names[i]||'Original',open?(equip===i?'✓ Equipped':'View'):i>=12?'Board 1 · 5 lives':limits[i]+(limits[i]===1?' brick':' bricks')+'',()=>reveal(i))
 panel.lastChild.disabled=!open})}
 lives.onclick=()=>{hold();collection()}
 function resume(){panel.classList.remove('returning');returned=false;panel.hidden=true;state=prior;music();last=performance.now()}

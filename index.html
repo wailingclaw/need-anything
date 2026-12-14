@@ -2623,7 +2623,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=gesture-swap-11"></script>
+<script defer src="/assets/wutsnew.js?v=launch1"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"></head>
 <body><main class="wrap"><header class="brand" id="appBrand"><button type="button" class="logo" id="wnBrandLogo" aria-label="Switch logo finish / Cambiar logotipo" aria-pressed="false" ><img id="wnBrandImage" alt="WutNeed? logo" style="object-fit:contain;display:block"></button>
 <div class="wn-brand-copy"><h1>WutNeed?</h1><p class="muted">Thoughtfulness made simple.</p></div><button type="button"
@@ -3614,8 +3614,18 @@ let memberId = localStorage.getItem('need-anything-member-id');
 if (!memberId) {
   memberId = crypto.randomUUID();
   localStorage.setItem('need-anything-member-id', memberId);
-}let state={person:saved.person||'',links:Array.isArray(saved.links)?saved.links:[]},current=null,lists={},lastEvents={},busy=false;
-const save=()=>localStorage.setItem(KEY,JSON.stringify({...state,links:state.links.filter(l=>!l.managed)}));
+}let deviceLinks=(Array.isArray(saved.links)?saved.links:[]).filter(l=>l&&!l.managed);
+let state={person:saved.person||'',links:[]},current=null,lists={},lastEvents={},busy=false;
+const wnDeviceShow=document.createElement('button');
+wnDeviceShow.type='button';wnDeviceShow.className='outline full';wnDeviceShow.id='wnDeviceShow';wnDeviceShow.hidden=true;
+$('lists').after(wnDeviceShow);
+wnDeviceShow.onclick=()=>{
+  if(!wnManagedAccount||!deviceLinks.length)return;
+  const ids=new Set(state.links.map(l=>l.id));
+  state.links.push(...deviceLinks.filter(l=>!ids.has(l.id)));deviceLinks=[];
+  save();render();void refresh(false);
+};
+const save=()=>localStorage.setItem(KEY,JSON.stringify({...state,links:deviceLinks.concat(state.links.filter(l=>!l.managed))}));
 // Managed lists are fetched from the signed-in account, never saved in device backups.
 let wnManagedAccount=null, wnManagedEpoch=0, wnManagedPending=null, wnManagedLast=0, wnManagedLoading=false, wnManagedCatalogRevision=0;
 function wnMemberFor(l){return l?.managed&&wnManagedAccount?wnManagedAccount:memberId;}
@@ -3638,6 +3648,7 @@ async function wnManagedSync(force=false){
     const incoming=result.links; if(!Array.isArray(incoming))throw Error('Invalid list catalog');
     const ids=new Set(incoming.map(l=>l.id));
     for(const l of state.links.slice())if(l.managed&&!ids.has(l.id))wnDropManaged(l.id);
+    deviceLinks=deviceLinks.filter(l=>!ids.has(l.id));
     const oldIds=new Set(state.links.map(l=>l.id));
     state.links=state.links.filter(l=>!l.managed&&!ids.has(l.id)).concat(incoming);save();
     wnManagedLast=Date.now();render();
@@ -3658,10 +3669,20 @@ async function wnManagedSync(force=false){
 window.wnManagedIdentityChanged=function(id){
   if(id===wnManagedAccount)return;
   wnManagedEpoch++;actionRevision++;wnManagedLast=0;
+  const previous=wnManagedAccount;
   wnManagedAccount=id;
-  for(const l of state.links.slice())if(l.managed){delete lists[l.id];delete seenEvents[l.id];lastCallMembers.delete(l.id);}
-  if(getLink()?.managed)wnClearListView();
-  state.links=state.links.filter(l=>!l.managed);save();saveSeenEvents();render();
+  if(previous){
+    deviceLinks.push(...state.links.filter(l=>!l.managed));
+    for(const l of state.links)delete seenEvents[l.id];
+    state.links=[];lists={};lastEvents={};lastCallMembers.clear();
+    wnClearListView();
+    for(const k of ['tripHistoryEntries','tripProducts','listTitle','tripSummaryDate','tripSummaryBy','count','membersHeading','spendingInsightsContent']){
+      const n=$(k);if(n){n.replaceChildren();delete n.dataset.lastHTML;}
+    }
+    $('toast').classList.add('hide');
+    save();saveSeenEvents();
+  }
+  render();
   if(id)void wnManagedSync(true).then(()=>refresh(false));
 };
 async function wnManagedShare(l){
@@ -4080,7 +4101,7 @@ const response = await fetch(
 
 const members = data.members || [];
 
-lastCallMembers.set(link.id, members);
+lastCallMembers.set(link.id, members);wnLastButton();wnSharedTools();
 
 renderLastCall(getList());
 
@@ -4093,7 +4114,7 @@ $('membersHeading').textContent = `${t('members')} (${members.length})`;
           const dot = m.online
   ? 'var(--app-accent)'
   : 'var(--app-control-border)';
-          const status = m.online ? t('online') : timeAgo(m.lastActive);
+          const status = m.online ? t('online') : m.lastActive ? timeAgo(m.lastActive) : wnLang('Joined','Se unió');
 
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0">
@@ -4110,9 +4131,16 @@ $('membersHeading').textContent = `${t('members')} (${members.length})`;
           `;
         }).join('')
       : `<p class="muted">${t('noMembers')}</p>`;
+    if(link.managed){
+      const online=members.filter(m=>m.online).length;
+      const legend=wnEl('p',wnLang('Joined','Se unieron')+' · '+members.length+'   /   '+wnLang('Active now','En línea')+' · '+online,'muted');
+      legend.append(wnEl('br'),wnLang('Pending invitations are separate.','Las invitaciones pendientes se muestran por separado.'));
+      $('membersList').prepend(legend);
+    }
     if(data.managed&&data.owner){for(const m of members.filter(x=>x.id!==wnManagedAccount)){const b=document.createElement('button');b.type='button';b.className='outline full';b.style.minHeight='44px';b.textContent=(language==='es'?'Quitar acceso: ':'Remove access: ')+m.name;b.onclick=()=>wnRemoveMember(link,m.id,m.name);$('membersList').append(b);}}
 
   } catch (e) {
+    if(epoch===wnManagedEpoch&&current===link.id)lastCallMembers.delete(link.id);
     console.warn('Could not load members:', e);
   }
 }
@@ -4688,6 +4716,18 @@ const wnTemplateText=a=>a[language==='es'?1:0];
 const wnKind=()=>getList()?.template||'';
 const wnSpec=()=>wnTemplates[wnKind()]||null;
 const wnMoney=c=>new Intl.NumberFormat(language==='es'?'es-US':'en-US',{style:'currency',currency:'USD'}).format(c/100);
+function wnRemainingLabel(list){
+  const n=list.items.filter(i=>!i.done).length;
+  if(list.template==='bills')return n+' '+wnLang(n===1?'bill unpaid':'bills unpaid',n===1?'factura sin pagar':'facturas sin pagar');
+  if(list.template&&!['groceries','dinner'].includes(list.template))return n+' '+wnLang(n===1?'task left':'tasks left',n===1?'tarea pendiente':'tareas pendientes');
+  return n+' '+(n===1?wnLang('item to get','artículo por comprar'):t('itemsToGet'));
+}
+function wnOverdue(item){
+  if(item.done||!item.dueDate)return false;
+  const d=new Date();
+  const today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  return item.dueDate<today;
+}
 function wnMetaHTML(i){
   const spec=wnSpec();if(!spec)return '';
   const parts=[];
@@ -4714,7 +4754,7 @@ function wnRenderTemplate(list){
   $('wnCompletedPanel').open=$('detail').dataset.billView!=='upcoming';
   for(const button of filters.querySelectorAll('button')){
     const mode=button.dataset.view;
-    button.textContent=mode==='upcoming'?wnLang('Upcoming','Pendientes'):mode==='paid'?wnLang('Paid','Pagadas'):wnLang('All','Todas');
+    button.textContent=mode==='upcoming'?wnLang('Unpaid','Sin pagar'):mode==='paid'?wnLang('Paid','Pagadas'):wnLang('All','Todas');
     button.setAttribute('aria-pressed',String($('detail').dataset.billView===mode));
   }
   $('wnBillAdd').textContent=wnLang('+ Add a Bill','+ Añadir factura');
@@ -4738,7 +4778,7 @@ function wnReadDetails(){
 let wnEditTarget=null;
 function wnOpenDetails(item=null){
   const spec=wnSpec();if(!spec||busy)return;
-  wnEditTarget={list:current,id:item?.id||null};
+  wnEditTarget={list:current,id:item?.id||null,basis:item&&priceMemoryKey(item),epoch:wnManagedEpoch};
   $('wnEditTitle').textContent=item?wnLang('Edit item','Editar elemento'):wnKind()==='bills'?wnLang('Add bill','Añadir factura'):wnLang('Add item','Añadir elemento');
   $('wnEditNameLabel').textContent=wnKind()==='bills'?wnLang('Bill name','Nombre de factura'):wnLang('Name','Nombre');
   $('wnEditName').value=item?.name||'';$('wnEditQty').value=item?.qty||'';$('wnEditQtyLabel').textContent=wnLang('Quantity (optional)','Cantidad (opcional)');$('wnEditQtyWrap').hidden=wnKind()==='bills';
@@ -4754,7 +4794,28 @@ $('wnEditForm').onsubmit=async e=>{
   const name=$('wnEditName').value.trim();if(!name)return;
   let details;try{details=wnReadDetails();}catch(err){$('wnEditStatus').textContent=err.message;return;}
   const target=wnEditTarget,qty=wnKind()==='bills'?'':$('wnEditQty').value.trim();$('wnEditSave').disabled=true;
-  try{if(await act(target.id?'editTemplateItem':'add',{name,qty,...details,...(target.id?{itemId:target.id}:{})}))$('wnEditDialog').close();else $('wnEditStatus').textContent=wnLang('Not saved. Try again.','No se guardó. Inténtalo de nuevo.');}finally{$('wnEditSave').disabled=false;}
+  try{
+    const item=getList()?.items.find(i=>i.id===target.id);
+    if(target.id&&(!item||priceMemoryKey(item)!==target.basis)){
+      $('wnEditStatus').textContent=wnLang('Item changed. Reopen the editor.','El artículo cambió. Vuelve a abrirlo.');return;
+    }
+    const price=item&&wnKind()!=='bills'?resolvedItemPrice(item).cents:null;
+    let choice;
+    if(validBudgetPrice(price)&&target.basis!==priceMemoryKey({name,qty})){
+      choice=await wnChangePrice(item,name,qty,price);
+      if(choice===undefined)return;
+    }
+    if(current!==target.list||wnManagedEpoch!==target.epoch||!$('wnEditDialog').open)return;
+    if(await act(target.id?'editTemplateItem':'add',{name,qty,...details,...(target.id?{itemId:target.id}:{})})){
+      if(current!==target.list||wnManagedEpoch!==target.epoch)return;
+      const latest=getList()?.items.find(i=>i.id===target.id);
+      if(choice!==undefined&&latest&&!wnSaveLine(latest,choice)){
+        delete budgetForList().prices[target.id];render();
+        toast(wnLang('Item changed. Price could not be saved.','El artículo cambió. No se guardó el precio.'));
+      }
+      $('wnEditDialog').close();
+    }else $('wnEditStatus').textContent=wnLang('Not saved. Try again.','No se guardó. Inténtalo de nuevo.');
+  }finally{$('wnEditSave').disabled=false;}
 };
 $('wnBillFilters').addEventListener('click',event=>{
   const button=event.target.closest('button[data-view]');
@@ -5255,6 +5316,8 @@ function resolvedItemPrice(item) {
   if (Object.prototype.hasOwnProperty.call(
     budget.prices, item.id
   )) {
+    if(budget.priceBasis?.[item.id]&&budget.priceBasis[item.id]!==priceMemoryKey(item))
+      return {cents:null,remembered:false};
     const price = budget.prices[item.id];
 
     return {
@@ -5672,49 +5735,124 @@ $('detail').addEventListener('click', e => {
   const budget = budgetForList();
   const resolved = resolvedItemPrice(item);
 
-  const price = askBudgetMoney(
-    item.name + '\n' + budgetText(
-      'Enter total price for the requested quantity. Leave blank to clear.',
-      'Introduce el precio total de la cantidad solicitada. Déjalo vacío para borrar.'
-    ),
-    resolved.cents
-  );
-
-  if (price === undefined) return;
-
-  const prices = {
-    ...budget.prices
-  };
-
-  // A blank price overrides automatic suggestions
-  prices[item.id] = price;
-
-  const success = saveBudget({
-    ...budget,
-    prices
-  });
-
-  if (!success) return;
-
-  if (price !== null) {
-
-    // Record the price before updating Price Memory
-    if (priceWatchEnabled) {
-      recordPriceWatch(item, price);
-    }
-
-    // Remember the latest price
-    if (priceMemoryEnabled) {
-      rememberItemPrice(item, price);
-    }
-
-    render();
+  wnEditPrice(item);
+});
+// One price per line, in integer US cents. Do not assume a unit for free text.
+function wnUnits(qty){
+  const raw=String(qty||'').trim().replace(',','.');
+  if(!raw)return 1;
+  const m=raw.match(/^(\d{1,6}(?:\.\d{1,3})?)(?:\s+(?:cartons?|boxes?|bags?|packs?|bottles?|cans?|pieces?|units?|uds?|unidades?|cajas?|latas?|botellas?))?$/i);
+  return m&&Number(m[1])>0?Number(m[1]):null;
+}
+function wnMoneyInput(v){
+  const text=v.trim().replace(',','.');
+  if(!text)return null;
+  if(!/^(?:\d{1,7}(?:\.\d{0,2})?|\.\d{1,2})$/.test(text))return undefined;
+  const [a,b='']=text.split('.');
+  const cents=Number(a)*100+Number(b.padEnd(2,'0'));
+  return validBudgetPrice(cents)?cents:undefined;
+}
+function wnEl(tag,value,cls=''){
+  const node=document.createElement(tag);node.className=cls;
+  if(value!=null)node.textContent=value;return node;
+}
+function wnButton(label,click,cls='outline'){
+  const b=wnEl('button',label,cls);b.type='button';b.onclick=click;return b;
+}
+function wnSheet(title,id){
+  const dialog=wnEl('dialog',null,'wn-sheet'),heading=wnEl('h2',title);
+  dialog.id=id;heading.id=id+'Title';dialog.setAttribute('aria-labelledby',heading.id);
+  dialog.append(heading);document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});return dialog;
+}
+function wnSaveLine(item,cents){
+  const b=budgetForList();
+  if(!saveBudget({...b,prices:{...b.prices,[item.id]:cents},priceBasis:{...b.priceBasis,[item.id]:priceMemoryKey(item)}}))return false;
+  if(cents!==null){
+    if(priceWatchEnabled)recordPriceWatch(item,cents);
+    if(priceMemoryEnabled)rememberItemPrice(item,cents);
   }
-});// Last Call Responses
+  render();return true;
+}
+function wnChangePrice(item,name,qty,cents){
+  return new Promise(resolve=>{
+    const sheet=wnSheet(wnLang('Confirm the price','Confirma el precio'),'wnReprice');
+    const prior=wnUnits(item.qty),next=wnUnits(qty);
+    const scaled=prior&&next&&item.name===name?Math.round(cents*next/prior):null;
+    let choice;
+    const choose=x=>{choice=x;sheet.close()};
+    sheet.onclose=()=>resolve(choice);
+    sheet.append(wnEl('p',name+' · '+(item.qty||'1')+' → '+(qty||'1')),
+      wnEl('p',wnLang('The old line total was ','El total anterior era ')+budgetMoney(cents)+'.','muted'));
+    if(validBudgetPrice(scaled)&&scaled!==cents)
+      sheet.append(wnButton(wnLang('Recalculate to ','Recalcular a ')+budgetMoney(scaled),()=>choose(scaled),'primary'));
+    sheet.append(wnButton(wnLang('Keep ','Mantener ')+budgetMoney(cents),()=>choose(cents)),
+      wnButton(wnLang('Clear price','Borrar precio'),()=>choose(null)),
+      wnButton(wnLang('Cancel','Cancelar'),()=>sheet.close()));
+    sheet.showModal();
+  });
+}
+function wnEditPrice(item){
+  const lid=current,epoch=wnManagedEpoch,basis=priceMemoryKey(item);
+  const sheet=wnSheet(item.name,'wnLinePrice'),qty=wnUnits(item.qty);
+  const form=wnEl('form',null,'stack'),error=wnEl('p','','muted');error.setAttribute('role','alert');
+  form.append(wnEl('p',wnLang('Quantity','Cantidad')+' · '+(item.qty||1)));
+  function field(name,title){
+    const label=wnEl('label',title),input=wnEl('input');
+    input.id=name;input.inputMode='decimal';input.autocomplete='off';input.maxLength=12;
+    input.placeholder='0.00';label.append(input);form.append(label);return input;
+  }
+  const unit=field('wnUnitUSD',wnLang('Price each ($)','Precio por unidad ($)'));
+  const line=field('wnTotalUSD',wnLang('Line total ($)','Total del artículo ($)'));
+  const fmt=c=>(c/100).toFixed(2);
+  if(!qty){unit.disabled=true;unit.placeholder=wnLang('Use line total','Usa el total');}
+  const prev=resolvedItemPrice(item).cents;
+  if(prev!==null)line.value=fmt(prev);
+  function fromTotal(){
+    const total=wnMoneyInput(line.value);
+    unit.value=qty&&validBudgetPrice(total)?fmt(Math.round(total/qty)):'';
+    error.textContent=total===undefined?wnLang('Check the total.','Verifica el total.'):'';
+  }
+  fromTotal();line.oninput=fromTotal;
+  unit.oninput=()=>{
+    const each=wnMoneyInput(unit.value);
+    const cents=validBudgetPrice(each)?Math.round(each*qty):each;
+    line.value=validBudgetPrice(cents)?fmt(cents):'';
+    error.textContent=cents!==null&&!validBudgetPrice(cents)?wnLang('Check the price.','Verifica el precio.'):'';
+  };
+  const save=wnButton(wnLang('Save','Guardar'),null,'primary');save.type='submit';
+  form.append(error,save,wnButton(wnLang('Clear price','Borrar precio'),()=>{line.value='';fromTotal();form.requestSubmit()}),
+    wnButton(wnLang('Cancel','Cancelar'),()=>sheet.close()));
+  form.onsubmit=e=>{
+    e.preventDefault();const cents=wnMoneyInput(line.value);
+    if(cents===undefined||error.textContent)return;
+    const live=getList()?.items.find(x=>x.id===item.id);
+    if(busy||lid!==current||epoch!==wnManagedEpoch||!live||basis!==priceMemoryKey(live)){
+      error.textContent=wnLang('The item changed. Reopen the price.','El artículo cambió. Vuelve a abrir el precio.');return;
+    }
+    if(wnSaveLine(live,cents))sheet.close();
+    else error.textContent=wnLang('Price not saved. Check device storage.','No se guardó. Revisa el almacenamiento.');
+  };
+  sheet.append(form);sheet.showModal();line.focus();line.select();
+}
 
+function wnSolo(){
+  return !!getList()?.shopping&&lastCallMembers.has(current)&&
+    !(lastCallMembers.get(current)||[]).some(m=>m.id!==getList().shopping.memberId);
+}
+function wnLastButton(){
+  const b=$('lastCall');
+  if(!b||!current)return;
+  if(!b.dataset.savedLabel)b.dataset.savedLabel=b.textContent;
+  const invite=wnSolo();
+  b.dataset.solo=String(invite);
+  b.setAttribute('aria-label',invite?wnLang('Invite a shopper','Invitar a alguien'):wnLang('Last Call','Última llamada'));
+  b.title=b.getAttribute('aria-label');
+  if(!b.children.length)b.textContent=b.title;
+}
 function renderLastCall(list) {
   const shop = list?.shopping;
-  const active = !!shop?.lastCall;
+  const active = !!shop?.lastCall;wnLastButton();
 
   $('lastCallPanel').classList.toggle('hide', !active);
 
@@ -5807,7 +5945,7 @@ function renderLastCall(list) {
     responses[member.id]?.response === 'adding'
   ).length;
 
-  $('lastCallResponseCount').textContent = membersLoaded
+  $('lastCallResponseCount').textContent = membersLoaded&&!members.length?wnLang('Shopping solo','Comprando a solas'):membersLoaded
     ? budgetText(
         `${answered} of ${members.length} members responded`,
         `${answered} de ${members.length} miembros respondieron`
@@ -5938,6 +6076,34 @@ $('lastCallGood').onclick = () =>
 $('lastCallAdding').onclick = () =>
   respondToLastCall('adding');
 let wnToolsList=null,wnToolsGotCount=null;
+function wnSharedTools(){
+  const b=$('wnReportShared'),link=getLink(),members=lastCallMembers.get(current);
+  if(b)b.hidden=!link||!(members?.length>1||(link.managed&&link.owner===false));
+}
+function wnCloseItemMenu(except){
+  for(const el of $('detail').querySelectorAll('.wn-more-item[aria-expanded=true]')){
+    if(el===except)continue;
+    el.setAttribute('aria-expanded','false');el.nextElementSibling.hidden=true;
+  }
+}
+$('detail').addEventListener('click',e=>{
+  const menu=e.target.closest('button.wn-more-item');
+  if(!menu||busy)return;
+  wnCloseItemMenu(menu);
+  const group=menu.nextElementSibling,opening=group.hidden;
+  group.hidden=!opening;menu.setAttribute('aria-expanded',String(opening));
+  if(opening)group.scrollIntoView({block:'nearest'});
+});
+$('detail').addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const menu=e.target.closest('.item')?.querySelector('.wn-more-item[aria-expanded=true]');
+  if(menu){e.preventDefault();wnCloseItemMenu();menu.focus();}
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest('.wn-more-item,.wn-item-actions,dialog'))return;
+  wnCloseItemMenu();
+});
+
 function wnListToolsShow(kind){
   const history=$('tripHistoryPanel'),members=$('membersPanel');
   history.hidden=kind!=='history';history.open=kind==='history';members.hidden=kind!=='members';
@@ -5945,6 +6111,7 @@ function wnListToolsShow(kind){
   $('wnListMembers').setAttribute('aria-expanded',String(kind==='members'));
 }
 function wnListToolsSync(list){
+  wnSharedTools();
   const key=String(current),count=list.items.filter(x=>x.done===true).length,got=$('wnCompletedPanel');
   const completedRows=$('completed');
   if(list.template==='bills'){
@@ -5968,7 +6135,9 @@ function render(){
   $('appBrand').classList.toggle('hide', !!current);
   const activeLink=getLink();$('deleteList').textContent=activeLink?.managed&&activeLink.owner?(language==='es'?'Eliminar lista':'Delete list'):t('leaveList');
 
-  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}<small>${x?x.items.filter(i=>!i.done).length+' '+t('itemsToGet')+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small>${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  wnDeviceShow.hidden=!(wnManagedAccount&&deviceLinks.length);
+  wnDeviceShow.textContent=wnLang('Show lists saved on this device','Mostrar listas guardadas en este dispositivo');
+  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small>${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
 renderLastCall(current ? list : null);
 
 if (!current) {wnToolsList=null;wnListToolsShow(null);return;}
@@ -5989,9 +6158,14 @@ $('startShop').classList.toggle('hide',!!list.shopping);$('lastCall').classList.
 wnResetTemplateLabels();wnRenderTemplate(list);
 function rows(done) {
   let a = list.items.filter(i => i.done === done);
+  const bills=list.template==='bills'&&!done;
+  if(bills)a.sort((x,y)=>(x.dueDate||'9999-12-31').localeCompare(y.dueDate||'9999-12-31'));
+  const section=i=>wnOverdue(i)?wnLang('Overdue','Vencidas'):i.dueDate?wnLang('Upcoming','Próximas'):wnLang('No due date','Sin fecha');
+
 
   return a.length
-    ? a.map(i => `
+    ? a.map((i,k) => `
+      ${bills&&(!k||section(i)!==section(a[k-1]))?'<h3 class="wnDueGroup'+(wnOverdue(i)?' late':'')+'">'+section(i)+'</h3>':''}
       <div class="item ${done ? 'done' : ''}">
         <input type="checkbox"
           data-check="${escapeHTML(i.id)}"
@@ -6007,9 +6181,10 @@ function rows(done) {
           ${i.qty ? `<small class="muted">· ${escapeHTML(i.qty)}</small>` : ''}${wnMetaHTML(i)}
         </button>
 
-        ${list.template==='bills'?'<details class="wn-bill-tools"><summary aria-label="'+wnLang('Bill actions','Acciones de factura')+'">⋯</summary>':''}
-        <div class="wn-item-actions">${wnInlineButtons(i)}
-${list.template==='bills'?'':budgetPriceButton(i)}${wnTemplateEditButton(i)}
+        ${list.template==='bills'?'':budgetPriceButton(i)}
+        <button type="button" class="wn-more-item" aria-expanded="false" aria-controls="wnTools-${escapeHTML(i.id)}" aria-label="${wnLang('More actions for ','Más acciones para ')+escapeHTML(i.name)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/></svg></button>
+        <div class="wn-item-actions" id="wnTools-${escapeHTML(i.id)}" role="group" aria-label="${escapeHTML(i.name)}" hidden>${wnInlineButtons(i)}
+        ${wnTemplateEditButton(i)}
         ${!done && list.shopping && i.addedDuring === list.shopping.id
           ? '<span class="badge wn-polish-new">'+t('newBadge')+'</span>'
           : ''}
@@ -6025,7 +6200,7 @@ ${!done ? `
     data-drag="${escapeHTML(i.id)}"
     aria-label="${language === 'es' ? 'Arrastrar para reordenar' : 'Drag to reorder'} ${escapeHTML(i.name)}"><svg class="wn-row-icon wn-row-icon-reorder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="19" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg></button>
 ` : ''}
-</div>${list.template==='bills'?'</details>':''}</div>
+</div></div>
 
     `).join('')
     : `<div class="empty${done ? '' : ' wn-clear-art'}">${list.template==='bills'?wnLang(done?'No paid bills':'No unpaid bills',done?'No hay facturas pagadas':'No hay facturas pendientes'):list.template?wnLang(done?'Nothing completed':'Nothing remaining',done?'Nada completado':'Nada pendiente'):done ? t('nothingChecked') : t('clearList')}</div>`;
@@ -6543,7 +6718,7 @@ function renderReceiptPanel(trip, budget) {
 $('receiptPanel').classList.remove('hide');
 
 $('receiptHeading').textContent =
-  budgetText('Add Receipt', 'Añadir recibo');
+  actualTripTotal(current,trip.id)!==null ? budgetText('View receipt','Ver recibo') : budgetText('Add Receipt', 'Añadir recibo');
 
   $('receiptActualLabel').textContent =
     budgetText('Actual total', 'Total real');
@@ -7211,6 +7386,9 @@ function renderTripHistory(list) {
           }
         }
 
+        const actual=actualTripTotal(current,trip.id);
+        const incomplete=missing>0||!trip.itemCountAccurate;
+        const estimate=incomplete?wnLang('Price missing','Falta el precio'):budgetMoney(total)+' '+wnLang('estimate','estimado');
         const collected = trip.itemCountAccurate
           ? trip.itemsCollected
           : '—';
@@ -7238,36 +7416,19 @@ function renderTripHistory(list) {
                 ·
                 ${collected}
                 ${budgetText(
-                  'items collected',
-                  'artículos recogidos'
+                  collected===1?'item collected':'items collected',
+                  collected===1?'artículo recogido':'artículos recogidos'
                 )}
               </small>
 
             </div>
 
-            ${budget ? `
+            ${budget||actual!==null ? `
               <div class="trip-history-total">
-
-                <strong>
-                  ${budgetMoney(total)}
-                </strong>
-
-                <small>
-                  ${missing
-                    ? budgetText(
-                        'Incomplete',
-                        'Incompleto'
-                      )
-                    : budgetText(
-                        'Estimated',
-                        'Estimado'
-                      )
-                  }
-                </small>
-
+                <strong>${actual!==null?budgetMoney(actual)+' '+wnLang('paid','pagado'):estimate}</strong>
+                <small>${actual!==null&&budget?estimate:incomplete&&total>0?budgetMoney(total)+' '+wnLang('partial','parcial'):''}</small>
               </div>
             ` : ''}
-
             <span aria-hidden="true">›</span>
 
           </button>
@@ -7377,7 +7538,7 @@ function showTripSummary(trip, budget) {
 
   if (!trip) return;
 
-  $('receiptPanel').open = false;
+  $('receiptPanel').open = actualTripTotal(current,trip.id)!==null;
 
   $('receiptStatus').textContent = '';
 
@@ -7535,8 +7696,7 @@ function showTripSummary(trip, budget) {
         ? '—'
         : budgetMoney(budget.limit);
 
-    $('tripCartTotal').textContent =
-      budgetMoney(total);
+    $('tripCartTotal').textContent = missing ? wnLang('Price missing','Falta el precio') : budgetMoney(total);
 
     $('tripBalance').textContent =
       balance === null
@@ -7609,7 +7769,13 @@ $('tripSummaryClose').onclick = () => {
   $('tripSummaryDialog').close();
 };
 $('startShop').onclick=async()=>{const listId=current;playDing();if(await act('start')&&current===listId&&getList()?.shopping){wnMotion($('shoppingBanner').querySelector('strong'),[{opacity:.78,transform:'translateX(-4px)'},{opacity:1,transform:'translateX(0)'}],220);}};
-$('lastCall').onclick=()=>{playDing();act('lastCall')};
+$('lastCall').onclick=async()=>{
+  const lid=current;await loadMembers();
+  if(current!==lid||busy||!getList()?.shopping)return;
+  if(wnSolo())return $('share').click();
+  if(!lastCallMembers.has(lid))return toast(wnLang('Check your connection and try again.','Comprueba la conexión e inténtalo de nuevo.'));
+  playDing();act('lastCall');
+};
 $('doneShop').onclick = finishShoppingTrip;
 
 $('deleteList').textContent = t('leaveList');
@@ -7627,6 +7793,7 @@ async function init() {
   let key = q.get('key');
 
   if (id && key) {
+    deviceLinks=deviceLinks.filter(l=>l.id!==id);
     const existingLink = state.links.find(l => l.id === id);
 
     if (existingLink) {
@@ -9931,6 +10098,7 @@ document.getElementById('saveMyEmblem')
       } else {
         peopleButton(actions, 'Block', () => peopleBlock(person));
       }
+      actions.append(wnButton(wnLang('Report','Denunciar'),()=>reportContent('@'+item.person.username)));
       if(category === 'connected') polishConnectedCard(card,actions);
       peopleItems.append(card);
     }
@@ -10637,7 +10805,7 @@ document.getElementById('saveMyEmblem')
           liSending=true;liQuery.disabled=true;liResults.querySelectorAll('button').forEach(b=>b.disabled=true);
           try{
             await identityRequest('list-invitations/send',{accountId:liOwner,connectionId:item.connectionId,listId:liLink.id,key:liLink.key});
-            if(liValid(epoch)){liStatus.textContent='Invitation sent to @'+item.person.username+'.';card.dataset.invited='yes';actions.querySelector('button').textContent=naT('Invited');}
+            if(liValid(epoch)){liStatus.textContent=wnLang('Invitation sent to @','Invitación enviada a @')+item.person.username+'.';card.dataset.invited='yes';actions.querySelector('button').textContent=naT('Invited');}
           }catch(error){if(liValid(epoch))liStatus.textContent=error.message;}
           finally{if(liValid(epoch)){liSending=false;liQuery.disabled=false;liResults.querySelectorAll('button').forEach(b=>b.disabled=!!b.closest('[data-invited]'));}}
         },true);
@@ -10652,6 +10820,14 @@ document.getElementById('saveMyEmblem')
     if(l.managed&&!l.owner){toast(language==='es'?'Solo el propietario puede invitar.':'Only the owner can invite people.');return;}
     liClear();liLink={id:l.id,key:l.key};liOwner=activeIdentity?.id||null;
     liQuery.hidden=!liOwner;liQuery.disabled=false;
+    liEl('listInviteTitle').textContent=wnLang('Invite to list','Invitar a la lista');
+    liEl('listInviteClose').setAttribute('aria-label',wnLang('Close','Cerrar'));
+    liEl('listInviteLink').lastChild.textContent=wnLang('Share link','Compartir enlace');
+    liQuery.placeholder=wnLang('@username','@usuario');
+    liQuery.setAttribute('aria-label',wnLang('Find a connection by username','Buscar por nombre de usuario'));
+    let disclosure=$('wnShareNote');
+    if(!disclosure){disclosure=wnEl('p','','muted');disclosure.id='wnShareNote';liQuery.before(disclosure);}
+    disclosure.textContent=wnLang('People who join can see and change items and see list activity. Shopping history and any shared totals may be visible to members.','Quienes se unan podrán ver y editar artículos y consultar la actividad, el historial y los totales compartidos.');
     listInviteDialog.showModal();
     if(liOwner)void liLoad(liEpoch);else liStatus.textContent=naT('Sign in to invite your connections, or share a link.');
   };
@@ -10740,13 +10916,13 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       panel.querySelector('small')?.remove();
       const description=card.querySelector('.notification-person p');
       if(description&&item.kind==='quick_ask_request'){
-        description.textContent=language==='es'?'Te envió una solicitud rápida.':'Sent you a Quick Request.';
+        description.textContent=language==='es'?'Te envió una solicitud rápida.':'Sent you a Quick Ask.';
       }
 
       const title=card.querySelector('.notification-person strong');
       if(title)title.textContent=language==='es'
         ? (item.kind==='quick_ask_response'?'Respuesta a solicitud rápida':item.kind==='quick_ask_completed'?'Solicitud rápida completada':'Solicitud rápida')
-        : (item.kind==='quick_ask_response'?'Quick Request reply':item.kind==='quick_ask_completed'?'Quick Request completed':'Quick Request');
+        : (item.kind==='quick_ask_response'?'Quick Ask reply':item.kind==='quick_ask_completed'?'Quick Ask completed':'Quick Ask');
       const message=panel.querySelector('.wn-qa-actual');
       wnTr.message(message,String(request.message).slice('[Quick Request] '.length));
       actions.replaceChildren();
@@ -10887,10 +11063,92 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       }));
       menuActions.lastElementChild.classList.add('wn-inbox-mark-read');
     }
-    menuActions.append(dismiss);
+    menuActions.append(wnButton(wnLang('Report','Denunciar'),()=>reportContent('@'+item.actor.username+' · '+item.kind+' · '+item.id)),dismiss);
     if(actions.childElementCount) card.append(actions);
     return card;
   }
+  // Keep the relationship private on this device. Never copy a conversation into list metadata.
+  const pickupCache=new Map();
+  function pickupKey(x){return 'wn-pickup-v1:'+activeIdentity.id+':'+x.quickAskRecipientId;}
+  function pickupLink(x){
+    if(!activeIdentity||!x.quickAskRecipientId)return null;
+    const key=pickupKey(x);
+    let record=pickupCache.get(key);
+    try{record=record||JSON.parse(localStorage.getItem(key));}catch{}
+    if(!record||!state.links.some(l=>l.id===record.list&&l.managed))return null;
+    const list=lists[record.list],item=list?.items.find(i=>i.id===record.item);
+    if(list&&!item)return null;
+    return {...record,name:list?.name,done:item?.done};
+  }
+  function rememberPickup(x,record){
+    const key=pickupKey(x);pickupCache.set(key,record);
+    try{localStorage.setItem(key,JSON.stringify(record))}catch{}
+  }
+  function openPickup(x){
+    const record=pickupLink(x);
+    if(!record||liNavigationBlocked())return;
+    const ask=$('wnQuickRequest');
+    if((current&&($('itemName').value.trim()||$('qty').value.trim())||qaDialog.open&&qaView==='compose'||ask.open||circlesDialog.open)&&
+       !confirm(wnLang('Leave this screen without saving?','¿Salir sin guardar?')))return;
+    noteDialog.close();
+    for(const d of [ask,circlesDialog,qaDialog,peopleDialog])if(d.open)d.close();
+    if(current!==record.list){closeSavedItems();$('addForm').reset();updateSavedStar();}
+    current=record.list;render();window.wnSelectInvitationList?.();window.scrollTo(0,0);
+    void refresh(false);void updateMemberActivity();void loadMembers();
+  }
+  function addPickup(x,text,finished){
+    const actor=activeIdentity?.id,epoch=wnManagedEpoch;
+    if(!actor||!text||!noteDialog.open||pickupLink(x))return;
+    const d=wnSheet(wnLang('Add to list','Añadir a la lista'),'wnAddPickup');
+    const form=wnEl('form',null,'stack'),label=wnEl('label',wnLang('Item','Artículo')),input=wnEl('textarea');
+    input.rows=2;input.value=text.trim();input.required=true;input.id='wnPickupName';label.append(input);
+    const target=wnEl('select');target.id='wnPickupList';target.required=true;
+    const dest=wnEl('label',wnLang('Shopping list','Lista de compras'));dest.append(target);
+    const choices=state.links.filter(l=>l.managed&&lists[l.id]&&['','groceries','dinner'].includes(lists[l.id].template||''));
+    for(const link of choices)target.add(new Option(lists[link.id].name,link.id,false,link.id===current));
+    const save=wnButton(wnLang('Add item','Añadir artículo'),null,'primary');save.type='submit';
+    const cancel=wnButton(wnLang('Cancel','Cancelar'),()=>d.close());
+    const status=wnEl('p');status.setAttribute('role','status');
+    function validate(){
+      const v=input.value.trim();
+      status.textContent=!choices.length?wnLang('Open or create a grocery list in My Lists first.','Abre o crea una lista de compras en Mis listas.'):
+        v.length>100?wnLang('Shorten this to 100 characters.','Usa un máximo de 100 caracteres.'):'';
+      save.disabled=!v||!!status.textContent;
+    }
+    input.oninput=validate;validate();
+    form.append(label,dest,wnEl('small',wnLang('Everyone on this list will see the item. Edit out any private details.','Todos en la lista verán el artículo. Quita los detalles privados.')),status,save,cancel);
+    d.append(form);d.showModal();input.focus();
+    d.oncancel=e=>{if(cancel.disabled)e.preventDefault()};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const l=choices.find(l=>l.id===target.value),name=input.value.trim();
+      if(!l||!name||save.disabled||pickupLink(x)||epoch!==wnManagedEpoch||!noteDialog.open||!state.links.some(k=>k.id===l.id&&k.managed&&k.key===l.key))return;
+      if(busy){status.textContent=wnLang('Wait for the previous change.','Espera a que termine el cambio anterior.');return;}
+      const before=lists[l.id].items;
+      const same=before.filter(i=>!i.done&&i.name.trim().toLowerCase()===name.toLowerCase());
+      if(same.length&&!confirm(wnLang('Already on the list. Link to that item instead?','Ya está en la lista. ¿Usar ese artículo?')))return;
+      save.disabled=cancel.disabled=input.disabled=target.disabled=busy=true;actionRevision++;
+      try{
+        let item=same[0];
+        if(!item){
+          const result=await api('/api/action',{id:l.id,key:l.key,action:'add',person:window.wnListActor,memberId,
+            senderEndpoint:await getSenderEndpoint(),name,qty:''});
+          if(epoch!==wnManagedEpoch||!state.links.some(k=>k.id===l.id))return;
+          lists[l.id]=result.list;lists[l.id].updatedAt=result.version;
+          item=result.list.items.find(i=>i.name===name&&!before.some(v=>v.id===i.id));
+          if(!item)throw Error('Item not verified');
+        }
+        rememberPickup(x,{list:l.id,item:item.id});
+        d.close();finished();
+      }catch(err){
+        if(epoch===wnManagedEpoch)status.textContent=wnLang('Could not confirm. Check your list before trying again.','No se confirmó. Revisa la lista antes de volver a intentarlo.');
+      }finally{
+        save.disabled=cancel.disabled=input.disabled=target.disabled=busy=false;actionRevision++;render();
+      }
+    };
+  }
+
+
   let wn95NoteFingerprint='';
   async function noteLoad(g,e,append=false,provided=null) {
     if(window.wuts && noteDialog.dataset.naView==='inbox'){
@@ -10911,6 +11169,8 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       noteEl('notificationStatus').textContent='';
       window.wuts.render([...events.values()],{request:identityRequest,card:noteCard,valid:()=>noteOpen(g,e),
         lists:()=>state.links.filter(l=>l.managed),
+        addPickup,pickupLink,openPickup,reportContent,rememberPickup,
+        translate:(el,body)=>wnTr.message(el,body),
         group:async x=>{
           if(!noteOpen(g,e)||circlesBusy||circlesDialog.open)return;
           await identityRequest('notifications/read',{notificationId:x.id});
@@ -11087,6 +11347,35 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   function qaStatus(copy){qaEl('qaStatus').textContent=copy||'';}
   function qaControls(){qaEl('qaSend').disabled=circlesDialog.open||qaBusy||!qaCategory||(!qaSelected.size&&!qaGroups.size)||!qaEffectiveMessage();qaEl('qaDialog').querySelectorAll('[data-qa-mutation]').forEach(b=>b.disabled=qaBusy||(circlesDialog.open&&!circlesDialog.contains(b)));wnBDSync();}
   async function qaRun(work){if(qaBusy||!qaDialog.open)return;const e=qaEpoch;qaBusy=true;qaStatus('');qaControls();try{await work(e);}catch(err){if(qaCurrent(e))qaStatus(err.message||naT('Please try again.'));}finally{if(qaCurrent(e)){qaBusy=false;qaControls();}}}
+  window.wnOfferPeople=async choose=>{
+    if(!qaDialog.open||qaView!=='compose'||qaCircleContext)return;
+    if(qaBusy){qaStatus(wnLang('Loading recipients…','Cargando destinatarios…'));return;}
+    const owner=qaOwner;
+    await qaRun(async e=>{
+      for(const kind of ['people','circles']){
+        const seen=new Set();
+        while(qaCurrent(e)){
+          const offset=kind==='people'?qaPeopleOffset:qaCircleOffset;
+          if(offset==null||seen.has(offset))break;
+          seen.add(offset);await qaLoadChoices(e,kind,offset);
+        }
+      }
+      if(!qaCurrent(e)||qaView!=='compose')return;
+      const rows=[];
+      for(const [kind,host] of [['person','qaPeople'],['group','qaCircles']]){
+        for(const node of qaEl(host).querySelectorAll('button[data-id]')){
+          rows.push({kind,id:node.dataset.id,name:(node.querySelector('.qa-person-label,.wn-group-name')||node).textContent.trim()});
+        }
+      }
+      choose(rows.filter(x=>(x.kind==='person'?qaSelected:qaGroups).has(x.id)),items=>{
+        if(owner!==activeIdentity?.id||!qaCurrent(e)||qaView!=='compose')return;
+        qaSelected.clear();qaGroups.clear();
+        for(const x of items)(x.kind==='person'?qaSelected:qaGroups).add(x.id);
+        qaRenderChoices();
+      },rows);
+    });
+  };
+
   function qaRenderChoices(){for(const b of qaEl('qaPeople').querySelectorAll('button[data-id]')){const selected=qaSelected.has(b.dataset.id);b.setAttribute('aria-pressed',String(selected));b.classList.toggle('qa-selected',selected);}for(const b of qaEl('qaCircles').querySelectorAll('button[data-id]')){const selected=qaGroups.has(b.dataset.id);b.setAttribute('aria-pressed',String(selected));b.classList.toggle('qa-selected',selected);}qaControls();}
   function qaFilter(){const q=qaEl('qaSearch').value.trim().replace(/^@/,'').toLowerCase();for(const b of qaEl('qaPeople').querySelectorAll('button[data-id]'))b.hidden=!!q&&!(b.dataset.username||'').toLowerCase().startsWith(q);}
   async function qaLoadChoices(e,kind,offset){const people=kind==='people';const r=await identityRequest(people?'people/list':'shared-circles/list',people?{category:'connected',offset}:{offset});if(!qaCurrent(e)||qaDirection!=='new'||!qaCategory)return;const host=qaEl(people?'qaPeople':'qaCircles');if(offset===0)host.replaceChildren();for(const item of r.items||[]){const id=people?item.connectionId:item.id;const b=qaButton(people?'@'+item.person.username:item.name,()=>{if(qaBusy)return;if(people){if(qaSelected.has(id))qaSelected.delete(id);else if(qaSelected.size<20)qaSelected.add(id);else qaStatus(naT('Choose up to 20 people.'));}else{if(qaGroups.has(id))qaGroups.delete(id);else if(qaGroups.size<5)qaGroups.add(id);else qaStatus(language==='es'?'Elige hasta 5 grupos.':'Choose up to 5 groups.');}qaRenderChoices();},'outline qa-choice');b.dataset.id=id;if(people){b.dataset.username=item.person.username;const badge=qaNode('span',undefined,'qa-person-emblem');badge.setAttribute('aria-hidden','true');paintEmblem(badge,item.person,item.person.displayName||item.person.username);const label=qaNode('span','@'+item.person.username,'qa-person-label');b.replaceChildren(badge,label);}if(people)host.append(b);else wnInlineCircleChoice(host,b,item);}if(people)qaPeopleOffset=r.nextOffset;else qaCircleOffset=r.nextOffset;qaEl(people?'qaMorePeople':'qaMoreCircles').hidden=r.nextOffset==null;qaFilter();qaRenderChoices();}
@@ -11119,7 +11408,8 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   function wn95Countdown(item){const el=qaNode('div',undefined,'wn95-countdown');const end=Date.parse(item.expiresAt),start=Date.parse(item.createdAt);if(item.status!=='open'||!Number.isFinite(end)||!Number.isFinite(start)||end<=start||end-start>31*60*1000)return null;el.dataset.end=String(end);el.dataset.start=String(start);const value=qaNode('strong','');value.className='wn95-count';const label=qaNode('small',language==='es'?'Tiempo restante':'Time left');el.append(value,label);el.setAttribute('role','timer');el.setAttribute('aria-live','off');wn95Tick(el);return el;}
   function wn95Tick(el){const remaining=Math.max(0,Math.ceil((Number(el.dataset.end)-Date.now()-wn95ClockOffset)/1000));const total=Math.max(1,(Number(el.dataset.end)-Number(el.dataset.start))/1000);const m=Math.floor(remaining/60),sec=remaining%60;el.querySelector('.wn95-count').textContent=String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');el.style.setProperty('--wn95-progress',Math.max(0,Math.min(1,remaining/total))*360+'deg');if(!remaining){el.classList.add('expired');el.querySelector('small').textContent=language==='es'?'Vencido':'Expired';}}
   setInterval(()=>{if(!document.hidden)document.querySelectorAll('.wn95-countdown').forEach(wn95Tick);},1000);
-  function qaResult(item){const box=qaNode('div',undefined,item.response==='yes'?'qa-result':'');box.append(qaNode('small',qaResponse(item),'muted'));const timer=wn95Countdown(item);if(timer)box.append(timer);if(item.responseText)box.append(wnTr.node(qaNode('p',undefined,'qa-message'),item.responseText));if(qaState(item))box.append(qaNode('p',qaState(item),'muted qa-caption'));return box;}
+  function qaResult(item){const box=qaNode('div',undefined,item.response==='yes'?'qa-result':'');box.append(qaNode('small',qaResponse(item),'muted'));const timer=wn95Countdown(item);if(timer)box.append(timer);
+    if(item.status==='open'&&Number.isFinite(Date.parse(item.expiresAt)))box.append(qaNode('small',wnLang('Ends ','Termina ')+new Date(item.expiresAt).toLocaleString(language,{weekday:'short',hour:'numeric',minute:'2-digit'}),'muted'));if(item.responseText)box.append(wnTr.node(qaNode('p',undefined,'qa-message'),item.responseText));if(qaState(item))box.append(qaNode('p',qaState(item),'muted qa-caption'));return box;}
   function qaCloseAsk(item,decision){const label=decision==='completed'?naT('Complete'):naT('Cancel');if(!confirm(language==='es'?(decision==='completed'?'¿Completar esta solicitud para los destinatarios de este envío?':'¿Cancelar esta solicitud para los destinatarios de este envío?'):label+' this request for everyone in this recipient batch?'))return;qaRun(async e=>{await identityRequest('quick-ask/close',{askId:item.askId,decision});if(qaCurrent(e))await qaLoadHistory(e,0);});}
   function qaCard(item){const card=qaNode('article',undefined,'qa-request');const head=qaHead(item);card.append(head,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item));if(qaDirection==='sent'&&item.status==='open'){const menu=qaNode('details',undefined,'qa-menu');const summary=qaNode('summary','⋯');summary.setAttribute('aria-label',naT('Request options'));const cancel=qaButton(naT('Cancel request'),()=>qaCloseAsk(item,'canceled'));cancel.dataset.qaMutation='1';menu.append(summary,cancel);head.append(menu);const actions=qaNode('div',undefined,'qa-actions');const done=qaButton(naT('Mark complete'),()=>qaCloseAsk(item,'completed'),'primary');done.dataset.qaMutation='1';actions.append(done);card.append(actions);}if(qaDirection==='received'&&item.status==='open'&&item.response==='pending'){const open=qaButton(naT('Open request'),()=>qaOpenDetail(item),'primary full');card.append(open);}return card;}
   function qaRenderHistory(){const host=qaEl('qaHistoryItems');const expanded=new Set([...host.querySelectorAll('details.qa-archive[open]')].map(x=>x.dataset.id));host.replaceChildren();if(!qaRows.length){host.append(qaNode('p',qaDirection==='received'?naT('No requests yet.'):naT('Nothing sent yet.'),'muted'));return;}const active=qaRows.filter(qaActive),earlier=qaRows.filter(x=>!qaActive(x));if(active.length){host.append(qaNode('p',naT('Active'),'qa-group'));for(const item of active)host.append(qaCard(item));}if(earlier.length){host.append(qaNode('p',naT('Earlier'),'qa-group'));for(const item of earlier){const detail=qaNode('details',undefined,'qa-request qa-archive');detail.dataset.id=item.recipientId;detail.open=expanded.has(item.recipientId);const sum=qaNode('summary');sum.append(qaNode('strong',qaLabel(item.category)),qaNode('p','@'+item.username+' · '+(qaState(item)||qaResponse(item)),'muted qa-caption'));detail.append(sum,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item),qaNode('small',qaTime(item),'muted'));host.append(detail);}}qaControls();}
@@ -11132,7 +11422,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   qaEl('qaMorePeople').onclick=()=>qaRun(e=>qaLoadChoices(e,'people',qaPeopleOffset));qaEl('qaMoreCircles').onclick=()=>qaRun(e=>qaLoadChoices(e,'circles',qaCircleOffset));
   qaEl('qaMoreHistory').onclick=()=>qaRun(e=>qaLoadHistory(e,qaOffset));qaEl('qaRefresh').onclick=()=>qaRun(e=>qaLoadHistory(e,0));
   qaEl('qaActivity').onclick=()=>qaSwitch('received');qaEl('qaBack').onclick=()=>{if(qaBusy)return;if(qaView==='detail'){qaDetailId=null;qaEl('qaDetail').replaceChildren();qaShow('history');qaRun(e=>qaLoadHistory(e,0));}else qaSwitch('new');};
-  qaEl('qaSend').onclick=()=>qaRun(async e=>{const wnSentPlace=qaEl('qaDestination').value,wnSentCategory=qaCategory,wnSentOwner=qaOwner;const result=await identityRequest('quick-ask/send-connected',{category:qaCategory,message:qaEffectiveMessage(),connectionIds:[...qaSelected],circleIds:[...qaGroups],replyMinutes:Number(document.getElementById("wnReplyMinutes").value)||null});if(!qaCurrent(e))return;wnQARemember(wnSentOwner,wnSentCategory,wnSentPlace);qaResetDraft();qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus(language==='es'?'Enviada a '+result.recipientCount+(result.recipientCount===1?' persona.':' personas.'):'Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));if(result.batchCount>1)qaStatus(qaEl('qaStatus').textContent+(language==='es'?' Los envíos se gestionan por separado.':' Manage each recipient batch separately in Sent.'));wnMotion(qaEl('qaStatus'),[{opacity:.75,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],220);await qaLoadHistory(e,0);});
+  qaEl('qaSend').onclick=()=>qaRun(async e=>{const recipientName=qaSelected.size===1&&!qaGroups.size?qaEl('qaPeople').querySelector('[aria-pressed=true]')?.dataset.username:null,wnSentPlace=qaEl('qaDestination').value,wnSentCategory=qaCategory,wnSentOwner=qaOwner;const result=await identityRequest('quick-ask/send-connected',{category:qaCategory,message:qaEffectiveMessage(),connectionIds:[...qaSelected],circleIds:[...qaGroups],replyMinutes:Number(document.getElementById("wnReplyMinutes").value)||null});if(!qaCurrent(e))return;wnQARemember(wnSentOwner,wnSentCategory,wnSentPlace);qaResetDraft();qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus(recipientName?wnLang('Sent to @','Enviada a @')+recipientName:language==='es'?'Enviada a '+result.recipientCount+(result.recipientCount===1?' persona.':' personas.'):'Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));if(result.batchCount>1)qaStatus(qaEl('qaStatus').textContent+(language==='es'?' Los envíos se gestionan por separado.':' Manage each recipient batch separately in Sent.'));wnMotion(qaEl('qaStatus'),[{opacity:.75,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],220);await qaLoadHistory(e,0);});
   qaEl('qaClose').onclick=()=>qaDialog.close();qaDialog.addEventListener('cancel',e=>e.preventDefault());qaDialog.addEventListener('close',()=>{qaEpoch++;qaBusy=false;qaOwner=null;qaCircleContext=null;qaCountFlight=null;qaDisplayCount(0);clearInterval(qaTimer);qaTimer=null;qaRows=[];qaDetailId=null;qaResetDraft();qaEl('qaDetail').replaceChildren();qaEl('qaHistoryItems').replaceChildren();qaStatus('');});
   function qaAccountChanged(){qaNav.disabled=!activeIdentity;if(qaDialog.open&&qaOwner!==activeIdentity?.id){qaEpoch++;qaDialog.close();}}
   function qaOpen(context=null){if(!activeIdentity||qaDialog.open)return;qaCircleContext=context;qaEpoch++;qaOwner=activeIdentity.id;qaBusy=false;qaResetDraft();wnCloseSocial();qaDialog.show();qaSwitch('new');window.scrollTo(0,0);qaEl('qaTitle').focus({preventScroll:true});clearInterval(qaTimer);qaTimer=setInterval(async()=>{if(document.hidden)return;if(qaView==='home'){qaUpdateCount();return;}if(qaBusy||qaView!=='history'||qaPaged||qaEl('qaHistoryItems').querySelector('.qa-menu[open]'))return;const e=qaEpoch;qaBusy=true;try{await qaLoadHistory(e,0);}catch(err){/* manual update remains available */}finally{if(qaCurrent(e)){qaBusy=false;qaControls();}}},12000);}
@@ -11186,6 +11476,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
     wnTr.setOwner(activeIdentity?.id||null);
     window.wnListActor = activeIdentity ? '@'+activeIdentity.username : 'Guest';
     if(pushAccountChanged){
+      pickupCache.clear();
       apSeq++;apEnabled=false;apConfigured=false;apPanel.hidden=true;
       if(activeIdentity&&noteDialog.open&&noteDialog.dataset.naView==='settings'){
         apPanel.hidden=false;void apRefresh();
@@ -12227,7 +12518,7 @@ profileDialog.addEventListener('close', () => {
     const emblem=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor" stroke="none"/><path d="M4 9l8 2 8-2M12 11v5m0-1-4 6m4-6 4 6"/></svg>`;
     panel.innerHTML=`<div class="wn-u-top"><span class="wn-u-emblem">${emblem}</span><h2 id="wnUTitle" tabindex="-1"></h2><button id="wnUClose" type="button" class="wn-u-close"></button></div><p id="wnUIntro"></p><div class="wn-u-hero"><h3 id="wnUQuestion">WutNeed? Voice Assistant</h3><button id="wnUListen" type="button" class="wn-u-listen"></button><button id="wnUStop" type="button" hidden></button><button id="wnUOnce" type="button">Listen once</button><p id="wnUVoiceState" role="status" aria-live="polite"></p><p id="wnUExample"></p></div><form id="wnUForm"><label for="wnUCommand" id="wnULabel"></label><div class="wn-u-input"><input id="wnUCommand" maxlength="1100" autocomplete="off" autocapitalize="none" enterkeyhint="go" placeholder="e.g. Add milk"><button type="submit" id="wnURun"></button></div></form><div id="wnUConfirmBox" hidden><p id="wnUPreview"></p><div class="wn-u-grid"><button id="wnUConfirm" type="button"></button><button id="wnUCancel" type="button"></button></div></div><div class="wn-u-result"><p id="wnUStatus" role="status" aria-live="polite" aria-atomic="true"></p><button id="wnURepeat" type="button" hidden></button></div><details id="wnUActions"><summary>Quick actions</summary><div id="wnUShortcuts" class="wn-u-grid"></div><button id="wnUHelp" type="button"></button></details><details id="wnUPreferences"><summary id="wnUSettings"></summary><div id="wnUOptions"></div><label for="wnUSpeed" id="wnUSpeedLabel"></label><select id="wnUSpeed"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option></select><p id="wnUPrivacy"></p></details>`;
     document.body.append(panel);
-    const help='Say or type: open Quick Request; open Quick Offers; ask my family to get milk; accept quick request from username; add milk and eggs to my Groceries list; use Groceries as my preferred list; recipe for tacos; what is next; got it; undo that; milk costs 3.49; finish shopping; where am I; speak slower;  open lists; open list Groceries; read my list; who is shopping; add milk; mark milk purchased; mark milk needed; start shopping; last call; open Quick Ask; ask @username to get milk; ask group Family to get milk; read received requests; read sent requests; reply to @username with milk; decline request from @username; read notifications; read budget; open My Profile; open My People; open Appearance; open Notification Settings; open Smart Budget; open Groups; go home; go back; confirm; cancel; repeat; stop listening. Use exact list, item, username or group names. Confirm shared changes. Some commands require a selected list. Spanish supports basic commands only.';
+    const help='Say or type: open Quick Ask; open Quick Offers; ask my family to get milk; accept quick request from username; add milk and eggs to my Groceries list; use Groceries as my preferred list; recipe for tacos; what is next; got it; undo that; milk costs 3.49; finish shopping; where am I; speak slower;  open lists; open list Groceries; read my list; who is shopping; add milk; mark milk purchased; mark milk needed; start shopping; last call; open Quick Ask; ask @username to get milk; ask group Family to get milk; read received requests; read sent requests; reply to @username with milk; decline request from @username; read notifications; read budget; open My Profile; open My People; open Appearance; open Notification Settings; open Smart Budget; open Groups; go home; go back; confirm; cancel; repeat; stop listening. Use exact list, item, username or group names. Confirm shared changes. Some commands require a selected list. Spanish supports basic commands only.';
     const visible=e=>!!(e&&e.isConnected&&!e.disabled&&!e.closest('[hidden],.hide,[inert],[aria-hidden="true"]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
     const modal=()=>[...document.querySelectorAll('dialog[open]')].filter(e=>e!==panel&&visible(e)).at(-1)||null;
     function stopSpeech(){try{window.speechSynthesis?.cancel();}catch{}}
@@ -12265,9 +12556,28 @@ profileDialog.addEventListener('close', () => {
       if(pending){const correction=original.match(/^(?:actually,? )?make that (\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i);if(correction&&pendingPlan&&pendingPlan.owner===ownerNow()&&pendingPlan.items.length===1&&Date.now()<pending.until){const x=pendingPlan,qty=quantities[norm(correction[1])]||correction[1];clearPending();addPlan([{...x.items[0],qty}],lists[x.lid]?.name);return;}tell('An action is waiting. Say confirm or cancel first.');return;}if(await run4(original,v))return;
       if(['close universal','close accessibility','close voice','exit'].includes(v)){closePanel();return;}
       if(['go back','back'].includes(v)){const m=modal();if(m){navigate(id(closeIds[m.id]));return;}if(current){navigate(id('back'));return;}closePanel();return;}
-      if(['open lists','my lists','open my lists','go home','home'].includes(v)){const other=modal();if(other){const b=id(closeIds[other.id]);if(!visible(b))throw Error('Close the current view first.');closePanel();b.click();if(other.open) return;if(current)id('back').click();id('navLists')?.focus();return;}if(current)navigate(id('back'));else{closePanel();id('navLists')?.focus();}return;}
+      if(['open lists','my lists','open my lists','go home','home'].includes(v)){
+        account();
+        const other=modal(),home=['go home','home'].includes(v);
+        const target=id(home?'wnRHomeNav':'navLists');
+        if(!target||target.disabled||busy)throw Error(tr('Navigation unavailable.','No se puede abrir.'));
+        if(other){
+          const close=id(closeIds[other.id]);
+          if(!close||close.disabled)throw Error('Close the current view first.');
+          close.click();if(other.open)throw Error('Close the current view first.');
+        }
+        target.click();
+        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+        if(!panel.open||document.hidden)return;
+        const dashboard=id('wnRDashboard');
+        if(current||target.getAttribute('aria-current')!=='page'||!dashboard||dashboard.hidden===home||modal())
+          throw Error(tr('Could not open that page.','No se pudo abrir la página.'));
+        const title=home?tr('Home','Inicio'):tr('My Lists','Mis listas');
+        if(conversation){tell(title);return;}
+        closePanel();target.focus();toast(title);return;
+      }
       if(['open accessibility','open voice assistant','open wutneed voice assistant'].includes(v)){tell('You are in the WutNeed Voice Assistant.');return;}
-      const routes={'open quick ask':'navQuickAsk','quick ask':'navQuickAsk','open profile':'openIdentityProfile','open my profile':'openIdentityProfile','open notifications':'openNotifications','open budget':'openBudgetPage','open smart budget':'openBudgetPage'};
+      const routes={'open profile':'openIdentityProfile','open my profile':'openIdentityProfile','open notifications':'openNotifications','open budget':'openBudgetPage','open smart budget':'openBudgetPage'};
       if(routes[v]){noOtherView();navigate(id(routes[v]));return;}
       if(['open people','open my people'].includes(v)){const m=modal();if(m&&m.id!=='identityProfileDialog')throw Error('Close the current view first.');const b=id('wnRPeopleNav');if(!visible(b))throw Error('My People is unavailable. Sign in first.');closePanel();if(m?.open)m.close();b.click();return;}
       if(['open appearance','open notification settings','open backup and restore','open backup'].includes(v)){const targetId={'open appearance':'wnAppearanceOpen','open notification settings':'naNotificationSettings','open backup and restore':'openBackup','open backup':'openBackup'}[v];const m=modal();if(m?.id==='identityProfileDialog'){navigate(id(targetId));return;}noOtherView();const b=id('openIdentityProfile');if(!visible(b))throw Error('Open your profile first.');closePanel();b.click();const go=id(targetId);if(visible(go))go.click();return;}
@@ -12294,7 +12604,7 @@ profileDialog.addEventListener('close', () => {
     for(const [label,command] of shortcuts){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>void run(command));id('wnUShortcuts').append(b);}
     for(const [k,label] of [['spoken','Spoken confirmations'],['patient','Longer voice session (5 minutes)'],['privateRead','Ask before reading private messages aloud'],['large','Larger controls'],['contrast','High contrast in Universal'],['motion','Reduce animations'],['shortcut','Hands-free mode']]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.wnPref=k;c.checked=prefs[k];c.addEventListener('change',()=>{if(k==='shortcut'){setHands(c.checked);return;}prefs[k]=c.checked;savePrefs();if(k==='spoken'&&!c.checked)stopSpeech();});l.append(c,document.createTextNode(label));id('wnUOptions').append(l);}
     id('wnUSpeed').value=String(prefs.speed);id('wnUSpeed').onchange=e=>{prefs.speed=Number(e.target.value);savePrefs();};
-    function label(){const labels={wnUTitle:'Accessibility',wnUIntro:tr('Use your voice, type a request or choose a quick action. Voice may be processed by your browser provider.','Comandos básicos en español; funciones avanzadas en inglés. El proveedor del navegador puede procesar tu voz.'),wnULabel:'Type or dictate a command',wnURun:'Run',wnUListen:'Start voice assistant',wnUExample:SR?'Try “Read my list” or “Who is shopping?”':'Use your device’s voice control or keyboard dictation.',wnUStop:'Stop listening',wnUHelp:'What can I say?',wnURepeat:'Repeat last response',wnUConfirm:'Confirm action',wnUCancel:'Cancel action',wnUSettings:'Your preferences',wnUSpeedLabel:'Speaking speed',wnUPrivacy:'The optional voice assistant listens one turn at a time for up to two minutes (five with the longer session setting) after you start it. It stops on close, navigation, backgrounding, silence or an error. Browser speech recognition may send audio to its provider. WutNeed does not store audio through this feature. Spoken content may be heard by others.',wnUClose:'Close'};for(const [k,v] of Object.entries(labels))id(k).textContent=v;controls();}
+    function label(){const labels={wnUTitle:'Accessibility',wnUIntro:tr('Use your voice, type a request or choose a quick action. Voice may be processed by your browser provider.','Comandos básicos en español; funciones avanzadas en inglés. El proveedor del navegador puede procesar tu voz.'),wnULabel:'Type or dictate a command',wnURun:'Run',wnUListen:'Start voice assistant',wnUExample:SR?'Try “Read my list” or “Who is shopping?”':'Use your device’s voice control or keyboard dictation.',wnUStop:'Stop listening',wnUHelp:'What can I say?',wnURepeat:'Repeat last response',wnUConfirm:'Confirm action',wnUCancel:'Cancel action',wnUSettings:'Your preferences',wnUSpeedLabel:'Speaking speed',wnUPrivacy:'The optional voice assistant listens one turn at a time for up to two minutes (five with the longer session setting) after you start it. It can continue after Open lists or Go home. It stops when you close the panel, open another view, leave the app, stay silent or an error occurs. Browser speech recognition may send audio to its provider. WutNeed does not store audio through this feature. Spoken content may be heard by others.',wnUClose:'Close'};for(const [k,v] of Object.entries(labels))id(k).textContent=v;controls();}
     function open(b){if(panel.open)return;origin=b;clearPending();label();panel.showModal();id('wnUActions').open=false;id('wnUPreferences').open=false;id('wnUTitle').focus();last='';id('wnUStatus').textContent='Ready when you are.';id('wnURepeat').hidden=true;voiceState('');}
     function entry(parent,profile=false){if(!parent)return;const cls=profile?'wn-u-profile-entry':'wn-u-optional-entry';let b=parent.querySelector(':scope > .'+cls);if(!b){b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-haspopup','dialog');b.innerHTML=profile?`<span class="wn-u-row-icon">${emblem}</span><span class="wn-u-entry-copy"><strong data-na-static="Accessibility">Accessibility</strong></span><span aria-hidden="true" class="wn-u-chevron">›</span>`:emblem;b.setAttribute('aria-label',profile?naT('Accessibility'):naT('Voice Assistant'));b.addEventListener('click',()=>{if(profile){id('identityProfileDialog').close();open(id('openIdentityProfile'));}else open(b);});if(profile){parent.insertBefore(b,id('naNotificationSettingsRow'));}else parent.append(b);}if(!profile){b.hidden=!prefs.shortcut;if(b.getAttribute('aria-label')!==naT('Voice Assistant'))b.setAttribute('aria-label',naT('Voice Assistant'));}}
     Object.assign(naSpanish,{'Accessibility':'Accesibilidad','Voice Assistant':'Asistente de voz','My Profile':'Mi perfil','Quick Offers':'Ofertas rápidas'});
@@ -12305,8 +12615,8 @@ profileDialog.addEventListener('close', () => {
     const REQ='[Quick Request] ', isReq=x=>x?.category==='other'&&String(x.message).startsWith(REQ), requestBody=x=>String(x.message).slice(REQ.length);
     const qr=document.createElement('dialog');qr.id='wnQuickRequest';qr.setAttribute('aria-labelledby','wnQRTitle');
     // Human by design: a message-first composer; history is a separate view.
-    Object.assign(naSpanish,{'Big or small, it’s okay to ask.':'Sea grande o pequeño, está bien pedir ayuda.','I could use a little help with...':'Me vendría bien un poco de ayuda con...','Who would you like to ask?':'¿A quién te gustaría pedir ayuda?','Send Request':'Enviar solicitud','Shared with your selected recipients.':'Compartido con los destinatarios que elijas.','You’ve reached out.':'Has pedido ayuda.','Sometimes, all it takes is asking.':'A veces, solo hace falta pedir ayuda.','I’ve got you.':'Cuenta conmigo.','Not this time.':'Esta vez no.','Quick Offers':'Ofertas rápidas','Quick Request':'Solicitud rápida','My Groups':'Mis grupos','Manage group':'Administrar grupo','Need a little help?':'¿Necesitas un poco de ayuda?','Sometimes we all do.':'A veces todos la necesitamos.','What do you need?':'¿Qué necesitas?','Send Quick Request':'Enviar solicitud rápida','No connections yet.':'Aún no tienes contactos.','No groups yet.':'Aún no tienes grupos.','Loading your people and groups…':'Cargando tus contactos y grupos…','Connect with a person first.':'Conéctate con alguien primero.'});
-    qr.innerHTML=`<div class="wn-u-top"><button id="wnQRBack" type="button" aria-label="Back" hidden>←</button><h2 id="wnQRTitle" tabindex="-1">Quick Request</h2><button id="wnQRClose" type="button" aria-label="Close">×</button></div><section id="wnQRCompose"><div class="wn-qr-hero"><span class="wn-qr-hero-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 11a8 8 0 0 1-8 8H9l-5 2 1-5a8 8 0 1 1 15-5z"/><path d="M9 8a3 3 0 1 1 4 3v2m0 3h.01"/></svg></span><h3 data-na-static="What do you need?">What do you need?</h3><p data-na-static="Big or small, it’s okay to ask.">Big or small, it’s okay to ask.</p></div><form id="wnQRForm"><textarea id="wnQRText" required maxlength="${500-REQ.length}" rows="4" placeholder="What do you need?" data-na-placeholder="What do you need?" data-na-aria-label="What do you need?" aria-label="What do you need?"></textarea><h3 data-na-static="Who would you like to ask?">Who would you like to ask?</h3><section class="wn-qr-recipient-card"><h4 data-na-static="My People">My People</h4><div id="wnQRPeople" class="wn-qr-choices" role="group" data-na-aria-label="My People" aria-label="My People"></div></section><section class="wn-qr-recipient-card"><h4 data-na-static="My Groups">My Groups</h4><div id="wnQRGroups" class="wn-qr-groups" role="group" data-na-aria-label="My Groups" aria-label="My Groups"></div></section><button type="submit" class="primary" id="wnQRSend" disabled data-na-static="Send Request">Send Request</button></form></section><section id="wnQRSuccess" hidden><div class="wn-qr-hero"><span aria-hidden="true" class="wn-qr-success-mark">✓</span><h3 tabindex="-1" id="wnQRSuccessTitle" data-na-static="You’ve reached out.">You’ve reached out.</h3><p data-na-static="Sometimes, all it takes is asking.">Sometimes, all it takes is asking.</p><p id="wnQRCount"></p></div><button id="wnQRDone" type="button" data-na-static="Done">Done</button></section><p id="wnQRStatus" role="status" aria-live="polite"></p><section id="wnQRHistoryView" hidden><div class="wn-u-grid"><button id="wnQRReceived" type="button" data-na-static="Received">Received</button><button id="wnQRSent" type="button" data-na-static="Sent">Sent</button></div><div id="wnQRHistory"></div></section>`;
+    Object.assign(naSpanish,{'Big or small, it’s okay to ask.':'Sea grande o pequeño, está bien pedir ayuda.','I could use a little help with...':'Me vendría bien un poco de ayuda con...','Who would you like to ask?':'¿A quién te gustaría pedir ayuda?','Send Request':'Enviar solicitud','Shared with your selected recipients.':'Compartido con los destinatarios que elijas.','You’ve reached out.':'Has pedido ayuda.','Sometimes, all it takes is asking.':'A veces, solo hace falta pedir ayuda.','I’ve got you.':'Cuenta conmigo.','Not this time.':'Esta vez no.','Quick Offers':'Ofertas rápidas','Quick Ask':'Pide algo','My Groups':'Mis grupos','Manage group':'Administrar grupo','Need a little help?':'¿Necesitas un poco de ayuda?','Sometimes we all do.':'A veces todos la necesitamos.','What do you need?':'¿Qué necesitas?','Send Quick Ask':'Enviar solicitud rápida','No connections yet.':'Aún no tienes contactos.','No groups yet.':'Aún no tienes grupos.','Loading your people and groups…':'Cargando tus contactos y grupos…','Connect with a person first.':'Conéctate con alguien primero.'});
+    qr.innerHTML=`<div class="wn-u-top"><button id="wnQRBack" type="button" aria-label="Back" hidden>←</button><h2 id="wnQRTitle" tabindex="-1">Quick Ask</h2><button id="wnQRClose" type="button" aria-label="Close">×</button></div><section id="wnQRCompose"><div class="wn-qr-hero"><span class="wn-qr-hero-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 11a8 8 0 0 1-8 8H9l-5 2 1-5a8 8 0 1 1 15-5z"/><path d="M9 8a3 3 0 1 1 4 3v2m0 3h.01"/></svg></span><h3 data-na-static="What do you need?">What do you need?</h3><p data-na-static="Big or small, it’s okay to ask.">Big or small, it’s okay to ask.</p></div><form id="wnQRForm"><textarea id="wnQRText" required maxlength="${500-REQ.length}" rows="4" placeholder="What do you need?" data-na-placeholder="What do you need?" data-na-aria-label="What do you need?" aria-label="What do you need?"></textarea><h3 data-na-static="Who would you like to ask?">Who would you like to ask?</h3><section class="wn-qr-recipient-card"><h4 data-na-static="My People">My People</h4><div id="wnQRPeople" class="wn-qr-choices" role="group" data-na-aria-label="My People" aria-label="My People"></div></section><section class="wn-qr-recipient-card"><h4 data-na-static="My Groups">My Groups</h4><div id="wnQRGroups" class="wn-qr-groups" role="group" data-na-aria-label="My Groups" aria-label="My Groups"></div></section><button type="submit" class="primary" id="wnQRSend" disabled data-na-static="Send Request">Send Request</button></form></section><section id="wnQRSuccess" hidden><div class="wn-qr-hero"><span aria-hidden="true" class="wn-qr-success-mark">✓</span><h3 tabindex="-1" id="wnQRSuccessTitle" data-na-static="You’ve reached out.">You’ve reached out.</h3><p data-na-static="Sometimes, all it takes is asking.">Sometimes, all it takes is asking.</p><p id="wnQRCount"></p></div><button id="wnQRDone" type="button" data-na-static="Done">Done</button></section><p id="wnQRStatus" role="status" aria-live="polite"></p><section id="wnQRHistoryView" hidden><div class="wn-u-grid"><button id="wnQRReceived" type="button" data-na-static="Received">Received</button><button id="wnQRSent" type="button" data-na-static="Sent">Sent</button></div><div id="wnQRHistory"></div></section>`;
     document.body.append(qr);let qrEpoch=0,qrWorking=false,qrOwner=null,qrTargets=new Map(),qrDirection='received',qrView='compose',qrSelected=new Set(),qrSelectedGroups=new Set();
     const qrStatus=t=>id('wnQRStatus').textContent=naT(t||'');
     function qrGuard(epoch,owner){if(!qr.open||epoch!==qrEpoch||owner!==activeIdentity?.id)throw Error('Request view or account changed.');}
@@ -12326,7 +12636,7 @@ profileDialog.addEventListener('close', () => {
     async function qrRun(fn,loadingRecipients=false){if(qrWorking||!qr.open)return;const epoch=qrEpoch,owner=qrOwner,guard=()=>qrGuard(epoch,owner);qrWorking=true;if(loadingRecipients)qr.dataset.loadingRecipients="true";qrControls();try{guard();await fn(guard);}catch(e){if(qr.open&&epoch===qrEpoch&&owner===activeIdentity?.id)qrStatus(e.message||'Action not verified. Check history before retrying.');}finally{if(epoch===qrEpoch){delete qr.dataset.loadingRecipients;qrWorking=false;qrControls();}}}
     function makeButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=naT(label);b.onclick=fn;return b;}
     function line(tag,t){const e=document.createElement(tag);e.textContent=t;return e;}
-    function qrShow(view){qrView=view;id('wnQRCompose').hidden=view!=='compose';id('wnQRSuccess').hidden=view!=='success';id('wnQRHistoryView').hidden=view!=='history';id('wnQRBack').hidden=view!=='history';id('wnQRTitle').textContent=naT(view==='history'?'My Requests':'Quick Request');qr.scrollTop=0;qrControls();}
+    function qrShow(view){qrView=view;id('wnQRCompose').hidden=view!=='compose';id('wnQRSuccess').hidden=view!=='success';id('wnQRHistoryView').hidden=view!=='history';id('wnQRBack').hidden=view!=='history';id('wnQRTitle').textContent=view==='history'?naT('My Requests'):wnLang('Quick Ask','Pide algo');qr.scrollTop=0;qrControls();}
     function qrRenderTargets(){const people=id('wnQRPeople'),groups=id('wnQRGroups');people.replaceChildren();groups.replaceChildren();const epoch=qrEpoch,owner=qrOwner;for(const t of qrTargets.values()){const b=makeButton('',()=>{if(qrWorking||!qr.open||qrOwner!==activeIdentity?.id)return;if(t.group){if(qrSelectedGroups.has(t.key))qrSelectedGroups.delete(t.key);else if(qrSelectedGroups.size<5)qrSelectedGroups.add(t.key);else{qrStatus(es()?'Elige hasta 5 grupos.':'Choose up to 5 groups.');return;}}else{if(qrSelected.has(t.key))qrSelected.delete(t.key);else if(qrSelected.size<20)qrSelected.add(t.key);else{qrStatus('Choose up to 20 people.');return;}}qrStatus('');qrControls();});b.className='outline wn-qr-target';b.dataset.qrKey=t.key;b.setAttribute('aria-pressed','false');if(t.group){const name=line('span',t.name);name.className='wn-qr-name';b.append(wnQACircleArt(t.target),name);groups.append(b);}else{const badge=line('span','');badge.className='qa-person-emblem wn-qr-person-badge';badge.setAttribute('aria-hidden','true');paintEmblem(badge,t.person,t.person.displayName||t.person.username);b.append(badge,line('span',t.label));people.append(b);}}
       if(!people.childElementCount)people.append(line('p',naT('No connections yet.')));if(!groups.childElementCount)groups.append(line('p',naT('No groups yet.')));qrControls();}
     async function qrHistory(direction,guard){qrDirection=direction;const rows=(await fetchPages('quick-ask/list',{direction},guard)).filter(isReq);const host=id('wnQRHistory');host.replaceChildren(line('h3',direction==='received'?'Received requests':'Sent requests'));if(!rows.length)host.append(line('p','No requests yet.'));for(const x of rows.slice(0,100)){const card=document.createElement('article');card.className='wn-qr-card';const details=document.createElement('details');const summary=document.createElement('summary');summary.append(wnTr.node(line('strong',''),requestBody(x)),line('span','@'+x.username));details.append(summary);card.append(details);details.append(line('p',naT(x.status==='open'?(x.response==='yes'?'Accepted':x.response==='no'?'Declined':'Waiting for response'):x.status)));if(x.responseText)details.append(wnTr.node(line('p',''),x.responseText));if(direction==='received'&&x.status==='open'&&x.response==='pending'){for(const [decision,label] of [['yes','I’ve got you.'],['no','Not this time.']])details.append(makeButton(label,()=>void qrRun(async g=>{await identityRequest('quick-ask/respond',{recipientId:x.recipientId,decision,responseText:decision==='yes'?'I can help!':''});g();qrStatus('Response sent.');await qrHistory(direction,g);})));}if(direction==='sent'&&x.status==='open'){for(const [decision,label] of [['completed','Mark complete'],['canceled','Cancel request']])details.append(makeButton(label,()=>{if(!window.confirm(label+' for everyone in this recipient batch?'))return;void qrRun(async g=>{await identityRequest('quick-ask/close',{askId:x.askId||x.id,decision});g();qrStatus('Request '+decision+'.');await qrHistory(direction,g);});}));}host.append(card);}if(rows.length>100)host.append(line('p','More entries are available in existing message history.'));}
@@ -12335,12 +12645,12 @@ profileDialog.addEventListener('close', () => {
     id('wnQRDone').onclick=()=>{if(!qrWorking)qr.close();};
     id('wnQRText').addEventListener('input',qrControls);
     id('wnQRBack').onclick=()=>void qrRun(async g=>{qrShow('compose');qrStatus('');if(!qrTargets.size){for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();}});
-    id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=(es()?'Destinatarios: ':'Recipients: ')+result.recipientCount+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
+    id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
-    const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Request</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
-    const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/wn-connection-duo.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make everyday easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
+    const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Ask</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
+    const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/wn-connection-duo.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make every day easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
     let welcomeSeen=false;try{welcomeSeen=localStorage.getItem('wn-universal-welcome-v5')==='1';}catch{}function chooseWelcome(mode){welcomeSeen=true;try{localStorage.setItem('wn-universal-welcome-v5','1');}catch{}onboard.close();if(mode==='hands'){prefs.shortcut=true;prefs.spoken=true;savePrefs();open(id('openIdentityProfile'));}else if(mode==='prefs'){open(id('openIdentityProfile'));id('wnUPreferences').open=true;}}id('wnUWStandard').onclick=()=>{chooseWelcome('standard');if(!activeIdentity){profileButton.click();wnAccountMode('create');}};for(const [key,mode] of [['wnUWCreate','create'],['wnUWLogin','login']])id(key).onclick=()=>{chooseWelcome('standard');profileButton.click();wnAccountMode(mode);};id('wnUWHands').onclick=()=>chooseWelcome('hands');id('wnUWPrefs').onclick=()=>chooseWelcome('prefs');onboard.addEventListener('cancel',e=>{e.preventDefault();chooseWelcome('standard');});
-    function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=es()?'Invitar':'Invite';if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Solicitud rápida':'Quick Request');const rLabel=es()?'Solicitud rápida':'Quick Request';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!welcomeSeen&&wnIdentityChecked&&!activeIdentity&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','A little help makes a big difference.','Un poco de ayuda hace una gran diferencia.'],['wnUWCopy','Share a list. Shop together. Make everyday easier.','Comparte una lista. Compren juntos. Haz cada día más fácil.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','I already have an account','Ya tengo una cuenta'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility settings','Configuración de accesibilidad'],['wnUWAccessSummary','Accessibility options','Opciones de accesibilidad'],['wnUWFooter','Thoughtfulness made simple.','Un gesto sencillo puede hacer mucho.']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
+    function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=es()?'Invitar':'Invite';if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Pide algo':'Quick Ask');const rLabel=es()?'Pide algo':'Quick Ask';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!welcomeSeen&&wnIdentityChecked&&!activeIdentity&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','A little help makes a big difference.','Un poco de ayuda hace una gran diferencia.'],['wnUWCopy','Share a list. Shop together. Make every day easier.','Comparte una lista. Compren juntos. Haz cada día más fácil.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','I already have an account','Ya tengo una cuenta'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility settings','Configuración de accesibilidad'],['wnUWAccessSummary','Accessibility options','Opciones de accesibilidad'],['wnUWFooter','Thoughtfulness made simple.','Un gesto sencillo puede hacer mucho.']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
     // Curated recipe suggestions (not an external AI or recipe database).
     const recipes={tacos:['tortillas','ground beef','cheese','lettuce','tomatoes','taco seasoning'],spaghetti:['spaghetti','tomato sauce','ground beef','garlic','parmesan'],pancakes:['flour','eggs','milk','baking powder','butter'],chili:['beans','ground beef','tomatoes','onion','chili powder'],salad:['lettuce','tomatoes','cucumber','salad dressing'],sandwiches:['bread','cheese','lettuce','sandwich filling'],omelet:['eggs','cheese','butter'],soup:['broth','carrots','celery','onion','potatoes']};
     let recipeDraft=null,lastAdded=null,nextItem=null,choice=null,pendingPlan=null,skipItems=new Set();function ownerNow(){return activeIdentity?.id??null;}
@@ -12359,9 +12669,9 @@ profileDialog.addEventListener('close', () => {
       if(v==='anyone add anything'){const l=listRequired();const recent=(l.events||[]).filter(x=>x.type==='add').slice(-5);tell(recent.length?recent.map(x=>(x.by||'Someone')+' added an item'+(typeof x.at==='number'?' at '+new Date(x.at*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'')).join('. ')+'. Say read my list for current items.':'No recent additions in the loaded list history.',{read:true});return true;}
       if((m=original.match(/^create (?:a )?(?:new )?list(?: called| named)?\s+(.+)$/i))){noOtherView();const owner=account(),name=bounded(m[1],100);prepare('Create list '+name,async()=>{ensureOwner(owner);const r=await api('/api/create',{name});ensureOwner(owner);if(!r.id||!r.key||!r.list)throw Error('Creation not verified. Check your lists.');state.links.push({id:r.id,key:r.key,name,managed:r.managed,owner:r.owner});save();lists[r.id]=r.list;selectList(r.id);return 'List '+name+' created.';},()=>!modal()&&!busy);return true;}
       if(v==='create a new list'||v==='create new list'){navigate(id('create'));return true;}
-      if(['open quick request','quick request'].includes(v)){navigate(navRequest);return true;}
+      if(['open quick request','quick request','open quick ask','quick ask','pide algo','abrir pide algo'].includes(v)){navigate(navRequest);return true;}
       if(['open quick offers','quick offers','open offers'].includes(v)){navigate(id('navQuickAsk'));return true;}
-      if(v==='what can i do here'){const other=modal();const title=other?.querySelector('h2,h3')?.textContent||getList()?.name||'My Lists';tell('Voice Assistant, opened from '+title+'. You can say help, read my list, open Quick Request, go back or go home.',{read:true});return true;}
+      if(v==='what can i do here'){const other=modal();const title=other?.querySelector('h2,h3')?.textContent||getList()?.name||'My Lists';tell('Voice Assistant, opened from '+title+'. You can say help, read my list, open Quick Ask, go back or go home.',{read:true});return true;}
       if(['say that again','repeat that'].includes(v)){if(last)speak(last);return true;}
       if(['speak slower','speak faster'].includes(v)){prefs.speed=v==='speak slower'?.75:1.25;id('wnUSpeed').value=String(prefs.speed);savePrefs();tell('Speaking speed updated.');return true;}
       if((m=original.match(/^use (.+?) as my (?:preferred|default) list$/i))){const lid=pickList(m[1]);if(!ownerNow())throw Error('Sign in first.');prefs.preferred={...prefs.preferred,[ownerNow()]:lid};savePrefs();tell('Preferred list saved on this device.');return true;}
@@ -12381,8 +12691,8 @@ profileDialog.addEventListener('close', () => {
       if(['how much have i spent','how much have we spent'].includes(v))return false;
       if(['i am almost done',"i'm almost done"].includes(v)){const l=listRequired();if(!l.shopping||l.shopping.lastCall)throw Error('Last call unavailable.');listAction('lastCall',{},'Send last call');return true;}
       if(['i am finished shopping',"i'm finished shopping",'finish shopping'].includes(v)){const l=listRequired();if(!l.shopping)throw Error('No active shopping trip.');const lid=current,trip=l.shopping.id;prepare('Finish shopping for '+l.name,async()=>{if(!await act('done',{}))throw Error('Trip completion not verified.');return 'Shopping trip finished. Open the trip history for details.';},()=>!busy&&!modal()&&current===lid&&getList()?.shopping?.id===trip);return true;}
-      if((m=original.match(/^ask\s+(?:my\s+)?(?:group\s+)?(.+?)\s+to\s+(.+)$/i))){const owner=account();const rows=await targets(()=>ensureOwner(owner));const name=norm(m[1].replace(/^@/,''));const t=unique(rows,x=>norm(x.label.replace(/^@|^Group /,''))===name||(!x.group&&norm(x.display)===name));const msg=bounded(m[2],500-REQ.length);prepare('Send Quick Request to '+t.label+': '+msg,async()=>{const n=await sendRequest(t,msg,()=>ensureOwner(owner));return 'Quick Request sent to '+n+' recipient(s).';},()=>!modal()&&!qaBusy);return true;}
-      if((m=original.match(/^(accept|decline) quick request from (.+)$/i))){const owner=account();const rows=await pages('quick-ask/list',{direction:'received'},owner);const item=unique(rows,x=>isReq(x)&&norm(x.username)===norm(m[2].replace(/^@/,''))&&x.status==='open'&&x.response==='pending');const yes=norm(m[1])==='accept';prepare((yes?'Accept':'Decline')+' Quick Request from @'+item.username+': '+requestBody(item),async()=>{await identityRequest('quick-ask/respond',{recipientId:item.recipientId,decision:yes?'yes':'no',responseText:yes?'I can help!':''});ensureOwner(owner);return 'Response sent.';},()=>!modal()&&!qaBusy);return true;}
+      if((m=original.match(/^ask\s+(?:my\s+)?(?:group\s+)?(.+?)\s+to\s+(.+)$/i))){const owner=account();const rows=await targets(()=>ensureOwner(owner));const name=norm(m[1].replace(/^@/,''));const t=unique(rows,x=>norm(x.label.replace(/^@|^Group /,''))===name||(!x.group&&norm(x.display)===name));const msg=bounded(m[2],500-REQ.length);prepare('Send Quick Ask to '+t.label+': '+msg,async()=>{const n=await sendRequest(t,msg,()=>ensureOwner(owner));return 'Quick Ask sent to '+n+' recipient(s).';},()=>!modal()&&!qaBusy);return true;}
+      if((m=original.match(/^(accept|decline) quick request from (.+)$/i))){const owner=account();const rows=await pages('quick-ask/list',{direction:'received'},owner);const item=unique(rows,x=>isReq(x)&&norm(x.username)===norm(m[2].replace(/^@/,''))&&x.status==='open'&&x.response==='pending');const yes=norm(m[1])==='accept';prepare((yes?'Accept':'Decline')+' Quick Ask from @'+item.username+': '+requestBody(item),async()=>{await identityRequest('quick-ask/respond',{recipientId:item.recipientId,decision:yes?'yes':'no',responseText:yes?'I can help!':''});ensureOwner(owner);return 'Response sent.';},()=>!modal()&&!qaBusy);return true;}
       return false;
     }
 
@@ -12432,7 +12742,7 @@ profileDialog.addEventListener('close', () => {
     const createListButton=by('create');createListButton.classList.add('wn-r-card','wn-r-create-list');label(createListButton,'New list','Nueva lista');by('lists').after(listDivider,homeActions);homeActions.append(createListButton);
     
     let homeSelected=true;
-    const destinations=[['lists','My Lists','Mis listas','Plan · Shop · Share','Planear · Comprar · Compartir','navLists'],['offers','Quick Offers','Ofertas rápidas','Offer to help','Ofrece ayuda','navQuickAsk'],['request','Quick Request','Solicitud rápida','Ask for a little help','Pide un poco de ayuda','navQuickRequest'],['people','My People','Mis personas','Family · Friends · Groups','Familia · Amigos · Grupos','navPeople']];
+    const destinations=[['lists','My Lists','Mis listas','Plan · Shop · Share','Planear · Comprar · Compartir','navLists'],['offers','Quick Offers','Ofertas rápidas','Offer to help','Ofrece ayuda','navQuickAsk'],['request','Quick Ask','Pide algo','Ask for a little help','Pide un poco de ayuda','navQuickRequest'],['people','My People','Mis personas','Family · Friends · Groups','Familia · Amigos · Grupos','navPeople']];
     function navigate(id){const b=by(id);if(!b||b.disabled)return;if(id!=='navQuickRequest'&&!leaveRequest())return;homeSelected=false;if(current)by('back').click();b.click();sync();}
     for(const [key,en,es,sub,sp,id] of destinations){const b=make('button','wn-r-card');b.type='button';b.dataset.kind=key;const copy=make('span','wn-r-copy');copy.append(label(make('strong'),en,es));const chevron=make('span','wn-r-chevron');chevron.textContent='›';chevron.setAttribute('aria-hidden','true');b.append(image(key),copy,chevron);b.onclick=()=>navigate(id);dash.append(b);homeCards.push(b);}
     const founderCards=make('div','wn-founder-home-cards');
@@ -12500,7 +12810,9 @@ profileDialog.addEventListener('close', () => {
         if(!reveal.open&&!inCase)presentDiscovery();
       }catch(err){console.warn('Gesture check deferred')}
     }
+    let deferredFor=null;
     function presentDiscovery(){
+      if(deferredFor===discoveryOwner)return;
       if(discoveryOwner!==activeIdentity?.id||!discoveryOwner||inCase||reveal.open||document.hidden||document.querySelector('dialog[open]:not(#identityProfileDialog)'))return;
       const g=roster.find(x=>discoveries.pending?.includes(x.id));
       if(!g)return;
@@ -12510,7 +12822,13 @@ profileDialog.addEventListener('close', () => {
       art.src=g.art;art.alt='';glass.append(art);
       title.textContent=tr('Tap to reveal','Toca para descubrir');
       trigger.type='button';trigger.append(glass,title,percent);
-      reveal.replaceChildren(trigger);reveal.classList.remove('opened');
+      const later=wnButton(tr('Open later','Abrir después'),()=>{
+        if(owner!==activeIdentity?.id)return;
+        deferredFor=owner;reveal.close();
+        toast(tr('Saved in My Style → Gestures.','Guardado en Mi estilo → Gestures.'));
+      });
+      later.id='wnLater';
+      reveal.replaceChildren(trigger,later);reveal.classList.remove('opened');
       reveal.setAttribute('aria-label',tr('New Gesture','Nuevo Gesture'));
       title.setAttribute('aria-live','polite');
       trigger.onclick=()=>{
@@ -12534,7 +12852,7 @@ profileDialog.addEventListener('close', () => {
     window.wnDiscoveryCheck=()=>refreshDiscoveries();
     window.wnDiscoveryOwner=()=>{
       if(activeIdentity?.id===discoveryOwner)return;
-      ++serial;discoveries={};discoveryOwner=null;inCase=null;reveal.close();
+      ++serial;deferredFor=null;discoveries={};discoveryOwner=null;inCase=null;reveal.close();
       if(activeIdentity?.id)refreshDiscoveries();
     };
     window.wnDiscoveryOwner();
@@ -12542,6 +12860,10 @@ profileDialog.addEventListener('close', () => {
       if(!activeIdentity)return;
       galleryOwner=activeIdentity.id;
       const list=owned();
+      if(deferredFor===galleryOwner){
+        const next=list.find(g=>discoveries.pending?.includes(g.id));
+        if(next){featured=next;detail=true;paintGallery();gallery.showModal();refreshDiscoveries(next.id);return;}
+      }
       featured=list.find(g=>g.id===activeIdentity.bounce?.home&&g.num!==26)||list.find(g=>g.id==='lumen')||list[0];
       detail=false;paintGallery();gallery.showModal();
     }
@@ -12801,12 +13123,55 @@ function wnRecipeStatusSet(key){wnRecipeMessage=key;wnRecipeStatus.textContent=k
 function wnRecipeLabels(){wnRecipeCardTitle.textContent=lang('From a recipe','Desde una receta');wnRecipeCardSub.textContent=lang('Paste a recipe · Shop the ingredients','Pega una receta · Compra los ingredientes');wnRecipeHeading.textContent=lang('Recipe to List','Receta a lista');wnRecipeIntro.textContent=lang('Turn any recipe into a shopping list.','Convierte cualquier receta en una lista de compras.');wnRecipePaste.placeholder=lang('Paste a recipe link or one ingredient per line','Pega un enlace o un ingrediente por línea');wnRecipePaste.setAttribute('aria-label',lang('Recipe link or ingredients','Enlace de receta o ingredientes'));wnRecipeLoad.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipePasteToggle.textContent=lang('Paste ingredients instead','Pegar ingredientes');wnRecipePasteReview.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipeName.placeholder=lang('List name','Nombre de lista');wnRecipeName.setAttribute('aria-label',wnRecipeName.placeholder);wnRecipeSubmit.textContent=lang('Create my list','Crear mi lista');wnRecipeCancel.textContent=lang('Cancel','Cancelar');wnRecipeStatusSet(wnRecipeMessage);}
 function wnRecipeClearReview(){wnRecipeReview.replaceChildren();wnRecipeName.hidden=true;wnRecipeName.required=false;wnRecipeSubmit.disabled=true;wnRecipeSubmit.hidden=true;}
 function wnRecipeReset(){wnRecipeEpoch++;wnRecipeOwner=null;wnRecipeBusy=false;wnRecipeClearReview();wnRecipeURL.value='';wnRecipePaste.value='';wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=true;wnRecipePasteToggle.disabled=false;wnRecipePasteReview.disabled=false;wnRecipePaste.disabled=false;wnRecipeName.value='';wnRecipeLoad.disabled=false;wnRecipeCancel.disabled=false;wnRecipeStatusSet('');}
-function wnRecipeUpdate(){wnRecipeSubmit.disabled=wnRecipeBusy||!wnRecipeReview.querySelector('input:checked');}
-function wnRecipeShow(items,name){wnRecipeClearReview();for(const value of items){const l=make('label');const c=make('input');c.type='checkbox';c.checked=true;c.value=value;c.onchange=wnRecipeUpdate;const span=make('span');span.textContent=value;l.append(c,span);wnRecipeReview.append(l);}wnRecipeName.value=name||lang('Recipe ingredients','Ingredientes de receta');wnRecipeName.hidden=false;wnRecipeName.required=true;wnRecipeStatusSet('review');wnRecipeSubmit.hidden=false;wnRecipeUpdate();}
+function wnRecipeUpdate(){wnRecipeSubmit.disabled=wnRecipeBusy||!wnRecipeReview.querySelector('input:checked')||!!wnRecipeReview.querySelector('input:checked[data-invalid="1"]');}
+function wnRecipeShow(items,name,paste=false){
+  wnRecipeClearReview();
+  if(!paste){
+    const joined=[];
+    for(let i=0;i<items.length;i++){
+      const first=items[i].match(/^⟦wn:1\/([1-8])⟧/);
+      if(!first){joined.push(items[i]);continue;}
+      let line='';
+      for(let j=1;j<=Number(first[1]);j++){
+        const part=items[i+j-1],prefix='⟦wn:'+j+'/'+first[1]+'⟧';
+        if(!part?.startsWith(prefix)||!part.endsWith('⟦/⟧'))throw Error('Incomplete ingredient');
+        line+=part.slice(prefix.length,-3);
+      }
+      joined.push(line);i+=Number(first[1])-1;
+    }
+    items=joined;
+  }
+  const header=/^(?:ingredients?|ingredientes?)\s*:?$/i;
+  const steps=/^(?:directions?|instructions?|method|steps?|preparation|instrucciones|preparación|pasos|elaboración)\b/i;
+  const prose=/^(?:serves?|servings?|yield|makes?|prep(?: time)?|cook(?: time)?|total time|nutrition|notes?|rinde|porciones|para \d+|tiempo|preheat|heat|bake|mix|stir|combine|whisk|add|in a|precalienta|hornea|mezcla|revuelve|añade)\b|\b(?:oven|horno)\b|\d+\s*°\s*[fc]\b/i;
+  const first=items.findIndex(v=>header.test(v));
+  let ended=false;
+  for(const [idx,value] of items.entries()){
+    if(paste&&steps.test(value))ended=true;
+    const uncertain=paste&&(ended||idx<=first||header.test(value)||prose.test(value)||
+      (first===-1&&idx===0&&items.length>1&&!/^[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(value)&&
+      (/\b(?:cake|cookies?|recipe|soup|ensalada|galletas|sopa|receta)\b/i.test(value)||items.slice(1).some(v=>/^(serves?|rinde|servings?|porciones)\b/i.test(v)))));const l=make('label');const c=make('input');c.type='checkbox';c.checked=!uncertain;c.value=value;c.onchange=wnRecipeUpdate;const span=make('span');span.textContent=value;l.append(c,span);wnRecipeReview.append(l);
+    if(value.length>100){
+      const wrap=make('div','wn-long-row');
+      const edit=make('textarea');edit.rows=3;edit.value=value;edit.maxLength=600;
+      edit.setAttribute('aria-label',lang('Edit ingredient','Editar ingrediente'));
+      const note=make('p');note.setAttribute('role','status');
+      const update=()=>{
+        c.value=edit.value.trim().replace(/\s+/g,' ');
+        const bad=!c.value||c.value.length>100||/[<>\u0000-\u001f\u007f-\u009f]/.test(c.value);
+        note.textContent=!c.checked?'':bad?lang('Shorten to 100 characters or uncheck this line.','Acorta a 100 caracteres o desmarca esta línea.'):lang('Edited','Editado');
+        c.dataset.invalid=bad?'1':'0';wnRecipeUpdate();
+      };
+      c.onchange=edit.oninput=update;
+      wrap.append(edit,note);wnRecipeReview.append(wrap);update();
+    }
+  }wnRecipeName.value=name||lang('Recipe ingredients','Ingredientes de receta');wnRecipeName.hidden=false;wnRecipeName.required=true;wnRecipeStatusSet('review');
+  if(paste)wnRecipeStatus.textContent=lang('Check the ingredients to keep. Titles and directions may be unchecked.','Marca los ingredientes que quieras conservar. Revisa los títulos y las instrucciones.');
+  wnRecipeSubmit.hidden=false;wnRecipeUpdate();}
 wnRecipeButton.onclick=()=>{if(createDialog.open)createDialog.close();wnRecipeReset();wnRecipeOwner=activeIdentity?.id||null;wnRecipeDialog.showModal();if(!wnRecipeOwner)wnRecipeStatusSet('signin');wnRecipePaste.focus();};
 async function wnRecipeFetchLink(){if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}const owner=activeIdentity.id,epoch=++wnRecipeEpoch;wnRecipeClearReview();wnRecipeLoad.disabled=true;wnRecipeStatusSet('reading');try{const r=await api('/api/identity/recipe/preview',{url:wnRecipeURL.value.trim()});if(epoch!==wnRecipeEpoch||activeIdentity?.id!==owner||!wnRecipeDialog.open)return;wnRecipeShow(r.items,r.name);}catch(e){if(epoch===wnRecipeEpoch)wnRecipeStatusSet({'recipe_access_blocked':'blocked','recipe_no_data':'nodata','recipe_multiple':'multiple','invalid_recipe_url':'invalid','recipe_busy':'busy','recipe_signin':'signin','recipe_site_unsupported':'unsupported','recipe_disabled':'disabled'}[e.message]||'unavailable');}finally{if(epoch===wnRecipeEpoch)wnRecipeLoad.disabled=false;}};
 wnRecipePasteToggle.onclick=()=>{if(wnRecipeBusy)return;wnRecipeEpoch++;wnRecipeLoad.disabled=false;wnRecipeClearReview();wnRecipeStatusSet('');wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=false;wnRecipePaste.focus();};
-wnRecipePasteReview.onclick=()=>{if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}wnRecipeEpoch++;wnRecipeLoad.disabled=false;wnRecipeClearReview();const items=wnRecipePaste.value.split(/\r?\n/).map(v=>v.trim().replace(/^[-•*]\s+/, '').replace(/\s+/g,' ')).filter(Boolean);if(!items.length||items.length>40||items.some(v=>v.length>100||/[<>\u0000-\u001f\u007f-\u009f]/.test(v))){wnRecipeStatusSet('pasteinvalid');return;}wnRecipeShow([...new Set(items)],'');};
+wnRecipePasteReview.onclick=()=>{if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}wnRecipeEpoch++;wnRecipeLoad.disabled=false;wnRecipeClearReview();const items=wnRecipePaste.value.split(/\r?\n/).map(v=>v.trim().replace(/^[-•*]\s+/, '').replace(/\s+/g,' ')).filter(Boolean);if(!items.length||items.length>40||items.some(v=>v.length>600||/[<>\u0000-\u001f\u007f-\u009f]/.test(v))){wnRecipeStatusSet('pasteinvalid');return;}wnRecipeShow(items,'',true);};
 wnRecipeLoad.onclick=()=>{
   const value=wnRecipePaste.value.trim();
   if(!value){wnRecipeStatusSet('pasteinvalid');wnRecipePaste.focus();return;}
@@ -12828,7 +13193,9 @@ wnRecipeCancel.onclick=()=>{if(!wnRecipeBusy)wnRecipeDialog.close();};wnRecipeDi
 wnRecipeForm.onsubmit=by('createForm').onsubmit;
 window.wnRecipeSelection=()=>!wnRecipeDialog.open||!activeIdentity||activeIdentity.id!==wnRecipeOwner?[]:[...wnRecipeReview.querySelectorAll('input:checked')].map(x=>x.value);
 window.wnRecipeCurrentOwner=()=>activeIdentity?.id||null;window.wnRecipeAccountChanged=()=>{if(wnRecipeDialog.open&&wnRecipeOwner!==window.wnRecipeCurrentOwner()){wnRecipeDialog.close();wnRecipeReset();}};
-window.wnRecipeSetBusy=v=>{wnRecipeBusy=v;wnRecipeCancel.disabled=v;wnRecipeLoad.disabled=v;wnRecipePasteToggle.disabled=v;wnRecipePasteReview.disabled=v;wnRecipePaste.disabled=v;wnRecipeUpdate();};
+window.wnRecipeSetBusy=v=>{wnRecipeBusy=v;wnRecipeCancel.disabled=v;
+  for(const n of wnRecipeReview.querySelectorAll('input,textarea'))n.disabled=v;
+  wnRecipeLoad.disabled=v;wnRecipePasteToggle.disabled=v;wnRecipePasteReview.disabled=v;wnRecipePaste.disabled=v;wnRecipeUpdate();};
 new MutationObserver(wnRecipeLabels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});wnRecipeReset();wnRecipeLabels();
 
 // Retired Smart Text feature retained as an uncalled function; no DOM or handlers initialized.
@@ -13131,21 +13498,77 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   profileHub.setAttribute('aria-label',naT('My Profile'));
   const profileSub=document.createElement('section');
   profileSub.id='wnProfileSub';
-  const profileSubTitle=document.createElement('h3');
-  const profileSubBack=wnLocalized('button','Back to Profile','Volver al perfil');
-  profileSubBack.type='button';
-  profileSub.append(profileSubBack,profileSubTitle);
-  const helpContent=document.createElement('div');
-  helpContent.id='wnProfileHelp';
-  for(const [en,es,body,bodyEs] of [
-    ['Quick Guide','Guía rápida','Open My Lists to create a list. Open a list and tap Invite to share it. Use My People to find someone by username.','Abre Mis listas para crear una lista. Dentro de la lista, toca Invitar para compartirla. Usa Mis contactos para buscar por nombre de usuario.'],
-    ['FAQs','Preguntas frecuentes','Where are my invitations? Open Notifications. Where is Recipe to List? Open My Lists, then New list and From a recipe.','¿Dónde están mis invitaciones? Abre Notificaciones. ¿Dónde está Receta a lista? Abre Mis listas, Nueva lista y Desde una receta.']
-  ]){
-    const item=document.createElement('details');
-    item.append(wnLocalized('summary',en,es),wnLocalized('p',body,bodyEs));
-    helpContent.append(item);
-  }
+  const profileSubTitle=wnEl('h2');
+  profileSubTitle.id='wnSubTitle';
+  const profileSubBack=wnEl('button');
+  profileSubBack.id='wnSubBack';profileSubBack.type='button';
+  profileSubBack.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m15 5-7 7 7 7"/></svg>';
+  wnAuthHeading.before(profileSubBack,profileSubTitle);
+  const helpContent=wnEl('div');helpContent.id='wnProfileHelp';
   profileSub.append(helpContent);
+
+  // One icon family and one row style for both submenus.
+  const subIcons={
+    backup:'<path d="M7 18H5a4 4 0 0 1-.9-7.9A7 7 0 0 1 17.7 8a5 5 0 0 1 .3 10h-1M12 21V10m-4 4 4-4 4 4"/>',
+    notifications:'<path d="M5.5 10a6.5 6.5 0 1 1 13 0c0 5 2.5 5 2.5 7H3c0-2 2.5-2 2.5-7ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/>',
+    privacy:'<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 12l2.4 2.4 4.8-5"/>',
+    delete:'<circle cx="10" cy="7.5" r="4"/><path d="M2.5 20v-1a6 6 0 0 1 6-5h3M15 16h7"/>',
+    guide:'<path d="M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Zm0 0v15"/>',
+    faq:'<path d="M8.9 8a3.1 3.1 0 1 1 4.3 3.3c-.9.4-1.2.9-1.2 2M12 16.5h.01"/><circle cx="12" cy="12" r="9.5"/>',
+    play:'<rect x="2" y="3" width="9" height="4" rx="1"/><rect x="14" y="3" width="8" height="4" rx="1"/><circle cx="14" cy="12" r="2.5"/><rect x="5" y="18" width="14" height="3" rx="1.5"/>',
+    support:'<rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 7.6 6a2.2 2.2 0 0 0 2.8 0L21 6"/>',
+    report:'<path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/>',
+    data:'<circle cx="12" cy="12" r="9.5"/><path d="M12 8h.01M11 11h1v5h1"/>',
+    blocked:'<circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/>'
+  };
+  function subRow(key,en,es,b=wnEl('button')){
+    b.type='button';b.dataset.subOption=key;b.classList.remove('wn-profile-option');b.classList.add('wn-sub-option');
+    const icon=wnEl('span',null,'wn-sub-icon');icon.setAttribute('aria-hidden','true');
+    icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+subIcons[key]+'</svg>';
+    const arrow=wnEl('span',null,'wn-sub-arrow');arrow.setAttribute('aria-hidden','true');
+    b.replaceChildren(icon,wnLocalized('span',en,es),arrow);
+    return b;
+  }
+  function resetHelp(except){
+    for(const button of helpContent.querySelectorAll('[aria-expanded=true]')){
+      if(button===except)continue;
+      button.setAttribute('aria-expanded','false');button.nextElementSibling.hidden=true;
+    }
+  }
+  function helpTopic(key,en,es,blocks){
+    const row=subRow(key,en,es),body=wnEl('div',null,'wn-topic-body');
+    row.id='wnTopic-'+key;body.id=row.id+'-body';body.hidden=true;
+    row.setAttribute('aria-controls',body.id);row.setAttribute('aria-expanded','false');
+    body.setAttribute('role','region');body.setAttribute('aria-labelledby',row.id);
+    for(const [kind,english,spanish] of blocks)body.append(wnLocalized(kind,english,spanish));
+    row.onclick=()=>{
+      const opening=body.hidden;resetHelp(row);
+      body.hidden=!opening;row.setAttribute('aria-expanded',String(opening));
+      if(opening)row.scrollIntoView({block:'nearest'});
+    };
+    const group=wnEl('div',null,'wn-topic');group.append(row,body);helpContent.append(group);
+    return body;
+  }
+  helpTopic('guide','Quick guide','Guía rápida',[
+    ['strong','Start a list','Crea una lista'],
+    ['p','Open My Lists and tap New list. Choose a list type and add your first item.','Abre Mis listas y toca Nueva lista. Elige un tipo y añade tu primer artículo.'],
+    ['strong','Shop together','Compren juntos'],
+    ['p','Tap Invite on your list to add someone. You can find a friend by username in My People.','Toca Invitar dentro de la lista. Puedes buscar a alguien por su nombre de usuario en Personas.'],
+    ['strong','Offer a pickup','Ofrece hacer una compra'],
+    ['p','Send a Quick Offer. Open WutsNew → Sent and tap Add to list under the reply.','Envía una oferta rápida. Abre WutsNew → Enviados y toca Añadir a la lista debajo de la respuesta.']
+  ]);
+  helpTopic('faq','Common questions','Preguntas frecuentes',[
+    ['strong','Where are my invitations?','¿Dónde están mis invitaciones?'],
+    ['p','Open WutsNew and tap Needs You.','Abre WutsNew y toca Pendiente.'],
+    ['strong','Where is Recipe to List?','¿Dónde está Receta a lista?'],
+    ['p','Go to My Lists → New list → From a recipe.','Ve a Mis listas → Nueva lista → Desde una receta.'],
+    ['strong','Who can find me?','¿Quién puede encontrarme?'],
+    ['p','Choose Settings → Privacy & data in My Profile to manage discovery and requests.','En Mi perfil, abre Configuración → Privacidad y datos para gestionar tu visibilidad y las solicitudes.']
+  ]);
+  helpTopic('play','WutBounce? guide','Guía de WutBounce?',[
+    ['p','In My Profile, tap Play WutBounce? or the gold ball. Move the paddle to keep the ball in play and break bricks.','En Mi perfil, toca Jugar a WutBounce? o la bola dorada. Mueve la paleta para mantener la bola en juego y romper ladrillos.'],
+    ['p','Find unlocked rewards in My Style → My Gestures. Sharing scores is optional.','Encuentra los premios en Mi estilo → Mis Gestures. Compartir la puntuación es opcional.']
+  ]);
   memberPanel.querySelector('.identity-profile-summary').after(profileHub,profileSub);
   const profileRoutes=[
     ['style','appearance','My Style','Mi estilo',()=>wnAppearanceOpen.click()],
@@ -13154,7 +13577,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     ['help','help','Help & Support','Ayuda y soporte'],
     ['backup','backup','Backup & Restore','Copia de seguridad y restauración',()=>polishBackup.click()],
     ['notifications','bell','Notifications','Notificaciones',()=>naNotifyButton.click()],
-    ['privacy','privacy','Privacy','Privacidad']
+    ['privacy','privacy','Privacy & data','Privacidad y datos']
   ];
   const settingsLinks=document.createElement('div');
   settingsLinks.id='wnProfileSettingsLinks';
@@ -13173,7 +13596,12 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     const page=route?.[0]||'home';
     memberPanel.dataset.profilePage=page;
     if(page==='privacy')polishPrivacy.open=true;
-    profileSubBack.replaceChildren(page==='privacy'?wnLocalized('span','Back to Settings','Volver a configuración'):wnLocalized('span','Back to Profile','Volver al perfil'));
+    const sub=page!=='home';
+    profileDialog.toggleAttribute('data-wn-sub',sub);
+    profileDialog.setAttribute('aria-labelledby',sub?'wnSubTitle':'identityDialogHeading');
+    profileSubBack.setAttribute('aria-label',page==='privacy'?wnLang('Back to Settings','Volver a configuración'):wnLang('Back to Profile','Volver al perfil'));
+    if(page!=='help')resetHelp();
+    profileDialog.scrollTop=0;
     if(route){
       profileSubTitle.replaceChildren(wnLocalized('span',route[2],route[3]));
       if(focus)profileSubBack.focus();
@@ -13194,6 +13622,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     arrow.setAttribute('aria-hidden','true');
     row.append(glyph,wnLocalized('span',en,es),arrow);
     row.onclick=()=>{if(open)open();else profilePage(route);};
+    if(['backup','notifications','privacy'].includes(key))subRow(key,en,es,row);
     profileMenuButtons.set(key,row);
     (['backup','notifications','privacy'].includes(key)?settingsLinks:profileHub).append(row);
   }
@@ -13204,6 +13633,129 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   };
   profileDialog.addEventListener('close',()=>{if(!profileDialog.open)profilePage(null,false);});
   profilePage(null,false);
+  // Public contact for support, reports, and account assistance. Edit here.
+  const supportAddress='wailingclaw@gmail.com';
+  const privacyPolicyUrl=''; // Optional published HTTPS policy. Leave empty until approved.
+  function supportLink(title,subject,body=''){
+    const link=wnEl('a',title,'wn-contact');
+    link.href='mailto:'+supportAddress+'?subject='+encodeURIComponent('WutNeed? · '+subject)+'&body='+encodeURIComponent(body);
+    return link;
+  }
+  function reportContent(context,items=null){
+    const d=wnSheet(wnLang('Report a concern','Denunciar un problema'),'wnReport');
+    const message=wnEl('textarea');message.rows=4;message.maxLength=600;
+    message.placeholder=wnLang('What happened?','¿Qué ocurrió?');message.setAttribute('aria-label',message.placeholder);
+    const ref=String(context).slice(0,180);
+    const rules=wnEl('p',wnLang('Report harassment, threats, spam or unwanted content. You can also block a person in My People.','Denuncia acoso, amenazas, spam o contenido no deseado. También puedes bloquear a alguien en Personas.'));
+    d.append(rules);
+    const link=supportLink(wnLang('Review email draft','Revisar borrador'),'Report');
+    let picker;
+    if(items){
+      const label=wnEl('label',wnLang('What are you reporting?','¿Qué quieres denunciar?'));
+      picker=wnEl('select');picker.id='wnReportTarget';
+      picker.add(new Option(wnLang('The shared list','La lista compartida'),''));
+      for(const item of items)picker.add(new Option(item.name+(item.qty?' · '+item.qty:''),item.id));
+      label.append(picker);d.append(label);
+    }else if(ref!=='WutNeed?')d.append(wnEl('p',ref));
+    const update=()=>{
+      const scope=picker?.value?ref+' · Item '+picker.value:ref;
+      link.href=supportLink('','Report',scope+'\n\n'+message.value).href;
+    };
+    if(picker)picker.onchange=update;
+    message.oninput=update;update();
+    d.append(message,wnEl('p',wnLang('Your email app will open a draft to ','Se abrirá un borrador para ')+supportAddress+wnLang('. Review it and press Send. Leave out passwords and recovery keys.','. Revísalo y toca Enviar. No incluyas contraseñas ni claves de recuperación.')),
+      link,wnButton(wnLang('Close','Cerrar'),()=>d.close()));
+    d.showModal();
+  }
+  function privacyInfo(){
+    const d=wnSheet(wnLang('Privacy & data','Privacidad y datos'),'wnPrivacyInfo');
+    if(/^https:\/\//i.test(privacyPolicyUrl)){
+      const link=wnEl('a',wnLang('Read the privacy policy','Leer la política de privacidad'),'wn-contact');
+      link.href=privacyPolicyUrl;link.rel='noopener noreferrer';link.target='_blank';d.append(link);
+    }
+    for(const [title,text] of [
+      [wnLang('Profile and sharing','Perfil y uso compartido'),wnLang('Your account uses a username and password. Privacy settings control discovery and connection requests. People you invite can see shared items and activity. Messages go to the people you select.','Tu cuenta usa un nombre de usuario y contraseña. Controla la visibilidad y las solicitudes en Privacidad. Las personas invitadas ven los artículos y la actividad compartida. Los mensajes llegan a los destinatarios elegidos.')],
+      [wnLang('On this device','En este dispositivo'),wnLang('Saved items, budget details, receipts, device-linked lists and downloaded backups can remain after sign-out. On a shared device, clear site data and remove personal downloads after saving what you need.','Los favoritos, presupuestos, recibos, listas del dispositivo y copias descargadas pueden permanecer al cerrar sesión. En equipos compartidos, guarda lo necesario y borra los datos del sitio y las descargas personales.')],
+      [wnLang('Optional features','Funciones opcionales'),wnLang('Push alerts may appear on a locked phone. Browser voice services may process speech. WutBounce saves progress. Sharing scores with friends is optional.','Los avisos pueden aparecer con la pantalla bloqueada. El servicio de voz del navegador puede procesar audio. WutBounce guarda tu progreso. Compartir la puntuación es opcional.')],
+      [wnLang('Account deletion','Eliminación de cuenta'),wnLang('Go to My Profile → Settings → Delete account. Shared records may remain for other members. For privacy questions or help, contact us below.','Ve a Mi perfil → Configuración → Eliminar cuenta. Los registros compartidos pueden permanecer para otros miembros. Para consultas de privacidad, escríbenos.')]
+    ])d.append(wnEl('h3',title),wnEl('p',text));
+    d.append(supportLink(supportAddress,'Privacy'),wnButton(wnLang('Close','Cerrar'),()=>d.close()));d.showModal();
+  }
+  function deleteAccount(){
+    const owner=activeIdentity?.id,username=activeIdentity?.username;
+    const d=wnSheet(wnLang('Delete account','Eliminar cuenta'),'wnDeleteAccount');
+    d.append(wnEl('p',wnLang('This permanently removes your WutNeed account. You will lose account access and rewards. Lists and activity shared with others may remain. Device data and downloaded backups are separate.','Esto elimina tu cuenta de WutNeed permanentemente. Perderás el acceso y los premios. Las listas y actividades compartidas pueden permanecer. Los datos locales y copias descargadas se guardan por separado.')));
+    if(!owner){
+      d.append(wnButton(wnLang('Sign in to continue','Iniciar sesión para continuar'),()=>{
+        d.close();if(!profileDialog.open)profileButton.click();wnAccountMode('login');
+      },'primary'),wnEl('p',wnLang('After signing in, open My Profile → Settings → Delete account.','Después, abre Mi perfil → Configuración → Eliminar cuenta.')));
+    }else{
+      const form=wnEl('form',null,'stack'),label=wnEl('label',wnLang('Password for @','Contraseña de @')+username);
+      const pwd=wnEl('input');pwd.type='password';pwd.required=true;pwd.autocomplete='current-password';
+      label.append(pwd);
+      const check=wnEl('input');check.type='checkbox';check.required=true;
+      const confirm=wnEl('label',null,'wn-check');confirm.append(check,wnLang('I understand this cannot be undone.','Entiendo que no se puede deshacer.'));
+      const error=wnEl('p');error.setAttribute('role','alert');
+      const remove=wnButton(wnLang('Permanently delete account','Eliminar cuenta para siempre'),null,'wn-danger');
+      remove.type='submit';remove.disabled=true;
+      check.onchange=()=>remove.disabled=!check.checked;
+      form.append(label,confirm,error,remove);d.append(form);
+      d.oncancel=e=>{if(identityBusy)e.preventDefault()};
+      d.addEventListener('close',()=>{pwd.value='';});
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(identityBusy||!check.checked||!pwd.value||!d.open)return;
+        identityBusy=remove.disabled=check.disabled=true;error.textContent='';
+        try{
+          const fresh=await identityRequest('me');
+          if(!d.open||fresh.identity?.id!==owner||owner!==activeIdentity?.id)throw Error(wnLang('Account changed. Sign in again.','La cuenta cambió. Vuelve a iniciar sesión.'));
+          const result=await identityRequest('delete',{password:pwd.value,confirm:true});
+          if(result.ok!==true)throw Error(wnLang('Deletion could not be confirmed.','No se pudo confirmar la eliminación.'));
+          d.close();renderIdentity(null);profileDialog.close();toast(wnLang('Account deleted.','Cuenta eliminada.'));
+        }catch(err){error.textContent=err.message;}
+        finally{pwd.value='';check.checked=false;identityBusy=check.disabled=false;remove.disabled=true;}
+      };
+    }
+    d.append(wnEl('p',wnLang('Need help? Never email a password or recovery key.','¿Necesitas ayuda? Nunca envíes contraseñas ni claves por correo.')),
+      supportLink(supportAddress,'Account deletion request'),wnButton(wnLang('Cancel','Cancelar'),()=>{if(!identityBusy)d.close()}));
+    d.showModal();
+  }
+  function infoButton(en,es,fn,cls='outline'){
+    const button=wnLocalized('button',en,es);button.type='button';button.className=cls;button.onclick=fn;return button;
+  }
+  const info=()=>infoButton('Privacy & data','Privacidad y datos',privacyInfo);
+  createForm.querySelector('button[type=submit]').before(info());
+  const supportPanel=helpTopic('support','Email support','Contactar por correo',[
+    ['p','Tell us what happened and which device you use. Keep passwords and recovery keys private.','Cuéntanos qué pasó y qué dispositivo usas. No compartas contraseñas ni claves de recuperación.']
+  ]);
+  supportPanel.append(supportLink(supportAddress,'Support'));
+  const reportOption=subRow('report','Report a concern','Denunciar un problema');
+  reportOption.onclick=()=>reportContent('WutNeed?');helpContent.append(reportOption);
+
+  const deletionRow=subRow('delete','Delete account','Eliminar cuenta');
+  deletionRow.setAttribute('aria-haspopup','dialog');deletionRow.onclick=deleteAccount;
+  settingsLinks.append(deletionRow);
+  const dataRow=subRow('data','How we use your data','Cómo usamos tus datos');
+  dataRow.setAttribute('aria-haspopup','dialog');dataRow.onclick=privacyInfo;
+  dataRow.dataset.wnProfileRoute='privacy';polishPrivacy.before(dataRow);
+  subRow('blocked','Blocked people','Contactos bloqueados',profileBlocked);
+
+  // A shared-list report belongs with its members. Never send a list key or the list contents.
+  const listReport=subRow('report','Report shared content','Denunciar contenido compartido');
+  listReport.id='wnReportShared';listReport.hidden=true;
+  $('deleteList').before(listReport);
+  listReport.onclick=()=>{
+    const link=getLink(),list=getList();
+    if(!link||!list||listReport.hidden)return;
+    reportContent(wnLang('Shared list','Lista compartida'),list.items);
+  };
+  function publicAccountPage(){
+    if(!wnIdentityChecked||$('wnDeleteAccount')||$('wnPrivacyInfo'))return;
+    if(location.hash==='#delete-account')deleteAccount();
+    if(location.hash==='#privacy')privacyInfo();
+  }
+  window.addEventListener('hashchange',publicAccountPage);
+
   // WutBounce profile entrance
   (()=>{
     const door=document.createElement('div');
@@ -13221,6 +13773,10 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
       <image href="/assets/wutbounce/gamekeeper.png" width="1078" height="1460" filter="url(#wbBlackKey)"/>
     </svg></button>`;
     memberPanel.append(door);
+    const play=wnLocalized('button','Play WutBounce?','Jugar a WutBounce?');
+    play.type='button';play.id='wnPlay';play.onclick=()=>document.getElementById('wbLaunch').click();
+    profileHub.append(play);
+
     const modal=document.createElement('dialog');modal.id='wbModal';modal.setAttribute('aria-label','WutBounce?');
     const back=wnLocalized('button','‹ Back to WutNeed?','‹ Volver a WutNeed?');back.type='button';
     modal.append(back);document.body.append(modal);
@@ -13286,7 +13842,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     door.lastElementChild.onclick=()=>{
       if(!key()||frame)return;
       owner=key();frame=document.createElement('iframe');frame.title='WutBounce?';
-      frame.name=owner;frame.src='/assets/wutbounce/index.html';modal.append(frame);modal.showModal()
+      frame.name=owner;frame.src='/assets/wutbounce/index.html?v=launch1';modal.append(frame);modal.showModal()
     };
     const names=['Copper','Sterling','Prism','Pearl','Ember','Glacier','Jade','Nova','Phantom','Midas','Eclipse','Celestial Dragon','Solar Sterling','Parallax'];
     const milestones=[5,15,30,50,75,100,150,200,300,500,1000,5000];
@@ -13309,7 +13865,7 @@ return '<span class="portrait '+(mini?'mini ':'')+(i===10?'legend':'')+'"><img a
   // The Studio remains a non-purchasable preview; do not imply a whole collection costs $0.49.
   document.querySelectorAll('#wnRStudio .wn-r-studio-grid article > span').forEach(e=>e.replaceWith(wnLocalized('span','Preview','Vista previa')));
   naTranslateStatic();
-  loadIdentity();
+  loadIdentity().then(publicAccountPage);
 
 
 })();
@@ -14617,7 +15173,151 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
   else mount();
 })();
 </script>
-<script src="assets/quick-pair/quick.js?v=gesture-swap-11"></script>
-<script src="assets/quick-pair/integration.js?v=approved-pair-7"></script>
+<script src="assets/quick-pair/quick.js?v=launch1"></script>
+<script src="assets/quick-pair/integration.js?v=launch1"></script>
+<style id="wnLaunchStyles">
+:root dialog.wn-sheet[open]{display:grid!important;gap:14px;margin:auto!important;inset:0!important;width:min(92vw,420px)!important;max-height:88dvh!important;padding:22px!important;border:1px solid #44394f!important;border-radius:24px!important;overflow:auto;background:#121016!important;color:#fbf8ff!important;box-shadow:0 18px 56px #000a}
+.wn-sheet::backdrop{background:#000b}
+.wn-sheet :is(h2,h3,p){margin:0;line-height:1.4;overflow-wrap:anywhere}
+.wn-sheet h2{font-size:1.4rem}.wn-sheet h3{color:#d7baff;font-size:1rem}
+.wn-sheet p,.wn-sheet small{color:#dfdce6;font-size:.97rem}
+.wn-sheet label{display:grid;gap:7px;min-width:0}
+.wn-sheet :is(input:not([type=checkbox]),textarea,select){width:100%;padding:12px;min-width:0!important;border-radius:12px!important;color:white!important;background:#211e27!important;border:1px solid #62596c!important;min-height:46px;font:inherit}
+.wn-sheet .wn-check{display:flex;align-items:center;gap:12px}
+.wn-sheet .wn-check input{width:22px;height:22px;flex-shrink:0}
+.wn-sheet button,.wn-contact,#wnPlay{min-height:44px;width:100%;padding:10px;border-radius:16px}
+.wn-sheet :is([role=status],[role=alert]):empty{display:none}
+.wn-contact{display:block;color:#92f4d8!important;text-align:center;overflow-wrap:anywhere}
+:root dialog.wn-sheet .wn-danger{color:#ffb7b7!important;border:1px solid #994d5d!important}
+
+#wnDeviceShow[hidden]{display:none!important}
+#wnProfileHub #wnPlay{color:#f9d58e!important;font-size:.9rem;padding:7px;min-height:44px}
+#ggReveal button#wnLater{height:auto!important;min-height:48px;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));font-size:1rem;text-decoration:underline}
+#ggReveal.opened #wnLater{display:none!important}
+#ggReveal:not(.opened) button:first-child{height:calc(100% - 60px)}
+#detail .wnDueGroup{font-size:1rem;margin:16px 0 5px;color:#ccc4d6}
+#detail .wnDueGroup.late{color:#ffab98}
+#detail .item .budget-price{min-width:44px;min-height:44px}
+#detail .item .budget-price svg{width:23px;height:23px}
+#detail .trip-history-total{max-width:48%;white-space:normal}
+#notificationDialog .wu-link{white-space:pre-line!important}
+#notificationDialog .wu-row.wn-sent{display:grid!important;grid-template-columns:1fr!important;gap:6px!important}
+#notificationDialog .wn-sent .notification-actions{margin-left:0!important}
+#notificationDialog .wu-history .notification-actions{display:flex;gap:8px;flex-wrap:wrap}
+#notificationDialog .wu-tabs{flex-wrap:wrap}
+#notificationDialog#notificationDialog#notificationDialog .wu-tabs button{width:auto!important;min-height:44px;font-size:clamp(.78rem,3.35vw,.95rem)!important}
+#wnChooseOffer summary span{overflow-wrap:anywhere}
+
+:root dialog.wn-sheet button.primary:not(:disabled){background:#d6b5ff!important;color:#20122e!important;border:0!important;font-weight:650}
+:root dialog.wn-sheet button:disabled{opacity:.55}
+
+@media(max-width:455px){
+  html[lang^=es] #detail .actions #budgetShortcutControl{grid-column:1/-1}
+  html[lang^=es] #detail .actions #startShop{grid-column:1/-1}
+  #detail:not([data-wn-template="bills"]) #wnListTools{grid-template-columns:repeat(3,minmax(0,20.3%));gap:3px;padding-inline-start:0}
+  #detail #wnListTools button.wn-list-tool{padding-inline:0}
+  #detail #wnListTools button.wn-list-tool span{word-break:normal;overflow-wrap:normal}
+}
+@media(max-width:365px){
+  #detail .actions :is(#budgetShortcutControl,#startShop){grid-column:1/-1}
+  #detail #wnListTools button.wn-list-tool{font-size:calc(11.5px * var(--wn-type-scale,1))}
+}
+.wn-long-row{padding-bottom:10px}
+.wn-long-row [role=status]{color:#ffcf9c}
+
+
+/* Keep each subpage title and both navigation controls in a single header. */
+#identityProfileDialog:not([data-wn-sub]) :is(#wnSubBack,#wnSubTitle),
+#identityProfileDialog[data-wn-sub] #identityDialogHeading,
+#identityProfileDialog[data-wn-sub] #identityMemberPanel:not([data-profile-page=privacy]) .na-profile-settings,
+#identityProfileDialog[data-wn-sub] #identityMemberPanel[data-profile-page=privacy] #wnProfileSub,
+#identityProfileDialog #wnProfileHelp .wn-topic-body[hidden],
+#detail .item .wn-item-actions[hidden],#membersPanel #wnReportShared[hidden]{display:none!important}
+#identityProfileDialog[data-wn-sub]{padding:clamp(15px,4.5vw,23px)!important}
+#identityProfileDialog[data-wn-sub]>.stack:first-child>.row:first-child{
+ display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center;min-width:0;margin:0 0 5px}
+#identityProfileDialog[data-wn-sub] #wnSubTitle{
+ font:inherit;font-size:calc(clamp(19px,5vw,24px)*var(--wn-type-scale,1));letter-spacing:-.025em;font-weight:700;
+ text-align:center;line-height:1.15;min-width:0;margin:0;padding:0;overflow-wrap:break-word}
+#identityProfileDialog[data-wn-sub] :is(#wnSubBack,#closeIdentityProfile){
+ position:static!important;transform:none!important;display:grid!important;place-items:center;
+ width:44px;height:44px;min-height:44px;padding:0!important;margin:0!important;
+ border-radius:50%!important;border:1px solid #584966!important;color:#f3ecfa!important;background:#201927!important;box-shadow:none!important}
+#identityProfileDialog[data-wn-sub] #wnProfileSub,#identityProfileDialog[data-wn-sub] #identityMemberPanel,
+#identityProfileDialog[data-wn-sub] #wnProfileHelp,#identityProfileDialog[data-wn-sub] #wnProfileSettingsLinks{min-width:0;min-height:0;margin:0;padding:0;gap:9px}
+#identityProfileDialog[data-wn-sub] #wnProfileHelp{display:grid;grid-template-columns:minmax(0,1fr)}
+#identityProfileDialog #identityMemberPanel[data-profile-page=privacy] .na-profile-settings {margin:0;gap:9px}
+#identityProfileDialog #identityMemberPanel[data-profile-page=privacy] .na-profile-settings > button.wn-sub-option{display:grid!important}
+#identityProfileDialog #identityMemberPanel .wn-sub-option,#membersPanel #wnReportShared{
+ display:grid;grid-template-columns:30px minmax(0,1fr) 16px;gap:13px;align-items:center;
+ width:100%;min-width:0;min-height:58px;height:auto;box-sizing:border-box;
+ margin:0;padding:11px 16px!important;border-radius:15px!important;
+ text-align:left;font-family:inherit!important;font-size:calc(16px * var(--wn-type-scale,1))!important;
+ font-weight:600!important;line-height:1.28;letter-spacing:0;overflow-wrap:anywhere;
+ background:linear-gradient(145deg,#2c2238,#19151f)!important;border:1px solid #655175!important;
+ color:#f6effb!important;box-shadow:inset 0 1px 0 #ffffff09!important}
+#identityProfileDialog #identityMemberPanel .wn-sub-option .wn-sub-icon,#membersPanel #wnReportShared .wn-sub-icon{
+ display:grid;place-items:center;color:#decbf8;filter:drop-shadow(0 1px 2px #0f0719)}
+.wn-sub-icon svg{display:block;width:23px;height:23px;pointer-events:none}
+.wn-sub-option .wn-sub-arrow{width:8px;height:8px;justify-self:center;border:solid #c7b9d6;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.wn-sub-option[aria-expanded] .wn-sub-arrow{transform:translateY(-2px) rotate(135deg)}
+.wn-sub-option[aria-expanded=true] .wn-sub-arrow{transform:translateY(2px) rotate(-45deg)}
+#identityProfileDialog #identityMemberPanel .wn-sub-option:is(:hover,[aria-expanded=true]),#membersPanel #wnReportShared:hover{border-color:#a78ace!important;background:linear-gradient(145deg,#382b47,#221b2b)!important}
+#identityProfileDialog[data-wn-sub] :is(button,a):focus-visible,#detail .item .wn-more-item:focus-visible{outline:2px solid #e2d2ff!important;outline-offset:2px}
+#identityProfileDialog #wnProfileHelp .wn-topic{min-width:0}
+#identityProfileDialog #wnProfileHelp .wn-topic-body{padding:14px 15px 10px;display:grid;gap:5px;line-height:1.45;font-size:calc(15px * var(--wn-type-scale,1));min-width:0;overflow-wrap:anywhere}
+#identityProfileDialog #wnProfileHelp .wn-topic-body p{margin:0;color:#d8cfe3}
+#identityProfileDialog #wnProfileHelp .wn-topic-body :is(strong,p)+strong,#identityProfileDialog #wnProfileHelp p+p{margin-top:8px}
+#identityProfileDialog #wnProfileHelp .wn-contact,dialog.wn-sheet .wn-contact{display:grid;align-items:center;color:#ebdeff!important;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+#identityProfileDialog #peoplePrivacyForm{margin:0;gap:15px}
+#identityProfileDialog #peoplePrivacyForm :is(.people-privacy-note,#peoplePrivacyStatus){margin:0}
+#identityProfileDialog #peoplePrivacyForm #peoplePrivacyStatus:empty{display:none}
+#identityProfileDialog #peoplePrivacy{padding:16px}
+#identityProfileDialog #peoplePrivacy>p{margin:9px 0 0;line-height:1.4}
+#identityProfileDialog #peoplePrivacy #savePeoplePrivacy{min-height:44px;border-radius:12px}
+#membersPanel #wnReportShared{margin-top:12px}
+#membersPanel #wnReportShared:not([hidden])+#deleteList{margin-top:10px!important}
+@media(max-width:375px){
+ #identityProfileDialog #identityMemberPanel .wn-sub-option,#membersPanel #wnReportShared{padding:10px 11px!important;gap:9px}
+}
+/* Keep the price and menu aligned. Expand only the tools in a second row. */
+:root[data-wn-theme][data-wn-r-finish] main.wrap #detail :is(#items,#completed) .item button.name{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+ text-align:start;min-width:0;padding-inline:0!important;overflow-wrap:anywhere}
+:root[data-wn-theme][data-wn-r-finish] main.wrap #detail :is(#items,#completed) .item button.wn-more-item{
+ display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;height:44px;margin:0;
+ background:transparent!important;border:1px solid transparent!important;box-shadow:none!important;border-radius:12px;padding:0}
+:root[data-wn-theme][data-wn-r-finish] main.wrap #detail :is(#items,#completed) .item button.wn-more-item:is([aria-expanded=true],:hover){
+ border-color:var(--wn-detail-edge,#665274)!important;background:var(--wn-detail-base,#18141e)!important}
+#detail .item .wn-item-actions:not([hidden]){display:flex;flex:1 1 100%;gap:clamp(4px,1.4vw,10px);margin:0;padding-block:2px 4px;justify-content:flex-end;scroll-margin-block-end:110px}
+#detail .item .wn-item-actions button{width:44px;min-width:44px;height:44px;min-height:44px;display:grid;place-items:center}
+#detail .wn-item-actions .drag-handle{order:1}
+#detail .wn-item-actions .iconbtn[data-remove]{order:2}
+#detail .item .budget-price{flex-shrink:0;max-width:40%;overflow-wrap:anywhere}
+@media(max-width:365px){#detail .item .wn-item-actions:not([hidden]){gap:3px}#detail .item{gap:5px}}
+@media(forced-colors:active){.wn-sub-option .wn-sub-arrow{border-color:ButtonText}}
+
+
+#detail button.wn-more-item[aria-expanded=true] svg{display:none}
+#detail button.wn-more-item[aria-expanded=true]::after{content:"";width:9px;height:9px;border-top:2px solid currentColor;border-left:2px solid currentColor;transform:translateY(2px) rotate(45deg)}
+#detail .item .wn-item-actions .wn-inline-star[aria-pressed=true] svg{color:#f7d489!important}
+
+/* Keep secondary actions in the same family as their parent screen. */
+:root[data-wn-theme=black] #detail #membersPanel #deleteList,
+:root[data-wn-theme=black] dialog.wn-sheet:is(#wnReport,#wnDeleteAccount,#wnPrivacyInfo) button:not(.wn-danger){
+ font:inherit!important;font-weight:600!important;border-radius:15px!important;color:#eee5fa!important;
+ background:linear-gradient(145deg,#2c2238,#19151f)!important;border:1px solid #655175!important;min-height:48px}
+:root[data-wn-theme=black] #detail #membersPanel #deleteList{min-height:52px}
+:root[data-wn-theme=black] dialog.wn-sheet:is(#wnReport,#wnDeleteAccount,#wnPrivacyInfo){
+ background:linear-gradient(155deg,#221a2c,#141118 60%)!important;border-color:#59476a!important}
+:root #wnReport.wn-sheet .wn-contact{
+ background:#d9c4f8!important;color:#22162e!important;text-decoration:none;border-radius:15px;min-height:48px}
+:root #wnReport.wn-sheet p{font-size:calc(14px * var(--wn-type-scale,1));line-height:1.5}
+:root #wnReport.wn-sheet textarea{resize:vertical}
+:root #wnReport.wn-sheet :is(textarea,select){max-width:100%;border-color:#655175!important}
+:root #wnReport.wn-sheet :is(textarea,select):focus-visible{outline:2px solid #cbb2ee;outline-offset:1px}
+@media(max-width:350px){#identityProfileDialog #identityMemberPanel .wn-sub-option{padding:9px 10px!important;gap:7px;grid-template-columns:26px minmax(0,1fr) 13px}}
+
+</style>
 </body>
 </html>
