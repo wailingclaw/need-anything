@@ -300,6 +300,7 @@ async function respond(x,decision,responseText){
  try{
    await ctx.request('quick-ask/respond',{recipientId:x.quickAskRecipientId,decision,responseText})
    if(!ctx.valid())return
+   replies.delete(x.quickAskRecipientId);input.value='';retry=null
    x.response=decision;x.responseText=responseText;x.readAt=true
    thread=null;serial++;draw();status.textContent=tr('Response sent','Respuesta enviada')
    setTimeout(()=>{if(ctx.valid()&&!thread)ctx.refresh()},1000)
@@ -307,15 +308,31 @@ async function respond(x,decision,responseText){
  finally{saving=false}
 }
 const history=el('div','wu-history'),form=el('form','wu-composer'),input=el('textarea')
-input.maxLength=1000;input.rows=1
+input.maxLength=1000;input.rows=1;input.autocomplete='off'
 const send=btn('↑',null,'wu-primary');send.type='submit';form.append(input,send)
+// Keep unsent text in memory, scoped to this account and recipient row.
+// Reuse a message ID on a manual retry if the connection dropped after sending.
+const replies=new Map()
 let retry=null
+function clearDrafts(){
+ replies.clear();retry=null;input.value=''
+}
+function rememberReply(){
+ if(!thread||!api?.valid()||!thread.quickAskRecipientId)return
+ const id=thread.quickAskRecipientId
+ if(!input.value.trim()){replies.delete(id);retry=null;return}
+ if(retry?.body!==input.value.trim())retry=null
+ replies.set(id,{text:input.value,retry,first:needs(thread)})
+}
+input.addEventListener('input',rememberReply)
 async function loadMessages(payload={}){
- const x=thread,version=++serial
+ const x=thread,version=++serial,ctx=api
  if(!x)return
  try{
-   const data=await api.request('quick-ask/thread',{recipientId:x.quickAskRecipientId,...payload})
-   if(version!==serial||!api.valid())return
+   const key=x.quickAskRecipientId,submitted=payload.body&&replies.get(key)
+   const data=await ctx.request('quick-ask/thread',{recipientId:key,...payload})
+   if(submitted&&replies.get(key)===submitted)replies.delete(key)
+   if(version!==serial||thread!==x||!ctx.valid())return
    const bottom=dialog.scrollHeight-dialog.scrollTop-dialog.clientHeight<90
    if(!x.readAt){x.readAt=true;const badge=top.querySelector('button span');if(badge&&Number(badge.textContent)>0){badge.textContent=Number(badge.textContent)-1;badge.hidden=badge.textContent==='0'}}
    const mine=x.kind==='quick_ask_response'
@@ -328,26 +345,49 @@ async function loadMessages(payload={}){
    pickupControls(x,actions,true)
    actions.append(btn(tr('Report','Denunciar'),()=>api.reportContent('@'+x.actor.username+' · '+x.quickAskRecipientId)))
    history.replaceChildren(...parts,actions)
+   const draft=replies.get(key)
    form.hidden=!data.active&&!(data.pending&&needs(x))
-   if(payload.body){retry=null;input.value=''}
+   if(form.hidden||payload.body||(draft?.first&&!data.pending)){
+     replies.delete(key);retry=null;input.value=''
+   }else if(draft&&!input.value){
+     input.value=draft.text;retry=draft.retry
+   }
    status.textContent=''
    if(bottom||payload.body)dialog.scrollTop=dialog.scrollHeight
- }catch(e){if(version===serial&&api.valid()){status.textContent=e.message;form.hidden=!payload.body&&!needs(x);if([401,403,404,409].includes(e.status)){form.hidden=true;if(e.status!==409)history.replaceChildren()}}}
+ }catch(e){if(version===serial&&ctx.valid()){
+    status.textContent=payload.body&&(!e.status||e.status>=500)
+      ?tr('Send not confirmed. Check the conversation before trying again.','Envío sin confirmar. Revisa la conversación antes de intentarlo de nuevo.')
+      :e.message
+    if([401,403,404,409].includes(e.status)){
+      replies.delete(x.quickAskRecipientId);input.value='';retry=null;form.hidden=true
+      if(e.status!==409)history.replaceChildren()
+    }
+   }}
 }
 function openThread(x){
  scroll=dialog.scrollTop;thread=x;retry=null;input.value='';menu.hidden=true
  input.placeholder=tr('Reply…','Responder…');input.setAttribute('aria-label',input.placeholder);send.setAttribute('aria-label',tr('Send','Enviar'))
  shell();tabs.hidden=true;history.replaceChildren(el('p','wu-theirs',original(x)));list.replaceChildren(history,form)
- form.hidden=!needs(x);dialog.scrollTop=0;loadMessages()
+ form.hidden=true;dialog.scrollTop=0;loadMessages()
 }
 form.onsubmit=async e=>{
  e.preventDefault()
  const body=input.value.trim()
- if(!thread||saving||!body)return
- if(needs(thread)){input.readOnly=true;try{await respond(thread,'yes',body)}finally{input.readOnly=false}return}
- if(retry?.body!==body)retry={body,clientId:crypto.randomUUID()}
- saving=true;input.readOnly=true
- try{await loadMessages(retry)}finally{saving=false;input.readOnly=false}
+ if(!thread||saving||!body||form.hidden||!api?.valid())return
+ const first=needs(thread)
+ send.disabled=true;input.readOnly=true;send.textContent='…'
+ form.setAttribute('aria-busy','true')
+ try{
+   if(first){await respond(thread,'yes',body);return}
+   if(retry?.body!==body)retry={body,clientId:crypto.randomUUID()}
+   rememberReply()
+   saving=true
+   await loadMessages(retry)
+ }finally{
+   if(!first)saving=false
+   input.readOnly=false;send.disabled=false;send.textContent='↑'
+   form.removeAttribute('aria-busy')
+ }
 }
 setInterval(()=>{if(thread&&!saving&&api?.valid()&&!document.hidden&&dialog.dataset.naView==='inbox')loadMessages()},10000)
 dialog.addEventListener('close',()=>{
@@ -375,6 +415,6 @@ function revealAlert(notificationId){
    {duration:2300,easing:'ease-in'})
  return true
 }
-window.wuts={revealAlert,sending:()=>saving,paused:()=>!!thread||saving||!menu.hidden||!!list.querySelector('details[open]'),
+window.wuts={clearDrafts,revealAlert,sending:()=>saving,paused:()=>!!thread||saving||!menu.hidden||!!list.querySelector('details[open]'),
  render(rows,ctx){api=ctx;if(tab===2&&!sentLoading&&!thread)loadSent();events=rows.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));draw()}}
 })()

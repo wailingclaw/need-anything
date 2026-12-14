@@ -2623,7 +2623,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=finish1"></script>
+<script defer src="/assets/wutsnew.js?v=drafts1"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
 .wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
 .wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
@@ -6350,7 +6350,7 @@ function render(){
 
   wnDeviceShow.hidden=!(wnManagedAccount&&deviceLinks.length);
   wnDeviceShow.textContent=wnLang('Show lists saved on this device','Mostrar listas guardadas en este dispositivo');
-  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small>${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small>${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
 renderLastCall(current ? list : null);
 
 if (!current) {wnToolsList=null;wnListToolsShow(null);return;}
@@ -6527,7 +6527,13 @@ $('nameForm').onsubmit=async e=>{
     return;
   }
 
-  if (!confirm(t('leaveConfirm'))) return;
+  const listName=lists[id]?.name||link.name||wnLang('this list','esta lista');
+  const question=link.managed?wnLang(
+    `Leave “${listName}”?\n\nYou’ll lose access. Everyone else keeps the list and its items. You’ll need a new invitation to rejoin.`,
+    `¿Salir de «${listName}»?\n\nPerderás el acceso. Los demás conservarán la lista y sus artículos. Necesitarás otra invitación para volver.`
+  ):t('leaveConfirm');
+  if(!confirm(question))return;
+  const epoch=wnManagedEpoch;
 
   leavingList = true;
 
@@ -6538,6 +6544,7 @@ $('nameForm').onsubmit=async e=>{
 
     const endpoint = await getSenderEndpoint();
 
+    if(epoch!==wnManagedEpoch)return;
     await api('/api/leave', {
       id: link.id,
       key: link.key,
@@ -6545,6 +6552,13 @@ $('nameForm').onsubmit=async e=>{
       endpoint
     });
 
+    if(epoch!==wnManagedEpoch)return;
+    if(link.managed){
+      wnManagedCatalogRevision++;actionRevision++;wnManagedLast=0;
+      wnDropManaged(id);
+      toast(t('leftList'));
+      return;
+    }
     state.links = state.links.filter(l => l.id !== id);
 
     delete lists[id];
@@ -6561,7 +6575,7 @@ $('nameForm').onsubmit=async e=>{
     toast(t('leftList'));
 
   } catch (e) {
-    toast(t('leaveError') + e.message);
+    if(epoch===wnManagedEpoch)toast(t('leaveError') + e.message);
 
   } finally {
     leavingList = false;
@@ -11886,6 +11900,32 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   function qaDisplayCount(n,partial=false){const badge=qaEl('qaRequestCount');badge.hidden=!n;badge.textContent=n>99?'99+':n?String(n)+(partial?'+':''):'';qaEl('qaActivity').setAttribute('aria-label',n?`Offer activity, ${partial?'at least ':''}${n} awaiting your response`:naT('Offer activity'));}
   async function qaUpdateCount(){const e=qaEpoch;if(qaView!=='home'||!qaCurrent(e)||document.hidden||qaCountFlight!==null)return;const token={};qaCountFlight=token;try{let offset=0;const pending=new Set();let partial=false;for(let page=0;page<5;page++){const r=await identityRequest('quick-ask/list',{direction:'received',offset});if(!qaCurrent(e)||qaView!=='home'||qaCountFlight!==token)return;for(const item of r.items||[]){if(item.status==='open'&&item.response==='pending'&&!(item.category==='other'&&String(item.message).startsWith('[Quick Request] ')))pending.add(item.recipientId);}partial=r.nextOffset!=null;if(!partial)break;offset=r.nextOffset;if(pending.size>99)break;}if(qaCurrent(e)&&qaView==='home'&&qaCountFlight===token)qaDisplayCount(pending.size,partial);}catch(err){if(qaCurrent(e)&&qaCountFlight===token)qaDisplayCount(0);}finally{if(qaCountFlight===token)qaCountFlight=null;}}
   function qaPreview(){qaEl('qaPreview').textContent=qaEffectiveMessage();qaControls();}
+  // Temporary drafts are confined to the current signed-in tab. Never restore recipients.
+  const offerDrafts=new Map();
+  let askDraft='';
+  function offerDraftKey(){
+    return JSON.stringify([qaOwner,qaCircleContext?.id||null,qaCategory]);
+  }
+  function rememberOffer(){
+    if(!qaDialog.open||!qaOwner||qaOwner!==activeIdentity?.id||!qaCategory)return;
+    const key=offerDraftKey(),place=qaEl('qaDestination').value;
+    const message=qaEl('qaCustomWrap').hidden?'':qaEl('qaMessage').value;
+    if(message.trim()||place.trim())offerDrafts.set(key,{message,place});
+    else offerDrafts.delete(key);
+  }
+  function restoreOffer(){
+    const draft=offerDrafts.get(offerDraftKey());
+    if(!draft||!qaOwner||qaOwner!==activeIdentity?.id)return;
+    qaEl('qaDestination').value=draft.place;
+    if(draft.message){
+      qaEl('qaMessage').value=draft.message;
+      qaEl('qaCustomWrap').hidden=false;
+      qaEl('qaEditMessage').setAttribute('aria-expanded','true');
+      qaEl('qaEditLabel').textContent=naT('Use suggested message');
+    }
+  }
+  qaEl('qaMessage').addEventListener('input',rememberOffer);
+  qaEl('qaDestination').addEventListener('input',rememberOffer);
   function qaResetDraft(){document.getElementById("wnReplyMinutes").value="";wnTimerPaint();qaCategory=null;qaSelected.clear();qaGroups.clear();if(qaCircleContext?.id)qaGroups.add(qaCircleContext.id);qaEl('qaMessage').value='';qaEl('qaDestination').value='';wnPFSetPlace(false);qaEl('qaCustomWrap').hidden=true;qaEl('qaEditMessage').setAttribute('aria-expanded','false');qaEl('qaEditLabel').textContent=naT('Edit');qaEl('qaSearch').value='';qaEl('qaPeople').replaceChildren();qaEl('qaCircles').replaceChildren();qaEl('qaMorePeople').hidden=true;qaEl('qaMoreCircles').hidden=true;}
   function qaShow(view){if(circlesDialog.open&&view!==qaView)circlesDialog.close();qaView=view;if(view==='compose')wnQARefreshRecents();
     qaEl('qaCircleLanding').hidden=!qaCircleContext;
@@ -11915,13 +11955,18 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   async function qaLoadHistory(e,offset){const direction=qaDirection;const r=await identityRequest('quick-ask/list',{direction,offset});if(!qaCurrent(e)||qaDirection!==direction)return;wn95SyncClock(r);qaPaged=!!offset;const offers=r.items.filter(x=>!(x.category==='other'&&String(x.message).startsWith('[Quick Request] ')));const next=offset?[...qaRows,...offers.filter(x=>!qaRows.some(y=>y.recipientId===x.recipientId))]:offers;const changed=JSON.stringify(next)!==JSON.stringify(qaRows);qaRows=next;qaOffset=r.nextOffset;qaEl('qaMoreHistory').hidden=qaOffset==null;if(qaView==='history'&&(changed||!qaEl('qaHistoryItems').children.length))qaRenderHistory();}
   function qaOpenDetail(item){if(qaBusy)return;qaDetailId=item.recipientId;const host=qaEl('qaDetail');host.replaceChildren();const intro=qaNode('div',undefined,'qa-incoming');const path=qaCats.find(c=>c[0]===item.category)?.[3];if(path)intro.append(qaIcon(path));intro.append(qaNode('h3','@'+item.username),qaNode('small',qaLabel(item.category)+' · '+qaTime(item),'muted'),wnTr.message(qaNode('p',undefined,'qa-message'),item.message));const timer=wn95Countdown(item);if(timer)intro.append(timer);host.append(intro);const actions=qaNode('div',undefined,'qa-actions');const reply=qaNode('div',undefined,'qa-reply');reply.hidden=false;const input=qaNode('textarea');input.placeholder=naT('What would you like?');input.maxLength=1000;input.rows=2;input.setAttribute('aria-label',naT('What would you like?'));async function respond(e,decision){if(decision==='yes'&&!input.value.trim()){qaStatus(naT('Enter what you would like.'));return;}await identityRequest('quick-ask/respond',{recipientId:item.recipientId,decision,responseText:decision==='yes'?input.value.trim():''});if(!qaCurrent(e))return;qaDetailId=null;host.replaceChildren();qaShow('history');qaStatus(naT('Response sent.'));await qaLoadHistory(e,0);}
   const yes=qaButton(naT('Yes, please!'),()=>{reply.hidden=false;input.focus();},'primary');const no=qaButton(naT("I'm good"),()=>qaRun(e=>respond(e,'no')));const send=qaButton(naT('Send response'),()=>qaRun(e=>respond(e,'yes')),'primary full');for(const b of [yes,no,send])b.dataset.qaMutation='1';actions.append(send,no);reply.append(input);host.append(reply,actions);qaShow('detail');}
-  for(const [key,label,message,path] of qaCats){const b=qaButton(naT(label),()=>{if(qaBusy)return;qaResetDraft();qaCategory=key;qaEl('qaDestination').placeholder=naT(qaDestinations[key]);qaShow('compose');qaPreview();if(!qaCircleContext)qaRun(async e=>{await qaLoadChoices(e,'people',0);if(qaCurrent(e))await qaLoadChoices(e,'circles',0);});},'outline qa-category');b.dataset.qaCategory=key;b.prepend(qaIcon(path));qaEl('qaCategories').append(b);}
+  for(const [key,label,message,path] of qaCats){const b=qaButton(naT(label),()=>{if(qaBusy)return;qaResetDraft();qaCategory=key;qaEl('qaDestination').placeholder=naT(qaDestinations[key]);qaShow('compose');restoreOffer();qaPreview();if(!qaCircleContext)qaRun(async e=>{await qaLoadChoices(e,'people',0);if(qaCurrent(e))await qaLoadChoices(e,'circles',0);});},'outline qa-category');b.dataset.qaCategory=key;b.prepend(qaIcon(path));qaEl('qaCategories').append(b);}
   for(const b of qaEl('qaTabs').querySelectorAll('button'))b.addEventListener('click',()=>qaSwitch(b.dataset.tab));
-  qaEl('qaMessage').addEventListener('input',qaPreview);qaEl('qaDestination').addEventListener('input',qaPreview);qaEl('qaEditMessage').onclick=()=>qaSetCustom(qaEl('qaCustomWrap').hidden);qaEl('qaSearch').addEventListener('input',qaFilter);
+  qaEl('qaMessage').addEventListener('input',qaPreview);qaEl('qaDestination').addEventListener('input',qaPreview);qaEl('qaEditMessage').onclick=()=>{qaSetCustom(qaEl('qaCustomWrap').hidden);rememberOffer();};qaEl('qaSearch').addEventListener('input',qaFilter);
   qaEl('qaMorePeople').onclick=()=>qaRun(e=>qaLoadChoices(e,'people',qaPeopleOffset));qaEl('qaMoreCircles').onclick=()=>qaRun(e=>qaLoadChoices(e,'circles',qaCircleOffset));
   qaEl('qaMoreHistory').onclick=()=>qaRun(e=>qaLoadHistory(e,qaOffset));qaEl('qaRefresh').onclick=()=>qaRun(e=>qaLoadHistory(e,0));
   qaEl('qaActivity').onclick=()=>qaSwitch('received');qaEl('qaBack').onclick=()=>{if(qaBusy)return;if(qaView==='detail'){qaDetailId=null;qaEl('qaDetail').replaceChildren();qaShow('history');qaRun(e=>qaLoadHistory(e,0));}else qaSwitch('new');};
-  qaEl('qaSend').onclick=()=>qaRun(async e=>{const recipientName=qaSelected.size===1&&!qaGroups.size?qaEl('qaPeople').querySelector('[aria-pressed=true]')?.dataset.username:null,wnSentPlace=qaEl('qaDestination').value,wnSentCategory=qaCategory,wnSentOwner=qaOwner;const result=await identityRequest('quick-ask/send-connected',{category:qaCategory,message:qaEffectiveMessage(),connectionIds:[...qaSelected],circleIds:[...qaGroups],replyMinutes:Number(document.getElementById("wnReplyMinutes").value)||null});if(!qaCurrent(e))return;wnQARemember(wnSentOwner,wnSentCategory,wnSentPlace);qaResetDraft();qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus(recipientName?wnLang('Sent to @','Enviada a @')+recipientName:language==='es'?'Enviada a '+result.recipientCount+(result.recipientCount===1?' persona.':' personas.'):'Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));if(result.batchCount>1)qaStatus(qaEl('qaStatus').textContent+(language==='es'?' Los envíos se gestionan por separado.':' Manage each recipient batch separately in Sent.'));wnMotion(qaEl('qaStatus'),[{opacity:.75,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],220);await qaLoadHistory(e,0);});
+  qaEl('qaSend').onclick=()=>qaRun(async e=>{const recipientName=qaSelected.size===1&&!qaGroups.size?qaEl('qaPeople').querySelector('[aria-pressed=true]')?.dataset.username:null,wnSentPlace=qaEl('qaDestination').value,wnSentCategory=qaCategory,wnSentOwner=qaOwner;
+    const key=offerDraftKey(),draft=offerDrafts.get(key);
+    const result=await identityRequest('quick-ask/send-connected',{category:qaCategory,message:qaEffectiveMessage(),connectionIds:[...qaSelected],circleIds:[...qaGroups],replyMinutes:Number(document.getElementById("wnReplyMinutes").value)||null});
+    if(draft&&draft===offerDrafts.get(key))offerDrafts.delete(key);
+    if(!qaCurrent(e))return;
+    wnQARemember(wnSentOwner,wnSentCategory,wnSentPlace);qaResetDraft();qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus(recipientName?wnLang('Sent to @','Enviada a @')+recipientName:language==='es'?'Enviada a '+result.recipientCount+(result.recipientCount===1?' persona.':' personas.'):'Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));if(result.batchCount>1)qaStatus(qaEl('qaStatus').textContent+(language==='es'?' Los envíos se gestionan por separado.':' Manage each recipient batch separately in Sent.'));wnMotion(qaEl('qaStatus'),[{opacity:.75,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],220);await qaLoadHistory(e,0);});
   qaEl('qaClose').onclick=()=>qaDialog.close();qaDialog.addEventListener('cancel',e=>e.preventDefault());qaDialog.addEventListener('close',()=>{qaEpoch++;qaBusy=false;qaOwner=null;qaCircleContext=null;qaCountFlight=null;qaDisplayCount(0);clearInterval(qaTimer);qaTimer=null;qaRows=[];qaDetailId=null;qaResetDraft();qaEl('qaDetail').replaceChildren();qaEl('qaHistoryItems').replaceChildren();qaStatus('');});
   function qaAccountChanged(){qaNav.disabled=!activeIdentity;if(qaDialog.open&&qaOwner!==activeIdentity?.id){qaEpoch++;qaDialog.close();}}
   function qaOpen(context=null){if(!activeIdentity||qaDialog.open)return;qaCircleContext=context;qaEpoch++;qaOwner=activeIdentity.id;qaBusy=false;qaResetDraft();wnCloseSocial();qaDialog.show();qaSwitch('new');window.scrollTo(0,0);qaEl('qaTitle').focus({preventScroll:true});clearInterval(qaTimer);qaTimer=setInterval(async()=>{if(document.hidden)return;if(qaView==='home'){qaUpdateCount();return;}if(qaBusy||qaView!=='history'||qaPaged||qaEl('qaHistoryItems').querySelector('.qa-menu[open]'))return;const e=qaEpoch;qaBusy=true;try{await qaLoadHistory(e,0);}catch(err){/* manual update remains available */}finally{if(qaCurrent(e)){qaBusy=false;qaControls();}}},12000);}
@@ -12019,6 +12064,10 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
     window.wnListActor = activeIdentity ? '@'+activeIdentity.username : 'Guest';
     if(pushAccountChanged){
       contactDrafts.clear();
+      offerDrafts.clear();askDraft='';
+      window.wuts?.clearDrafts?.();
+      const field=document.querySelector('#wnQuickAskApproved textarea');
+      if(field)field.value='';
       document.querySelector('dialog.wn-compose[open]')?.close();
       pickupCache.clear();
       apSeq++;apEnabled=false;apConfigured=false;apPanel.hidden=true;
@@ -12199,7 +12248,10 @@ paintEmblem(
 
         renderIdentity(null);
 
-        status.textContent = 'Signed out.';
+        loginForm.reset();
+        wnAccountMode('login');
+        if(!profileDialog.open)profileDialog.showModal();
+        status.textContent=wnLang('Signed out.','Sesión cerrada.');
 
       } catch (error) {
         status.textContent = error.message;
@@ -13265,12 +13317,23 @@ profileDialog.addEventListener('close', () => {
     function qrRenderTargets(){const people=id('wnQRPeople'),groups=id('wnQRGroups');people.replaceChildren();groups.replaceChildren();const epoch=qrEpoch,owner=qrOwner;for(const t of qrTargets.values()){const b=makeButton('',()=>{if(qrWorking||!qr.open||qrOwner!==activeIdentity?.id)return;if(t.group){if(qrSelectedGroups.has(t.key))qrSelectedGroups.delete(t.key);else if(qrSelectedGroups.size<5)qrSelectedGroups.add(t.key);else{qrStatus(es()?'Elige hasta 5 grupos.':'Choose up to 5 groups.');return;}}else{if(qrSelected.has(t.key))qrSelected.delete(t.key);else if(qrSelected.size<20)qrSelected.add(t.key);else{qrStatus('Choose up to 20 people.');return;}}qrStatus('');qrControls();});b.className='outline wn-qr-target';b.dataset.qrKey=t.key;b.setAttribute('aria-pressed','false');if(t.group){const name=line('span',t.name);name.className='wn-qr-name';b.append(wnQACircleArt(t.target),name);groups.append(b);}else{const badge=line('span','');badge.className='qa-person-emblem wn-qr-person-badge';badge.setAttribute('aria-hidden','true');paintEmblem(badge,t.person,t.person.displayName||t.person.username);b.append(badge,line('span',t.label));people.append(b);}}
       if(!people.childElementCount)people.append(line('p',naT('No connections yet.')));if(!groups.childElementCount)groups.append(line('p',naT('No groups yet.')));qrControls();}
     async function qrHistory(direction,guard){qrDirection=direction;const rows=(await fetchPages('quick-ask/list',{direction},guard)).filter(isReq);const host=id('wnQRHistory');host.replaceChildren(line('h3',direction==='received'?'Received requests':'Sent requests'));if(!rows.length)host.append(line('p','No requests yet.'));for(const x of rows.slice(0,100)){const card=document.createElement('article');card.className='wn-qr-card';const details=document.createElement('details');const summary=document.createElement('summary');summary.append(wnTr.node(line('strong',''),requestBody(x)),line('span','@'+x.username));details.append(summary);card.append(details);details.append(line('p',naT(x.status==='open'?(x.response==='yes'?'Accepted':x.response==='no'?'Declined':'Waiting for response'):x.status)));if(x.responseText)details.append(wnTr.node(line('p',''),x.responseText));if(direction==='received'&&x.status==='open'&&x.response==='pending'){for(const [decision,label] of [['yes','I’ve got you.'],['no','Not this time.']])details.append(makeButton(label,()=>void qrRun(async g=>{await identityRequest('quick-ask/respond',{recipientId:x.recipientId,decision,responseText:decision==='yes'?'I can help!':''});g();qrStatus('Response sent.');await qrHistory(direction,g);})));}if(direction==='sent'&&x.status==='open'){for(const [decision,label] of [['completed','Mark complete'],['canceled','Cancel request']])details.append(makeButton(label,()=>{if(!window.confirm(label+' for everyone in this recipient batch?'))return;void qrRun(async g=>{await identityRequest('quick-ask/close',{askId:x.askId||x.id,decision});g();qrStatus('Request '+decision+'.');await qrHistory(direction,g);});}));}host.append(card);}if(rows.length>100)host.append(line('p','More entries are available in existing message history.'));}
-    function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
+    qr.addEventListener('input',event=>{
+      if(qr.open&&qrOwner&&qrOwner===activeIdentity?.id&&event.target.matches('#wnQuickAskApproved textarea')){
+        askDraft=event.target.value;
+      }
+    });
+    function restoreAsk(){
+      const field=qr.querySelector('#wnQuickAskApproved textarea');
+      if(!field||!qrOwner||qrOwner!==activeIdentity?.id)return;
+      field.value=askDraft;
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');if(!history)restoreAsk();id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
     id('wnQRClose').onclick=()=>{if(!qrWorking)qr.close();};qr.addEventListener('cancel',e=>{if(qrWorking)e.preventDefault();});qr.addEventListener('close',()=>{if(qr.open)return;qrEpoch++;delete qr.dataset.loadingRecipients;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();qrOwner=null;id('wnQRText').value='';id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRHistory').replaceChildren();qrStatus('');});
     id('wnQRDone').onclick=()=>{if(!qrWorking)qr.close();};
     id('wnQRText').addEventListener('input',qrControls);
     id('wnQRBack').onclick=()=>void qrRun(async g=>{qrShow('compose');qrStatus('');if(!qrTargets.size){for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();}});
-    id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
+    id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');askDraft='';id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
     const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Ask</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
     const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/get-started-character.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make every day easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
