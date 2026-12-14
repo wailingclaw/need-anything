@@ -115,15 +115,18 @@ function dismiss(x){
  undo.replaceChildren(tr('Dismissed','Oculto'),btn(tr('Undo','Deshacer'),revert))
  draw()
 }
-let sent=[],sentNext=null,sentLoading=false,sentError=false,sentGeneration=0
+let waitingOnly=false,sent=[],sentNext=null,sentLoading=false,sentError=false,sentGeneration=0
 const outgoing=x=>x.kind==='quick_ask_response'
 const when=x=>new Date(x.expiresAt).toLocaleString(document.documentElement.lang||'en',{weekday:'short',hour:'numeric',minute:'2-digit'})
-function context(x){
+function context(x,parts=false){
  const body=original(x)
  const title=ask(x)?(outgoing(x)?tr('You asked','Pediste'):tr('Quick Ask','Pide algo')):(outgoing(x)?tr('You offered','Ofreciste'):tr('Quick Offer','Oferta rápida'))
  const reply=x.latest||x.responseText||(x.response==='no'?decline(x):'')
- const state=x.offerStatus==='completed'?tr('Completed','Completada'):!active(x)?tr('Closed','Cerrada'):x.response==='pending'?tr('Waiting','Pendiente'):x.response==='no'?tr('Declined','Rechazada'):tr('Replied','Respondida')
- return [title+' · '+body,reply,state+(active(x)?' · '+tr('Ends ','Termina ')+when(x):'')].filter(Boolean).join('\n')
+ const state=x.offerStatus==='completed'?tr('Completed','Completada'):x.offerStatus==='canceled'?tr('Canceled','Cancelada')
+   :x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())?tr('Expired','Vencida')
+   :!active(x)?tr('Closed','Cerrada'):x.response==='pending'?tr('Waiting','Pendiente'):x.response==='no'?tr('Declined','Rechazada'):tr('Replied','Respondida')
+ const lines=[title+' · '+body,reply,state+(active(x)?' · '+tr('Ends ','Termina ')+when(x):'')]
+ return parts?lines:lines.filter(Boolean).join('\n')
 }
 function pickupControls(x,host,inside=false){
  const text=outgoing(x)&&!ask(x)?x.responseText:!outgoing(x)&&ask(x)?original(x):''
@@ -161,7 +164,7 @@ async function loadSent(offset=0){
  if(!ctx?.valid())return
  sentLoading=true;sentError=false;status.textContent='';draw()
  try{
-   const data=await ctx.request('quick-ask/list',{direction:'sent',offset})
+   const data=await ctx.request('quick-ask/list',{direction:'sent',offset,waitingOnly})
    if(gen!==sentGeneration||!ctx.valid())return
    const rows=data.items.map(item=>({...item,actor:{username:item.username},kind:'quick_ask_response',offerStatus:item.status,
      quickAskRecipientId:item.recipientId,readAt:true}))
@@ -172,21 +175,37 @@ async function loadSent(offset=0){
 }
 function sentRow(x){
  const card=el('article','wu-row notification-card wn-sent'),actions=el('div','notification-actions')
- const copy=btn(context(x),()=>openThread(x),'wu-link')
+ const copy=btn('',()=>openThread(x),'wu-link')
+ const [summary,reply,state]=context(x,true)
+ copy.append(el('span','wn-sent-summary',summary))
+ if(reply)copy.append(el('span','wn-sent-reply','@'+x.actor.username+' · '+reply))
+ copy.append(el('span','wn-sent-state',state))
  card.append(el('strong','','@'+x.actor.username+' · '+relative(x.createdAt)),copy,actions)
  pickupControls(x,actions)
- if(active(x))actions.append(btn(tr('Mark complete','Marcar completada'),async()=>{
-   const ctx=api
-   if(saving||!ctx.valid()||!confirm(tr('Mark complete for everyone in this send?','¿Marcar como completada para todos los destinatarios de este envío?')))return
-   saving=true
-   try{
-     await ctx.request('quick-ask/close',{askId:x.askId,decision:'completed'})
-     if(!ctx.valid())return
-     sent.concat(events).filter(r=>r.askId===x.askId||sent.some(y=>y.askId===x.askId&&y.recipientId===r.quickAskRecipientId)).forEach(r=>r.offerStatus='completed')
-     draw()
-   }catch(e){if(ctx.valid())status.textContent=e.message}
-   finally{saving=false}
- }))
+ if(active(x)){
+   const finish=async(decision,b)=>{
+     const ctx=api
+     if(saving||sentLoading||!ctx?.valid()||!active(x))return
+     const cancel=decision==='canceled'
+     const prompt=cancel
+       ?tr('Cancel for everyone? They won’t be able to reply.','¿Cancelar para todos? Ya no podrán responder.')
+       :tr('Mark complete for everyone?','¿Marcar como completada para todos?')
+     if(!confirm(prompt+'\n\n'+original(x))||!ctx.valid())return
+     saving=true;b.disabled=true;b.textContent=tr('Saving…','Guardando…')
+     try{
+       await ctx.request('quick-ask/close',{askId:x.askId,decision})
+       if(!ctx.valid())return
+       const ids=new Set(sent.filter(y=>y.askId===x.askId).map(y=>y.recipientId))
+       sent.concat(events).filter(r=>r.askId===x.askId||ids.has(r.quickAskRecipientId)).forEach(r=>r.offerStatus=decision)
+       draw()
+     }catch(e){if(ctx.valid()){status.textContent=e.message;draw()}}
+     finally{saving=false}
+   }
+   const done=btn(tr('Mark complete','Marcar completada'),e=>finish('completed',e.currentTarget))
+   const cancel=btn(ask(x)?tr('Cancel ask','Cancelar solicitud'):tr('Cancel offer','Cancelar oferta'),e=>finish('canceled',e.currentTarget),'wn-cancel-send')
+   done.disabled=cancel.disabled=sentLoading
+   actions.append(done,cancel)
+ }
  return card
 }
 
@@ -234,10 +253,26 @@ function draw(){
    const b=btn(name,()=>{tab=i;dialog.scrollTop=0;if(i===2)loadSent();else draw();tabs.children[i]?.focus()});b.setAttribute('aria-pressed',String(tab===i));return b
  }))
  if(tab===2){
-   for(const x of sent)list.append(sentRow(x))
+   const filters=el('div','wn-sent-filter')
+   filters.setAttribute('role','group');filters.setAttribute('aria-label',tr('Sent messages','Mensajes enviados'))
+   for(const waiting of [false,true]){
+     const b=btn(waiting?tr('Waiting','Sin respuesta'):tr('All sent','Todos'),()=>{
+       if(saving||waitingOnly===waiting)return
+       waitingOnly=waiting;sent=[];sentNext=null;dialog.scrollTop=0
+       loadSent()
+       list.querySelector('.wn-sent-filter [aria-pressed=true]')?.focus()
+     })
+     b.setAttribute('aria-pressed',String(waiting===waitingOnly))
+     filters.append(b)
+   }
+   list.append(filters)
+   const shown=waitingOnly?sent.filter(x=>active(x)&&x.response==='pending'):sent
+   for(const x of shown)list.append(sentRow(x))
    if(sentLoading)list.append(el('p','muted',tr('Loading…','Cargando…')))
    else if(sentError||sentNext!=null)list.append(btn(sentError?tr('Try again','Reintentar'):tr('More','Más'),()=>loadSent(sentNext||0)))
-   else if(!sent.length)list.append(el('p','wu-empty',tr('Nothing sent yet.','Todavía no has enviado nada.')))
+   else if(!shown.length)list.append(el('p','wu-empty',waitingOnly
+     ?tr('No open messages are waiting for a reply.','No hay mensajes abiertos sin respuesta.')
+     :tr('Nothing sent yet.','Todavía no has enviado nada.')))
    clearTimeout(expiry)
    const times=sent.filter(active).map(x=>Date.parse(x.expiresAt)-Date.now())
    if(times.length)expiry=setTimeout(()=>thread?loadMessages():draw(),Math.min(2147483647,Math.max(100,Math.min(...times)+100)))
@@ -316,7 +351,7 @@ form.onsubmit=async e=>{
 }
 setInterval(()=>{if(thread&&!saving&&api?.valid()&&!document.hidden&&dialog.dataset.naView==='inbox')loadMessages()},10000)
 dialog.addEventListener('close',()=>{
- serial++;sentGeneration++;sent=[];sentNext=null;sentLoading=false;sentError=false;thread=null;tab=0;api=null;events=[];input.value='';history.replaceChildren();menu.replaceChildren();shell();undo.replaceChildren();clearTimeout(expiry)
+ serial++;sentGeneration++;waitingOnly=false;sent=[];sentNext=null;sentLoading=false;sentError=false;thread=null;tab=0;api=null;events=[];input.value='';history.replaceChildren();menu.replaceChildren();shell();undo.replaceChildren();clearTimeout(expiry)
  pending.forEach(clearTimeout);pending.clear();hidden.clear()
 })
 // Resolve only against the current account's visible inbox.

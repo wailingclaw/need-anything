@@ -2623,7 +2623,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=tap1"></script>
+<script defer src="/assets/wutsnew.js?v=finish1"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
 .wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
 .wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
@@ -3754,6 +3754,7 @@ function wnClearListView(){
   for(const d of document.querySelectorAll('dialog[open]')){if(!['profileDialog','identityDialog'].includes(d.id))d.close();}
 }
 function wnDropManaged(id){
+  wnForgetResume(id);
   state.links=state.links.filter(l=>l.id!==id);delete lists[id];delete seenEvents[id];lastCallMembers.delete(id);
   if(current===id)wnClearListView();save();saveSeenEvents();render();
 }
@@ -4140,7 +4141,52 @@ $('savedForm').onsubmit = e => {
 renderSavedItems();
 const ACTIVE_LIST_KEY = 'need-anything-active-list';
 
+// Remember an actual list visit once. Polling and re-rendering cannot renew it.
+const wnResumeKey='resume-list-v2',wnResumeDuration=2*60*60*1000;
+let wnVisit=null;
+function wnForgetResume(id){
+  if(!wnPrivate.owner||wnPrivate.owner!==wnManagedAccount)return;
+  try{
+    if(!id||wnPrivate.read(wnResumeKey,{}).id===id)wnPrivate.removeItem(wnResumeKey);
+  }catch{}
+}
+function wnTrackResume(){
+  if(!current||!wnPrivate.owner||wnPrivate.owner!==wnManagedAccount||!getLink()?.managed){
+    wnVisit=null;return;
+  }
+  const list=getList();
+  if(!list||busy)return;
+  const trip=list.lastTrip?.id??null;
+  if(wnVisit?.id!==current||wnVisit.epoch!==wnManagedEpoch){
+    wnVisit={id:current,epoch:wnManagedEpoch,opened:Date.now(),trip};
+    wnForgetResume();
+  }
+  if(list.shopping||trip!==wnVisit.trip)wnVisit.finished=true;
+  const unfinished=!wnVisit.finished&&list.items.some(item=>!item.done);
+  if(wnVisit.unfinished===unfinished)return;
+  wnVisit.unfinished=unfinished;
+  if(!unfinished){wnForgetResume(current);return;}
+  try{wnPrivate.setItem(wnResumeKey,JSON.stringify({id:current,opened:wnVisit.opened,trip}));}catch{}
+}
+function wnResumeTarget(){
+  if(!wnPrivate.owner||wnPrivate.owner!==wnManagedAccount)return null;
+  const {id,opened,trip}=wnPrivate.read(wnResumeKey,{});
+  if(!id)return null;
+  const age=Date.now()-opened;
+  if(!Number.isFinite(opened)||age<0||age>=wnResumeDuration){
+    wnForgetResume(id);return null;
+  }
+  if(!state.links.some(l=>l.managed&&l.id===id))return null;
+  const list=lists[id];
+  if(!list)return null;
+  if(list.shopping||(list.lastTrip?.id??null)!==trip||!list.items.some(i=>!i.done)){
+    if(!busy)wnForgetResume(id);
+    return null;
+  }
+  return {id,name:list.name,left:wnResumeDuration-age};
+}
 function rememberActiveList() {
+  wnTrackResume();
   if(!wnPrivate.owner)return;
   if (current) {
     sessionStorage.setItem(wnPrivate.key(ACTIVE_LIST_KEY), current);
@@ -4946,6 +4992,7 @@ function wnMotion(element, frames, duration) {
 }
 
 async function act(action, extra = {}) {
+  if(['done','start'].includes(action)&&wnRemovals.size)wnStopRemovals();
   if (busy) return false;
   if(!navigator.onLine){
     toast(wnLang('Offline. Reconnect and try again.','Sin conexión. Vuelve a conectarte e inténtalo de nuevo.'));
@@ -4973,7 +5020,7 @@ async function act(action, extra = {}) {
       action,
 person: window.wnListActor || 'Guest',
 memberId: memberId,
-senderEndpoint: await getSenderEndpoint(),
+senderEndpoint: extra.senderEndpoint ?? await getSenderEndpoint(),
       ...extra
     });
 
@@ -5000,7 +5047,11 @@ senderEndpoint: await getSenderEndpoint(),
       lists[l.id] = previousList;
     }
 
-    toast(t('saveError') + e.message);
+    toast(extra.removeGuard
+      ?e.message==='Item changed'
+        ?wnLang('The list changed. Removal canceled.','La lista cambió. Se canceló la eliminación.')
+        :wnLang('Couldn’t confirm removal. Refresh the list to check.','No se pudo confirmar. Actualiza la lista para comprobarlo.')
+      :t('saveError') + e.message);
 
     return false;
 
@@ -6196,7 +6247,103 @@ function wnListToolsSync(list){
 $('wnListHistory').onclick=()=>wnListToolsShow($('tripHistoryPanel').hidden?'history':null);
 $('wnListMembers').onclick=()=>wnListToolsShow($('membersPanel').hidden?'members':null);
 $('tripHistoryPanel').addEventListener('toggle',()=>{if(!$('tripHistoryPanel').open&&!$('tripHistoryPanel').hidden){$('tripHistoryPanel').hidden=true;$('wnListHistory').setAttribute('aria-expanded','false');$('wnListHistory').focus();}});
+// A short grace period keeps the original row, photo and item ID intact.
+// Pending removals belong to this view only. They never enter an offline queue.
+const wnRemovals=new Map();
+function wnRemovalCurrent(p){
+  return p.epoch===wnManagedEpoch && p.list===current && p.key===getLink()?.key;
+}
+function wnRemovalMatches(p){
+  const list=getList(),item=list?.items?.find(i=>i.id===p.id);
+  return wnRemovalCurrent(p) && (list?.shopping?.id??null)===p.guard.trip &&
+    !!item && JSON.stringify(item)===p.snapshot;
+}
+function wnEndRemoval(p,restoreFocus=false){
+  if(wnRemovals.get(p.id)!==p)return;
+  clearTimeout(p.timer);
+  wnRemovals.delete(p.id);
+  const row=p.panel?.parentElement;
+  p.panel?.remove();
+  row?.classList.remove('wn-removing');
+  if(restoreFocus&&wnRemovalCurrent(p))row?.querySelector('.wn-more-item')?.focus({preventScroll:true});
+}
+function wnStopRemovals(){
+  const notify=[...wnRemovals.values()].some(p=>p.epoch===wnManagedEpoch);
+  for(const p of wnRemovals.values())wnEndRemoval(p);
+  if(notify)toast(wnLang('Removal canceled.','Se canceló la eliminación.'));
+}
+function wnDrawRemoval(p){
+  const row=[...$('detail').querySelectorAll('[data-check]')].find(b=>b.dataset.check===p.id)?.closest('.item');
+  if(!row)return;
+  if(!p.panel){
+    const panel=wnEl('div',null,'wn-undo-line'),copy=wnEl('div');
+    const name=wnEl('strong',p.guard.item.name);
+    const clock=wnEl('span');
+    clock.setAttribute('aria-hidden','true');
+    const undo=wnButton(wnLang('Undo','Deshacer'),()=>{
+      wnEndRemoval(p,true);
+      toast(wnLang('Item kept.','Se conservó el artículo.'));
+    },'wn-undo-button');
+    undo.setAttribute('aria-label',wnLang('Undo removal of ','Deshacer la eliminación de ')+p.guard.item.name);
+    copy.append(name,clock);panel.append(copy,undo);
+    p.panel=panel;p.clock=clock;
+  }
+  if(p.panel.parentElement!==row){row.classList.add('wn-removing');row.append(p.panel);}
+  const seconds=Math.max(1,Math.ceil((p.until-Date.now())/1000));
+  p.clock.textContent=wnLang('Removing in ','Se quitará en ')+seconds+' s';
+}
+function wnReviewRemovals(){
+  for(const p of wnRemovals.values()){
+    if(!wnRemovalMatches(p)){
+      wnEndRemoval(p);
+      if(p.epoch===wnManagedEpoch)toast(wnRemovalCurrent(p)
+        ?wnLang('The list changed. Removal canceled.','La lista cambió. Se canceló la eliminación.')
+        :wnLang('Removal canceled.','Se canceló la eliminación.'));
+    }else wnDrawRemoval(p);
+  }
+}
+function wnStartRemoval(id){
+  const list=getList(),item=list?.items?.find(i=>i.id===id);
+  if(!item||busy||draggingItem||wnRemovals.has(id))return;
+  if(!navigator.onLine){toast(wnLang('Offline. Reconnect to remove items.','Sin conexión. Vuelve a conectarte para quitar artículos.'));return;}
+  const p={id,list:current,key:getLink().key,epoch:wnManagedEpoch,until:Date.now()+10000,
+    guard:{item:structuredClone(item),trip:list.shopping?.id??null},snapshot:JSON.stringify(item)};
+  wnCloseItemMenu();wnRemovals.set(id,p);
+  wnDrawRemoval(p);
+  const button=p.panel?.querySelector('button');
+  if(!button?.getClientRects().length){wnEndRemoval(p);return;}
+  {
+    button.focus({preventScroll:true});
+    const rect=button.getBoundingClientRect(),nav=$('mainNavigation')?.getBoundingClientRect();
+    if(rect.top<8||rect.bottom>Math.min(innerHeight,nav?.height?nav.top:innerHeight)-8)
+      button.scrollIntoView({block:'center',behavior:'instant'});
+  }
+  async function tick(){
+    if(wnRemovals.get(id)!==p)return;
+    if(!wnRemovalMatches(p)){wnReviewRemovals();return;}
+    if(document.hidden||!navigator.onLine||Date.now()>p.until+4000){wnStopRemovals();return;}
+    const left=p.until-Date.now();
+    if(left>0||busy||draggingItem){
+      wnDrawRemoval(p);
+      p.timer=setTimeout(tick,left>0?Math.min(1000,left):200);return;
+    }
+    const senderEndpoint=await getSenderEndpoint();
+    if(wnRemovals.get(id)!==p)return;
+    if(!wnRemovalMatches(p)){wnReviewRemovals();return;}
+    if(document.hidden||!navigator.onLine||busy||draggingItem||Date.now()>p.until+4000){
+      wnStopRemovals();return;
+    }
+    wnEndRemoval(p);
+    const ok=await act('remove',{itemId:id,removeGuard:p.guard,senderEndpoint});
+    if(!ok&&wnRemovalCurrent(p)&&navigator.onLine)void refresh();
+  }
+  p.timer=setTimeout(tick,1000);
+}
+window.addEventListener('offline',wnStopRemovals);
+window.addEventListener('pagehide',wnStopRemovals);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)wnStopRemovals();});
 function render(){
+  if(wnRemovals.size)queueMicrotask(wnReviewRemovals);
   window.wnCheckPickup?.();
   $('appBrand').classList.toggle('hide', !!current);
   const activeLink=getLink();$('deleteList').textContent=activeLink?.managed&&activeLink.owner?(language==='es'?'Eliminar lista':'Delete list'):t('leaveList');
@@ -6259,7 +6406,8 @@ function rows(done) {
 
 <button class="iconbtn"
   data-remove="${escapeHTML(i.id)}"
-  aria-label="${language === 'es' ? 'Quitar' : 'Remove'} ${escapeHTML(i.name)}"><svg class="wn-row-icon wn-row-icon-remove" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  title="${wnLang('Remove · 10 seconds to undo','Quitar · 10 segundos para deshacer')}"
+  aria-label="${language === 'es' ? 'Quitar' : 'Remove'} ${escapeHTML(i.name)}"><svg class="wn-row-icon wn-row-icon-remove" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7M14 10v7"/></svg></button>
 
 ${!done ? `
   <button class="drag-handle"
@@ -6505,7 +6653,7 @@ $('detail').addEventListener('change',async e=>{
     wnMotion(check,[{transform:'scale(1)'},{transform:'scale(1.14)',offset:.45},{transform:'scale(1)'}],220);
   }
 });
-$('detail').addEventListener('click',e=>{let b=e.target.closest('[data-remove]');if(b)act('remove',{itemId:b.dataset.remove})});
+$('detail').addEventListener('click',e=>{let b=e.target.closest('[data-remove]');if(b)wnStartRemoval(b.dataset.remove)});
 
 
 
@@ -13214,6 +13362,47 @@ profileDialog.addEventListener('close', () => {
     main.insertBefore(dash,by('home'));
     const homeHero=make('div','wn-r-hero');const homeTagline=label(make('p','wn-r-tagline'),'Thoughtfulness made simple.','Un gesto sencillo, con mucho corazón.');homeHero.append(homeTagline);dash.append(homeHero);
     const liveActivity=make('button','wn-r-live');liveActivity.type='button';liveActivity.hidden=true;liveActivity.setAttribute('aria-live','polite');const liveIcon=image('shoppingAction');liveIcon.className='wn-r-live-icon';const liveText=make('strong');const liveDot=make('span','wn-r-live-dot');liveDot.setAttribute('aria-hidden','true');liveActivity.append(liveIcon,liveText,liveDot);dash.append(liveActivity);
+    const resume=make('div','wn-resume'),resumeOpen=make('button','wn-resume-open');
+    const resumeName=make('strong'),resumeLabel=make('span'),resumeClose=make('button','wn-resume-close');
+    const resumeText=make('span','wn-resume-text');
+    resumeText.append(resumeLabel,resumeName);
+    resume.hidden=true;
+    resumeOpen.type=resumeClose.type='button';
+    resumeOpen.append(resumeText);
+    resumeClose.textContent='×';
+    resume.append(resumeOpen,resumeClose);dash.append(resume);
+    let resumeTimer;
+    function showResume(shopping){
+      clearTimeout(resumeTimer);
+      const target=wnResumeTarget();
+      const visible=!!(target&&!shopping&&!current&&activeIdentity&&target.name);
+      resume.hidden=!visible;
+      resume.dataset.listId=visible?target.id:'';
+      if(!visible){
+        resumeName.textContent='';resumeOpen.removeAttribute('title');
+        return;
+      }
+      resumeLabel.textContent=lang('Resume','Continuar');
+      resumeName.textContent=target.name;resumeOpen.title=target.name;
+      resumeClose.title=lang('Dismiss shortcut','Ocultar acceso directo');
+      resumeClose.setAttribute('aria-label',resumeClose.title);
+      resumeTimer=setTimeout(refreshLiveActivity,target.left);
+    }
+    resumeClose.addEventListener('click',()=>{
+      wnForgetResume(resume.dataset.listId);
+      refreshLiveActivity();
+      homeCards[0]?.focus({preventScroll:true});
+    });
+    resumeOpen.addEventListener('click',()=>{
+      const target=wnResumeTarget();
+      if(!target||target.id!==resume.dataset.listId||!liveActivity.hidden){refreshLiveActivity();return;}
+      openDashboardList(target.id);
+    });
+    window.addEventListener('storage',e=>{
+      if(wnPrivate.owner&&(!e.key||e.key===wnPrivate.key(wnResumeKey)))refreshLiveActivity();
+    });
+    window.addEventListener('pageshow',refreshLiveActivity);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLiveActivity();});
     const homeCards=[];
     const homeActions=make('div','wn-r-list-actions');const listDivider=make('div','wn-r-list-divider');listDivider.setAttribute('role','separator');listDivider.setAttribute('aria-orientation','horizontal');
     const createListButton=by('create');createListButton.classList.add('wn-r-card','wn-r-create-list');label(createListButton,'New list','Nueva lista');by('lists').after(listDivider,homeActions);homeActions.append(createListButton);
@@ -13428,12 +13617,14 @@ profileDialog.addEventListener('close', () => {
     function sync(){const signed=!!activeIdentity, social=['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'].some(id=>by(id)?.open);const show=signed&&!current&&!social&&homeSelected;dash.hidden=!show;main.classList.toggle('wn-r-home',show);main.classList.toggle('wn-r-inner',signed&&!show);main.classList.toggle('wn-r-signed',signed);homeNav.classList.toggle('active',show);if(show)homeNav.setAttribute('aria-current','page');else homeNav.removeAttribute('aria-current');const requestOpen=by('wnQuickRequest').open,peopleOpen=by('peopleDialog').open||by('circlesDialog').open;for(const [b,on] of [[by('navLists'),signed&&!show&&!social],[by('navQuickAsk'),signed&&by('qaDialog').open],[by('navQuickRequest'),signed&&requestOpen],[peopleLink,signed&&peopleOpen]]){b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}peopleLink.disabled=by('navPeople').disabled;for(const [i,d] of destinations.entries())homeCards[i].disabled=by(d[5]).disabled;refreshLiveActivity();}
     function refreshLiveActivity(){
       const active=(state?.links||[]).map(link=>({link,list:lists?.[link.id]})).find(entry=>entry.list?.shopping);
-      if(!active){liveActivity.hidden=true;liveActivity.dataset.listId='';liveText.textContent='';return;}
+      showResume(active);
+      if(!active){liveActivity.hidden=true;liveActivity.dataset.listId='';liveText.textContent='';liveActivity.removeAttribute('aria-label');return;}
       const shopper=String(active.list.shopping.by||'').trim();
       const phrase=shopper?shopper+' '+lang('is shopping now','está de compras ahora'):lang('Someone is shopping now.','Alguien está comprando ahora.');
       liveText.textContent=phrase;liveActivity.setAttribute('aria-label',phrase);liveActivity.dataset.listId=active.link.id;liveActivity.hidden=false;
     }
-    liveActivity.addEventListener('click',()=>{const listId=liveActivity.dataset.listId;const row=[...by('lists').querySelectorAll('[data-open]')].find(item=>item.dataset.open===listId);if(row){if(!leaveRequest())return;homeSelected=false;row.click();sync();}else navigate('navLists');});
+    liveActivity.addEventListener('click',()=>openDashboardList(liveActivity.dataset.listId));
+    function openDashboardList(listId){const row=[...by('lists').querySelectorAll('[data-open]')].find(item=>item.dataset.open===listId);if(row){if(!leaveRequest())return;homeSelected=false;row.click();sync();}else navigate('navLists');}
     const liveObserver=new MutationObserver(refreshLiveActivity);liveObserver.observe(by('lists'),{childList:true,subtree:true,characterData:true});refreshLiveActivity();
     window.wnSelectInvitationList=()=>{homeSelected=false;sync();};
     const ob=new MutationObserver(sync);for(const id of ['home','detail','mainNavigation'])ob.observe(by(id),{attributes:true,attributeFilter:['class']});for(const id of ['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'])ob.observe(by(id),{attributes:true,attributeFilter:['open']});for(const id of ['navPeople','navQuickAsk','navQuickRequest'])ob.observe(by(id),{attributes:true,attributeFilter:['disabled']});
@@ -16284,6 +16475,71 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
  #wnProfileHelp .wn-sub-option:active,.wn-compose :is(a,button):active{transform:scale(.985)}
 }
 #wnProfileHelp .wn-sub-option:active,.wn-compose :is(a,button):active{filter:brightness(1.2)}
+
+/* Keep the recovery action in the same row as the item it protects. */
+:root main.wrap #detail :is(#items,#completed) .item.wn-removing > :not(.wn-undo-line){display:none!important}
+#detail .wn-undo-line{display:flex;flex:1 1 100%;align-items:center;justify-content:space-between;gap:12px;min-width:0;flex-wrap:wrap;padding:4px 0}
+#detail .wn-undo-line>div{display:grid;flex:1 1 120px;min-width:0;gap:3px}
+#detail .wn-undo-line strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:1rem}
+#detail .wn-undo-line span{font-size:.94rem;line-height:1.4;color:#d3c8e6;font-variant-numeric:tabular-nums}
+@media(forced-colors:none){
+:root[data-wn-theme][data-wn-r-finish] main.wrap #detail :is(#items,#completed) .item .wn-item-actions button.iconbtn[data-remove]{
+  border-color:#9d6379!important;background:#321e2c!important}
+#detail .wn-item-actions .iconbtn[data-remove] svg{background:none!important;color:#ffb3c7!important}
+#detail .wn-item-actions .iconbtn[data-remove] svg>*{visibility:visible}
+}
+:root[data-wn-theme] main.wrap #detail :is(#items,#completed) .item button.wn-undo-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;min-width:100px;width:auto!important;
+  padding:10px 13px!important;border-radius:15px!important;font-size:1rem;font-weight:700;
+  background:#88f6f0!important;color:#072127!important;border:1px solid #bafffc!important;
+  box-shadow:0 0 13px #4af3ff2b!important}
+#detail .wn-undo-button::before{content:"";width:20px;height:20px;flex:none;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3'/%3E%3C/svg%3E") center/contain no-repeat}
+#detail .wn-undo-button:focus-visible{outline:2px solid white;outline-offset:3px}
+#detail .wn-undo-button:active{transform:scale(.97)}
+#wnRDashboard .wn-r-live-dot[hidden]{display:none!important}
+#notificationDialog#notificationDialog#notificationDialog .wn-sent-filter{
+  display:flex;gap:4px;padding:4px;margin:4px 0 8px;border:1px solid #564869;border-radius:17px;background:#140f1d}
+#notificationDialog#notificationDialog#notificationDialog .wn-sent-filter button{
+  min-width:0!important;min-height:44px;flex:1;white-space:normal;overflow-wrap:anywhere;font-size:1rem;
+  background:transparent!important;color:#e5dbf5!important;border:none!important;box-shadow:none!important;
+  padding:8px!important;border-radius:13px!important}
+#notificationDialog#notificationDialog#notificationDialog .wn-sent-filter button[aria-pressed=true]{
+  background:#433354!important;color:#fff!important}
+#notificationDialog#notificationDialog#notificationDialog .wn-sent .notification-actions{margin-inline-start:0!important}
+#notificationDialog#notificationDialog#notificationDialog .wn-sent .notification-actions button{min-height:44px}
+#notificationDialog#notificationDialog#notificationDialog .wn-sent button.wn-cancel-send{color:#f3c9d8!important}
+#notificationDialog .wn-sent>strong{color:#d7bfef;font-size:.96rem}
+#notificationDialog .wn-sent .wu-link span{display:block;line-height:1.38;overflow-wrap:anywhere;margin-block:4px}
+#notificationDialog .wn-sent .wn-sent-summary{font-size:1rem;font-weight:500}
+#notificationDialog .wn-sent .wn-sent-reply{color:#f1e7ff;font-weight:500}
+#notificationDialog .wn-sent .wn-sent-state{color:#c5bccf;font-size:.92rem;font-weight:400}
+#wnRDashboard .wn-resume[hidden]{display:none!important}
+#wnRDashboard .wn-resume{
+  display:flex;align-items:center;justify-self:start;gap:1px;min-width:0;width:236px;max-width:100%;padding:3px 4px 3px 10px;
+  border:1px solid #498e9f;border-radius:18px;background:linear-gradient(112deg,#0c282f,#171929 77%);
+  box-shadow:inset 0 1px 1px #b9ffff19,0 0 14px #36e2ff12;
+  margin-block-end:5px;box-sizing:border-box
+}
+:root[data-wn-theme] main.wrap #wnRDashboard .wn-resume button{
+  min-height:44px;border:0!important;background:transparent!important;color:#f6faff!important;
+  box-shadow:none!important;padding:4px!important;border-radius:14px!important
+}
+#wnRDashboard .wn-resume .wn-resume-open{
+  flex:1 1 0;min-width:0;display:flex;align-items:center;text-align:start;gap:11px
+}
+#wnRDashboard .wn-resume-open::before{
+  content:"";display:block;flex:0 0 9px;height:9px;border-radius:50%;background:#77fff8;
+  box-shadow:0 0 0 3px #22dcc416,0 0 7px 1px #11f5eead,0 0 16px 3px #11ceea55
+}
+#wnRDashboard .wn-resume-text{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:1px;line-height:1.24}
+#wnRDashboard .wn-resume-text span{color:#7af6f4;font-size:.88rem;font-weight:600}
+#wnRDashboard .wn-resume-text strong{font-size:1rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wnRDashboard .wn-resume .wn-resume-close{
+  flex:0 0 44px;width:44px!important;font:400 1.4rem/1 system-ui,sans-serif;display:grid;place-items:center
+}
+#wnRDashboard .wn-resume button:focus-visible{outline:2px solid #80fffa;outline-offset:1px}
+#wnRDashboard .wn-resume button:active{opacity:.65}
 </style>
 </body>
 </html>
