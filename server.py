@@ -2070,7 +2070,9 @@ def qa_api(handler, action):
                     WHERE ((%(direction)s='received' AND r.recipient_id=%(actor)s) OR (%(direction)s='sent' AND a.sender_id=%(actor)s))
                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=a.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=a.sender_id))
                     AND (%(rid)s::uuid IS NULL OR r.id=%(rid)s::uuid)
-                    ORDER BY a.created_at DESC,a.id DESC,r.id LIMIT 51 OFFSET %(offset)s''',{'direction':direction,'actor':actor,'offset':offset,'rid':rid}).fetchall()
+                    AND (NOT %(waiting)s OR (a.status='open' AND a.expires_at>now() AND r.status='pending'))
+                    ORDER BY a.created_at DESC,a.id DESC,r.id LIMIT 51 OFFSET %(offset)s''',{'direction':direction,'actor':actor,'offset':offset,'rid':rid,
+                        'waiting':direction=='sent' and data.get('waitingOnly') is True}).fetchall()
                 items=[]; circles={}
                 for r in rows[:50]:
                     if r['shared_circle_id']:
@@ -5412,6 +5414,14 @@ class Handler(SimpleHTTPRequestHandler):
                             ),
                             None
                         )
+
+                        # Compare under the list lock, before deleting a row or its photo.
+                        if 'removeGuard' in data:
+                            guard = data['removeGuard']
+                            if (not removed_item or not isinstance(guard, dict)
+                                    or guard.get('item') != removed_item
+                                    or guard.get('trip') != (shop or {}).get('id')):
+                                return self.reply(409, {'error': 'Item changed'})
 
                         if removed_item:
                             removed_photo = removed_item.get('photo')
