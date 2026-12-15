@@ -33,6 +33,32 @@ DB_POOL = None
 # Stage 2: optional shared template metadata, stored in existing list JSON.
 WN_TEMPLATES = {'groceries': {'title': ['Groceries', 'Compras'], 'art': 'market', 'category': ['Category', 'Categoría'], 'groups': [['Produce', 'Frutas y verduras'], ['Dairy', 'Lácteos'], ['Pantry', 'Despensa']], 'items': [['Fruit', 'Fruta', 0], ['Milk', 'Leche', 1], ['Rice', 'Arroz', 2]]}, 'dinner': {'title': ['Dinner', 'Cena'], 'art': 'dinner', 'category': ['Category', 'Categoría'], 'groups': [['Ingredients', 'Ingredientes'], ['Drinks', 'Bebidas'], ['Dessert', 'Postre']], 'items': [['Main ingredients', 'Ingredientes principales', 0], ['Drinks', 'Bebidas', 1], ['Dessert', 'Postre', 2]]}, 'gifts': {'title': ['Gifts', 'Regalos'], 'art': 'gift', 'category': ['Recipient', 'Destinatario'], 'groups': [], 'items': [['Gift ideas', 'Ideas de regalos', -1]], 'amount': True}, 'travel': {'title': ['Travel', 'Viajes'], 'art': 'getaway', 'category': ['Category', 'Categoría'], 'groups': [['Packing', 'Equipaje'], ['Reservations', 'Reservas'], ['Before leaving', 'Antes de salir']], 'items': [['Phone charger', 'Cargador de teléfono', 0], ['Toiletries', 'Artículos de aseo', 0], ['Confirm reservations', 'Confirmar reservas', 1]], 'date': True}, 'projects': {'title': ['Projects', 'Proyectos'], 'art': 'projects', 'category': ['Category', 'Categoría'], 'groups': [['Materials', 'Materiales'], ['Supplies', 'Suministros'], ['Tasks', 'Tareas']], 'items': [['Materials needed', 'Materiales necesarios', 0], ['Tools needed', 'Herramientas necesarias', 1], ['Prepare work area', 'Preparar el área de trabajo', 2]]}, 'bills': {'title': ['Bills', 'Facturas'], 'art': 'notes', 'items': [['Rent', 'Alquiler', -1], ['Electricity', 'Electricidad', -1], ['Internet', 'Internet', -1]], 'amount': True, 'date': True}, 'celebrations': {'title': ['Celebrations', 'Celebraciones'], 'art': 'groups/celebrations', 'category': ['Category', 'Categoría'], 'groups': [['Guests', 'Invitados'], ['Food', 'Comida'], ['Decorations', 'Decoraciones']], 'items': [['Send invitations', 'Enviar invitaciones', 0], ['Plan food', 'Planear la comida', 1], ['Decorations', 'Decoraciones', 2]]}, 'pets': {'title': ['Pets', 'Mascotas'], 'art': 'personal/paw-print', 'category': ['Category', 'Categoría'], 'groups': [['Supplies', 'Suministros'], ['Care', 'Cuidados']], 'items': [['Pet food', 'Comida para mascotas', 0], ['Treats', 'Premios', 0], ['Care appointment', 'Cita de cuidado', 1]], 'date': True}}
 
+def wn_edit_values(item):
+    return {
+        'name': item['name'], 'qty': item.get('qty') or '',
+        'category': item.get('category') or '', 'amountCents': item.get('amountCents'),
+        'dueDate': item.get('dueDate') or '',
+    }
+
+
+def wn_merge_edit(item, original, draft):
+    # The caller holds the list lock. Never partially apply a disputed edit.
+    current = wn_edit_values(item)
+    if (not isinstance(original, dict) or original.keys() != current.keys()
+            or not all(isinstance(original[k], str) for k in ('name', 'qty', 'category', 'dueDate'))
+            or (original['amountCents'] is not None and type(original['amountCents']) is not int)):
+        raise ValueError('Invalid original item')
+    conflicts = {}
+    for key, value in wn_edit_values(draft).items():
+        if value == original[key] or value == current[key]:
+            continue
+        if current[key] != original[key]:
+            conflicts[key] = current[key]
+        else:
+            current[key] = value
+    return current, conflicts
+
+
 def wn_template_fields(kind, data):
     spec = WN_TEMPLATES.get(kind, {})
     out = {}
@@ -5358,6 +5384,8 @@ class Handler(SimpleHTTPRequestHandler):
                         item = next((x for x in items if x['id'] == data.get('itemId')), None)
                         if item is None:
                             return self.reply(404, {'error': 'Item not found'})
+                        if 'editGuard' not in data:
+                            return self.reply(409, {'error': 'Refresh WutNeed before editing this item.'})
                         name, qty = data.get('name'), data.get('qty', '')
                         if not isinstance(name, str) or not name.strip() or len(name) > 100 or not isinstance(qty, str) or len(qty) > 20:
                             return self.reply(400, {'error': 'Invalid item name or quantity'})
@@ -5365,7 +5393,15 @@ class Handler(SimpleHTTPRequestHandler):
                             fields = wn_template_fields(kind, data)
                         except ValueError:
                             return self.reply(400, {'error': 'Invalid item details'})
-                        item.update(name=name.strip(), qty=qty.strip())
+                        try:
+                            merged, conflicts = wn_merge_edit(item, data['editGuard'],
+                                dict(name=name.strip(), qty=qty.strip(), **fields))
+                            if conflicts:
+                                return self.reply(409, {'error': 'Item changed', 'conflicts': conflicts})
+                            fields = wn_template_fields(kind, merged)
+                        except ValueError:
+                            return self.reply(400, {'error': 'Invalid item details'})
+                        item.update(name=merged['name'], qty=merged['qty'])
                         for field in ('category', 'amountCents', 'dueDate'):
                             item.pop(field, None)
                         item.update(fields)

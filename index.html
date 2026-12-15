@@ -4375,7 +4375,11 @@ async function api(path,data){
       body:JSON.stringify(data),cache:'no-store',signal:controller?.signal});
     const j=await r.json();
     if(epoch!==wnManagedEpoch)throw Error('Account changed');
-    if(!r.ok)throw Error(j.error||'Connection failed');
+    if(!r.ok){
+      const error=Error(j.error||'Connection failed');
+      if(r.status===409&&data.action==='editTemplateItem')error.conflicts=j.conflicts;
+      throw error;
+    }
     return j;
   }finally{clearTimeout(timeout);}
 }
@@ -5056,9 +5060,77 @@ function wnReadDetails(){
   return out;
 }
 let wnEditTarget=null;
+// Compare only the fields the editor replaces. Photos and checkmarks are independent.
+function wnEditSnapshot(i){
+  return {name:i.name,qty:i.qty??'',category:i.category??'',amountCents:i.amountCents??null,dueDate:i.dueDate??''};
+}
+const wnFieldInputs={name:'wnEditName',qty:'wnEditQty',category:'wnEditCategory',amountCents:'wnEditAmount',dueDate:'wnEditDate'};
+const wnChoices=document.createElement('div');
+wnChoices.id='wnEditChoices';
+$('wnEditStatus').after(wnChoices);
+function wnCurrentEditor(target){
+  return !!target&&target===wnEditTarget&&target.epoch===wnManagedEpoch&&target.list===current&&$('wnEditDialog').open;
+}
+function wnLockFields(lock){
+  for(const id of Object.values(wnFieldInputs))$(id).readOnly=lock;
+}
+function wnEditConflict(target,values){
+  if(!wnCurrentEditor(target))return;
+  const entries=Object.entries(values||{}).filter(([key])=>Object.hasOwn(wnFieldInputs,key));
+  target.conflict=true;
+  $('wnEditSave').disabled=true;
+  wnChoices.replaceChildren();
+  if(!entries.length){
+    $('wnEditStatus').textContent=wnLang('This item was removed. Your changes were not saved.','Se eliminó este artículo. No se guardaron tus cambios.');
+    $('wnEditStatus').scrollIntoView({block:'nearest'});return;
+  }
+  wnLockFields(true);
+  const names={name:wnLang('name','nombre'),qty:wnLang('quantity','cantidad'),category:wnLang('category','categoría'),amountCents:wnLang('amount','importe'),dueDate:wnLang('due date','fecha de vencimiento')};
+  function next(){
+    const [key,latest]=entries.shift();
+    const input=$(wnFieldInputs[key]);
+    const mine=input.value.trim();
+    const other=key==='amountCents'&&latest!=null?(latest/100).toFixed(2):String(latest??'');
+    const format=v=>v===''?wnLang('Blank','En blanco'):key==='amountCents'?budgetMoney(Math.round(Number(v.replace(',','.'))*100)):v;
+    $('wnEditStatus').textContent=wnLang('You both changed the '+names[key]+'. Which should we keep?','Ambos cambiaron este dato ('+names[key]+'). ¿Cuál quieres conservar?');
+    wnChoices.replaceChildren();
+    for(const useMine of [true,false]){
+      const button=document.createElement('button');
+      button.type='button';button.className='outline';
+      button.dataset.keep=useMine?'mine':'list';
+      const caption=document.createElement('span'),value=document.createElement('strong');
+      caption.textContent=useMine?wnLang('Mine','Mi cambio'):wnLang('On the list','En la lista');
+      value.textContent=format(useMine?mine:other);
+      button.append(caption,value);
+      button.onclick=()=>{
+        if(!wnCurrentEditor(target)||!button.isConnected||busy)return;
+        target.original[key]=latest;
+        if(!useMine)input.value=other;
+        wnChoices.replaceChildren();
+        if(entries.length){next();return;}
+        target.conflict=false;wnLockFields(false);
+        $('wnEditStatus').textContent='';
+        $('wnEditSave').disabled=false;
+        $('wnEditForm').requestSubmit();
+      };
+      wnChoices.append(button);
+    }
+    const note=document.createElement('small');
+    note.textContent=entries.length?wnLang('Choose to continue.','Elige para continuar.'):wnLang('Choose a value to save your edit.','Elige un valor para guardar los cambios.');
+    wnChoices.append(note);
+    wnChoices.querySelector('button').focus({preventScroll:true});
+    wnChoices.scrollIntoView({block:'nearest'});
+  }
+  next();
+}
+$('wnEditDialog').addEventListener('close',()=>{
+  if($('wnEditDialog').open)return;
+  wnEditTarget=null;$('wnEditForm').reset();$('wnEditStatus').textContent='';wnChoices.replaceChildren();wnLockFields(false);
+});
 function wnOpenDetails(item=null){
   const spec=wnSpec();if(!spec||busy)return;
-  wnEditTarget={list:current,id:item?.id||null,basis:item&&priceMemoryKey(item),epoch:wnManagedEpoch};
+  wnChoices.replaceChildren();wnLockFields(false);$('wnEditSave').disabled=false;
+  wnEditTarget={list:current,id:item?.id||null,original:item&&wnEditSnapshot(item),basis:item&&priceMemoryKey(item),epoch:wnManagedEpoch};
   $('wnEditTitle').textContent=item?wnLang('Edit item','Editar elemento'):wnKind()==='bills'?wnLang('Add bill','Añadir factura'):wnLang('Add item','Añadir elemento');
   $('wnEditNameLabel').textContent=wnKind()==='bills'?wnLang('Bill name','Nombre de factura'):wnLang('Name','Nombre');
   $('wnEditName').value=item?.name||'';$('wnEditQty').value=item?.qty||'';$('wnEditQtyLabel').textContent=wnLang('Quantity (optional)','Cantidad (opcional)');$('wnEditQtyWrap').hidden=wnKind()==='bills';
@@ -5066,36 +5138,37 @@ function wnOpenDetails(item=null){
   $('wnEditCategories').replaceChildren(...(spec.groups||[]).map(g=>{const o=document.createElement('option');o.value=wnTemplateText(g);return o;}));
   $('wnEditAmountWrap').hidden=!spec.amount;$('wnEditAmountLabel').textContent=wnLang('Amount (USD, optional)','Importe (USD, opcional)');$('wnEditAmount').value=Number.isInteger(item?.amountCents)?(item.amountCents/100).toFixed(2):'';
   $('wnEditDateWrap').hidden=!spec.date;$('wnEditDateLabel').textContent=wnLang('Due date (optional)','Fecha límite (opcional)');$('wnEditDate').value=item?.dueDate||'';
-  $('wnEditSave').textContent=wnLang('Save','Guardar');$('wnEditCancel').textContent=wnLang('Cancel','Cancelar');$('wnEditStatus').textContent='';$('wnEditDialog').showModal();
+  $('wnEditSave').textContent=wnLang('Save','Guardar');$('wnEditCancel').textContent=wnLang('Cancel','Cancelar');$('wnEditStatus').textContent='';if(!$('wnEditDialog').open)$('wnEditDialog').showModal();
 }
 $('wnEditCancel').onclick=()=>$('wnEditDialog').close();
 $('wnEditForm').onsubmit=async e=>{
-  e.preventDefault();if(!wnEditTarget||current!==wnEditTarget.list||busy)return;
+  e.preventDefault();if(!wnCurrentEditor(wnEditTarget)||wnEditTarget.conflict||busy||$('wnEditSave').disabled)return;
   const name=$('wnEditName').value.trim();if(!name)return;
   let details;try{details=wnReadDetails();}catch(err){$('wnEditStatus').textContent=err.message;return;}
   const target=wnEditTarget,qty=wnKind()==='bills'?'':$('wnEditQty').value.trim();$('wnEditSave').disabled=true;
   try{
     const item=getList()?.items.find(i=>i.id===target.id);
-    if(target.id&&(!item||priceMemoryKey(item)!==target.basis)){
-      $('wnEditStatus').textContent=wnLang('Item changed. Reopen the editor.','El artículo cambió. Vuelve a abrirlo.');return;
-    }
+    if(target.id&&!item){wnEditConflict(target,null);return;}
     const price=item&&wnKind()!=='bills'?resolvedItemPrice(item).cents:null;
     let choice;
-    if(validBudgetPrice(price)&&target.basis!==priceMemoryKey({name,qty})){
+    if(validBudgetPrice(price)&&target.basis!==priceMemoryKey({name,qty})&&target.basis===priceMemoryKey(item)){
       choice=await wnChangePrice(item,name,qty,price);
       if(choice===undefined)return;
     }
-    if(current!==target.list||wnManagedEpoch!==target.epoch||!$('wnEditDialog').open)return;
-    if(await act(target.id?'editTemplateItem':'add',{name,qty,...details,...(target.id?{itemId:target.id}:{})})){
+    if(!wnCurrentEditor(target))return;
+    wnLockFields(true);
+    if(await act(target.id?'editTemplateItem':'add',{name,qty,...details,...(target.id?{itemId:target.id,editGuard:target.original}:{})})){
       if(current!==target.list||wnManagedEpoch!==target.epoch)return;
       const latest=getList()?.items.find(i=>i.id===target.id);
-      if(choice!==undefined&&latest&&!wnSaveLine(latest,choice)){
+      if(choice!==undefined&&latest&&priceMemoryKey(latest)!==priceMemoryKey({name,qty})){
+        toast(wnLang('Details changed. Check the price.','Cambiaron los datos. Revisa el precio.'));
+      }else if(choice!==undefined&&latest&&!wnSaveLine(latest,choice)){
         delete budgetForList().prices[target.id];render();
         toast(wnLang('Item changed. Price could not be saved.','El artículo cambió. No se guardó el precio.'));
       }
       $('wnEditDialog').close();
-    }else $('wnEditStatus').textContent=wnLang('Not saved. Try again.','No se guardó. Inténtalo de nuevo.');
-  }finally{$('wnEditSave').disabled=false;}
+    }else if(wnCurrentEditor(target)&&!target.conflict)$('wnEditStatus').textContent=wnLang('Save not confirmed. Check the list before retrying.','Guardado sin confirmar. Revisa la lista antes de reintentar.');
+  }finally{if(wnEditTarget===target){$('wnEditSave').disabled=!!target.conflict;if(!target.conflict)wnLockFields(false);}}
 };
 $('wnBillFilters').addEventListener('click',event=>{
   const button=event.target.closest('button[data-view]');
@@ -5192,6 +5265,10 @@ senderEndpoint:endpoint,
       return false;
     }
 
+    if(action==='editTemplateItem'&&(e.message==='Item changed'||e.message==='Item not found')){
+      if(wnEditTarget?.original===extra.editGuard)wnEditConflict(wnEditTarget,e.conflicts);
+      verify=true;return false;
+    }
     toast(extra.removeGuard
       ?e.message==='Item changed'
         ?wnLang('The list changed. Removal canceled.','La lista cambió. Se canceló la eliminación.')
@@ -17066,6 +17143,18 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
   :root[data-wn-easy] #createDialog .wn-r-list-suggestions .wn-r-card img{width:41px!important;height:41px!important;flex-basis:41px!important}
   :root[data-wn-easy] #createDialog .wn-r-list-suggestions .wn-r-card{padding:10px!important;gap:9px!important}
 }
+</style>
+<style>
+#wnEditDialog #wnEditChoices:empty{display:none}
+#wnEditDialog #wnEditChoices{display:grid;gap:10px}
+#wnEditDialog #wnEditChoices button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 15px;min-height:56px;background:linear-gradient(115deg,#332445,#1e1826)!important;color:#fff!important;border:1px solid #ae8bd9!important;border-radius:16px}
+#wnEditDialog #wnEditChoices button span{flex:none;color:#dfcafa}
+#wnEditDialog #wnEditChoices strong{overflow-wrap:anywhere;text-align:end;font-size:1.1rem}
+#wnEditDialog #wnEditChoices small{font-size:.94rem;color:#ede4fc}
+#wnEditDialog #wnEditChoices button:focus-visible{outline:2px solid white;outline-offset:2px}
+#wnEditDialog #wnEditChoices button:active{filter:brightness(1.4)}
+#wnEditDialog:has(#wnEditChoices button) #wnEditSave{display:none!important}
+#wnEditDialog:has(#wnEditChoices button) #wnEditStatus{font-weight:600;color:#fff}
 </style>
 </body>
 </html>
