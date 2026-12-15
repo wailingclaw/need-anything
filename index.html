@@ -17214,5 +17214,49 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
 #wnEditDialog:has(#wnEditChoices button) #wnEditSave{display:none!important}
 #wnEditDialog:has(#wnEditChoices button) #wnEditStatus{font-weight:600;color:#fff}
 </style>
+<style id="wnMobileFit">
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards{
+ --art-space:clamp(110px,41%,220px);padding-inline-end:var(--art-space);grid-template-columns:minmax(0,1fr)
+}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards img.wn-founder-companion{
+ width:calc(var(--art-space) + 14px)!important;max-width:none!important;height:auto!important;max-height:100%!important;object-fit:contain;
+ inset-inline-end:-14px!important;top:50%!important;bottom:auto!important;transform:translateY(-50%)!important
+}
+:root:not([data-wn-easy]) #wnRDashboard .wn-r-card .wn-r-copy{min-width:0}
+:root:not([data-wn-easy]) #wnRDashboard .wn-r-card .wn-r-copy strong{white-space:normal!important;overflow-wrap:anywhere}
+:root:not([data-wn-easy]) #detail .item .wn-check-hit{display:flex;align-items:center;justify-content:center;flex:0 0 46px;min-height:46px;margin:0;cursor:pointer}
+:root:not([data-wn-easy]) #detail .item .wn-check-hit input[data-check]{width:29px;height:29px;margin:0;cursor:inherit}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards:not(.eclipse-selected) img.wn-founder-companion{width:calc(var(--art-space) + 29px)!important;inset-inline-end:var(--art-space)!important;object-position:left center;transform:translate(84%,-53%)!important}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards::after{bottom:max(-10px,calc(50% - min(31.7vw,165px) - 19px));width:var(--art-space);height:22px;inset-inline-end:5%}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards:not(.eclipse-selected)::after{bottom:max(0px,calc(50% - min(29.5vw,155px) - 18px))}
+@media(max-width:600px){
+ :root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards>.wn-r-card{min-height:clamp(66px,10svh,86px)!important;height:auto!important;padding:9px!important;gap:7px!important}
+ :root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards>.wn-r-card img{width:clamp(34px,10vw,49px)!important;height:clamp(34px,10vw,49px)!important}
+ :root:not([data-wn-easy]) main.wrap:has(#detail:not(.hide)){padding-top:max(12px,env(safe-area-inset-top))!important}
+ :root:not([data-wn-easy]) main.wrap:has(#detail:not(.hide)) #appBrand{justify-content:flex-end;margin-bottom:0!important}
+ :root:not([data-wn-easy]) main:not(:has(#wnNetwork:not([hidden]))) #detail:not(.hide) #back{display:flex;align-items:center;width:fit-content;max-width:calc(100% - 122px);min-height:46px;margin-top:-48px!important;position:relative;z-index:2}
+ :root:not([data-wn-easy]) #detail>.top{margin-top:4px!important}
+ :root:not([data-wn-easy]) #detail #wnListTools{margin:4px 0 0!important}
+ :root:not([data-wn-easy]) #detail #wnListTools::after{max-width:36%;max-height:85px;bottom:-3px}
+ :root:not([data-wn-easy]) #detail>.actions{margin-top:6px!important;gap:7px}
+ :root:not([data-wn-easy]) #detail #addForm{margin-top:8px!important}
+ :root:not([data-wn-easy]) #detail>.history{margin-top:9px!important}
+ :root:not([data-wn-easy]) #detail #items{margin-top:4px;padding-block:3px}
+}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards:not(.eclipse-selected)::after{bottom:max(0px,calc(50% - min(29.5vw,155px) - 18px))}
+@media(max-width:600px){
+ :root[data-wn-easy] main.wrap:has(#detail:not(.hide)){padding-top:max(12px,env(safe-area-inset-top))!important}
+ :root[data-wn-easy] main.wrap:has(#detail:not(.hide)) #appBrand{margin-bottom:0!important}
+ :root[data-wn-easy] main:not(:has(#wnNetwork:not([hidden]))) #detail:not(.hide) #back{display:flex;align-items:center;width:fit-content;max-width:calc(100% - 132px);position:relative;z-index:2;margin-top:-52px!important}
+ :root[data-wn-easy] #detail>.top{margin-top:6px!important}
+ :root[data-wn-easy] #detail #wnListTools{margin:7px 0!important}
+ :root[data-wn-easy] #detail>.history{margin-top:9px!important}
+ :root[data-wn-easy] #detail #addForm{margin-top:8px!important}
+}
+@media(max-width:360px){
+ :root:not([data-wn-easy])[lang^=es] main.wrap.wn-r-signed>#mainNavigation.main-navigation{grid-template-columns:1fr 1fr 1.16fr 1fr 1.19fr!important}
+ :root:not([data-wn-easy])[lang^=es] main.wrap.wn-r-signed>#mainNavigation.main-navigation>button.wn-r-nav-art#wnRPeopleNav{padding-inline:0!important;letter-spacing:-.02em}
+}
+</style>
 </body>
 </html>
