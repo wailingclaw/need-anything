@@ -2624,7 +2624,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=easy1"></script>
+<script defer src="/assets/wutsnew.js?v=pickup2"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
 .wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
 .wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
@@ -11779,6 +11779,44 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     if(currentPickup && (currentPickup.list!==current ||
         !lists[current]?.items.some(i=>i.id===currentPickup.item&&i.done)))window.wnClearPickup();
   };
+  function pickupSendButton(x,r,valid,finish){
+    const key=pickupKey(x),owner=activeIdentity.id,epoch=wnManagedEpoch;
+    const who=x.actor?.username||r.who;
+    const body=wnLang('Picked up ✓','Recogido ✓');
+    const label=wnLang('Send “'+body+'” to @','Enviar «'+body+'» a @')+who;
+    const button=wnButton(label,async()=>{
+      if(activeIdentity?.id!==owner||epoch!==wnManagedEpoch||!valid()||pickupJobs.has(key))return;
+      const link=pickupLink(x);
+      if(!link?.done||link.shared||link.item!==r.item||link.list!==r.list||
+         !(Date.parse(x.expiresAt||link.until)>Date.now())){
+        button.disabled=true;
+        button.textContent=link?.shared?wnLang('Already sent','Ya se envió'):wnLang('Update unavailable','Aviso no disponible');return;
+      }
+      const clientId=link.clientId||crypto.randomUUID();
+      pickupJobs.add(key);button.disabled=true;
+      rememberPickup(x,{...link,clientId});
+      button.textContent=wnLang('Sending…','Enviando…');
+      try{
+        const result=await identityRequest('quick-ask/thread',{recipientId:x.quickAskRecipientId,body,clientId});
+        if(activeIdentity?.id!==owner||epoch!==wnManagedEpoch)return;
+        if(!Array.isArray(result?.messages))throw Error('Unconfirmed');
+        rememberPickup(x,{...link,clientId,shared:true});
+        if(valid()){
+          button.textContent=wnLang('Sent to @','Enviado a @')+who+' ✓';
+          finish();
+        }
+      }catch(err){
+        if(!valid())return;
+        if([401,403,404,409].includes(err.status))button.textContent=wnLang('Conversation closed','Conversación cerrada');
+        else{
+          button.disabled=false;
+          button.textContent=wnLang('Not confirmed · Retry “','Sin confirmar · Reintentar «')+body+wnLang('” to @','» a @')+who;
+        }
+      }finally{pickupJobs.delete(key);}
+    },'primary');
+    button.classList.add('wn-send-pickup');
+    return button;
+  }
   window.wnShowPickup=(list,item)=>{
     const owner=activeIdentity?.id,epoch=wnManagedEpoch;
     const row=lists[list]?.items.find(i=>i.id===item&&i.done);
@@ -11800,36 +11838,11 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     const heading=wnEl('strong',wnLang('Picked up · ','Recogido · ')+row.name);
     pickupBar.append(heading,close);
     for(const [x,r] of matches){
-      const key=pickupKey(x);
-      const valid=()=>activeIdentity?.id===owner && epoch===wnManagedEpoch &&
-          current===list && currentPickup?.list===list && currentPickup.item===item;
-      const button=wnButton(wnLang('Tell @'+r.who+' it’s picked up','Avisar a @'+r.who+' que ya lo recogí'),async()=>{
-        if(!valid()||pickupJobs.has(key))return;
-        const currentLink=pickupLink(x);
-        if(!currentLink?.done||currentLink.shared||currentLink.item!==item||currentLink.list!==list||
-           !(Date.parse(currentLink.until)>Date.now())){
-          button.disabled=true;button.textContent=wnLang('Reply no longer available','Respuesta no disponible');return;
-        }
-        const body=wnLang('Picked up ✓','Recogido ✓');
-        if(!confirm(wnLang('Send to @','Enviar a @')+r.who+' · '+body+'?'))return;
-        pickupJobs.add(key);button.disabled=true;
-        const clientId=currentLink.clientId||crypto.randomUUID();
-        rememberPickup(x,{...currentLink,clientId});
-        button.textContent=wnLang('Sending…','Enviando…');
-        try{
-          await identityRequest('quick-ask/thread',{recipientId:x.quickAskRecipientId,body,clientId});
-          if(activeIdentity?.id!==owner||epoch!==wnManagedEpoch)return;
-          rememberPickup(x,{...currentLink,clientId,shared:true});
-          if(valid())button.textContent=wnLang('Sent to @','Enviado a @')+r.who+' ✓';
-        }catch(err){
-          if(!valid())return;
-          if([403,404,409].includes(err.status))button.textContent=wnLang('Conversation closed','Conversación cerrada');
-          else{
-            button.disabled=false;
-            button.textContent=wnLang('Send unconfirmed · Retry @','Sin confirmar · Reintentar @')+r.who;
-          }
-        }finally{pickupJobs.delete(key);}
-      },'primary');
+      const panel=currentPickup;
+      const valid=()=>activeIdentity?.id===owner&&epoch===wnManagedEpoch&&current===list&&currentPickup===panel;
+      const button=pickupSendButton(x,r,valid,()=>{
+        if(matches.length===1)setTimeout(()=>{if(valid())window.wnClearPickup()},4500);
+      });
       pickupBar.append(button);
     }
     pickupBar.hidden=false;
@@ -11877,18 +11890,19 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     const dest=wnEl('label',wnLang('Shopping list','Lista de compras'));dest.append(target);
     const choices=state.links.filter(l=>l.managed&&lists[l.id]&&['','groceries','dinner'].includes(lists[l.id].template||''));
     for(const link of choices)target.add(new Option(lists[link.id].name,link.id,false,link.id===current));
-    const save=wnButton(wnLang('Add item','Añadir artículo'),null,'primary');save.type='submit';
+    const go=wnButton(wnLang('Add & open list','Añadir y abrir lista'),null,'primary');go.type='submit';go.id='wnPickupGo';
+    const save=wnButton(wnLang('Add & stay here','Añadir y seguir aquí'));save.type='submit';
     const cancel=wnButton(wnLang('Cancel','Cancelar'),()=>d.close());
     const status=wnEl('p');status.setAttribute('role','status');
     function validate(){
       const v=input.value.trim();
       status.textContent=!choices.length?wnLang('Open or create a grocery list in My Lists first.','Abre o crea una lista de compras en Mis listas.'):
         v.length>100?wnLang('Shorten this to 100 characters.','Usa un máximo de 100 caracteres.'):'';
-      save.disabled=!v||!!status.textContent;
+      go.disabled=save.disabled=!v||!!status.textContent;
     }
     input.oninput=validate;validate();
-    form.append(label,dest,wnEl('small',wnLang('Everyone on this list will see the item. Edit out any private details.','Todos en la lista verán el artículo. Quita los detalles privados.')),status,save,cancel);
-    d.append(form);d.showModal();input.focus();
+    form.append(label,dest,wnEl('small',wnLang('Everyone on this list will see the item. Edit out any private details.','Todos en la lista verán el artículo. Quita los detalles privados.')),status,go,save,cancel);
+    d.append(form);go.autofocus=true;d.showModal();if(go.disabled)input.focus();
     d.oncancel=e=>{if(cancel.disabled)e.preventDefault()};
     form.onsubmit=async e=>{
       e.preventDefault();
@@ -11899,7 +11913,8 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       const before=lists[l.id].items;
       const same=before.filter(i=>!i.done&&i.name.trim().toLowerCase()===name.toLowerCase());
       if(same.length&&!confirm(wnLang('Already on the list. Link to that item instead?','Ya está en la lista. ¿Usar ese artículo?')))return;
-      save.disabled=cancel.disabled=input.disabled=target.disabled=busy=true;actionRevision++;
+      const openAfter=e.submitter===go;
+      go.disabled=save.disabled=cancel.disabled=input.disabled=target.disabled=busy=true;actionRevision++;
       try{
         let item=same[0];
         if(!item){
@@ -11912,10 +11927,11 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
         }
         rememberPickup(x,{list:l.id,item:item.id,who:x.actor?.username,until:x.expiresAt,clientId:crypto.randomUUID()});
         d.close();finished();
+        if(openAfter)queueMicrotask(()=>{if(epoch===wnManagedEpoch&&noteDialog.open)openPickup(x)});
       }catch(err){
         if(epoch===wnManagedEpoch)status.textContent=wnLang('Could not confirm. Check your list before trying again.','No se confirmó. Revisa la lista antes de volver a intentarlo.');
       }finally{
-        save.disabled=cancel.disabled=input.disabled=target.disabled=busy=false;actionRevision++;render();
+        go.disabled=save.disabled=cancel.disabled=input.disabled=target.disabled=busy=false;actionRevision++;render();
       }
     };
   }
@@ -11941,7 +11957,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       noteEl('notificationStatus').textContent='';
       window.wuts.render([...events.values()],{request:identityRequest,card:noteCard,valid:()=>noteOpen(g,e),
         lists:()=>state.links.filter(l=>l.managed),
-        addPickup,pickupLink,openPickup,reportContent,rememberPickup,
+        addPickup,pickupLink,openPickup,reportContent,rememberPickup,pickupSendButton,
         translate:(el,body)=>wnTr.message(el,body),
         group:async x=>{
           if(!noteOpen(g,e)||circlesBusy||circlesDialog.open)return;

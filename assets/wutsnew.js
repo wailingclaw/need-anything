@@ -139,23 +139,16 @@ function pickupControls(x,host,inside=false){
  if(record){
    const status=record.done?tr('Picked up','Recogido'):tr('On list','En la lista')
    host.append(btn(status+(record.name?' · '+record.name:'')+' ›',()=>api.openPickup(x),'wu-primary'))
-   if(inside&&record.done&&!record.shared&&active(x)&&x.canSend!==false){
-     const note=btn(tr('Tell them it’s picked up','Avisar que ya lo recogí'),async()=>{
-       if(saving||!api?.valid())return
-       const body=tr('Picked up ✓','Recogido ✓')
-       if(!confirm(tr('Send to @','Enviar a @')+x.actor.username+' · '+body+'?'))return
-       const ctx=api
-       saving=note.disabled=true
-       record.clientId ||= crypto.randomUUID()
-       ctx.rememberPickup(x,{list:record.list,item:record.item,clientId:record.clientId})
-       try{
-         await ctx.request('quick-ask/thread',{recipientId:x.quickAskRecipientId,body,clientId:record.clientId})
-         if(!ctx.valid())return
-         ctx.rememberPickup(x,{list:record.list,item:record.item,shared:true})
-         await loadMessages()
-       }catch(e){if(ctx.valid())statusNode(e.message)}
-       finally{saving=note.disabled=false}
+   if(record.shared){
+     host.append(el('span','wu-checkout',tr('Pickup sent to @','Aviso enviado a @')+x.actor.username+' ✓'))
+   }else if(record.done&&active(x)&&x.canSend!==false&&api.pickupSendButton){
+     const ctx=api
+     const valid=()=>ctx.valid()&&active(x)&&(!inside||thread===x)
+     const note=ctx.pickupSendButton(x,record,()=>valid()&&!saving,()=>{
+       if(thread===x)loadMessages()
+       else if(!thread)draw()
      })
+     note.classList.add('wu-primary')
      host.append(note)
    }
  }else host.append(btn(tr('Add to list','Añadir a la lista'),()=>api.addPickup(x,text,()=>{
