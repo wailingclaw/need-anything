@@ -2010,6 +2010,9 @@ def wn_thread(db, actor, token, data):
         key,body=qa_uuid(data.get('clientId')),qa_text(data['body'],1000)
         sent=db.execute("""INSERT INTO public.wn_thread_messages(pair_id,author,client_id,body)
             VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",(rid,actor,key,body)).fetchone()
+        if not sent and not db.execute("""SELECT 1 FROM public.wn_thread_messages
+            WHERE pair_id=%s AND author=%s AND client_id=%s AND body=%s""",(rid,actor,key,body)).fetchone():
+            return 409, {'error':'Message not confirmed'}
         if sent:
             db.execute("""UPDATE public.identity_notifications n SET read_at=NULL,created_at=clock_timestamp(),dismissed_at=NULL
                 WHERE n.recipient_id=%s AND n.actor_id=%s AND n.quick_ask_recipient_id=%s
@@ -2017,7 +2020,7 @@ def wn_thread(db, actor, token, data):
     db.execute("UPDATE public.wn_thread_messages SET read_at=now() WHERE pair_id=%s AND author=%s AND read_at IS NULL",(rid,peer))
     db.execute("UPDATE public.identity_notifications SET read_at=now() WHERE quick_ask_recipient_id=%s AND recipient_id=%s AND read_at IS NULL",(rid,actor))
     messages=db.execute("SELECT id,body,author=%s AS mine FROM public.wn_thread_messages WHERE pair_id=%s ORDER BY id",(actor,rid)).fetchall()
-    return 200, {'messages':messages,'active':r['active'] and r['status']=='yes','pending':r['active'] and r['status']=='pending' and r['recipient_id']==actor}
+    return 200, {'messages':messages,'confirmedClientId':key if 'body' in data else None,'active':r['active'] and r['status']=='yes','pending':r['active'] and r['status']=='pending' and r['recipient_id']==actor}
 
 
 def wn_submission(owner, action, data):
@@ -2956,7 +2959,14 @@ class Handler(SimpleHTTPRequestHandler):
                                 i.emblem,
                                 i.emblem_color,
                                 i.emblem_collection, i.personal_art,
-                                i.allow_requests
+                                i.allow_requests,
+                                (SELECT CASE WHEN c.status='accepted' THEN 'connected'
+                                         WHEN c.requester_id=i.id THEN 'incoming' ELSE 'outgoing' END
+                                 FROM public.identity_connections c
+                                 WHERE c.status IN ('accepted','pending') AND
+                                 ((c.requester_id=i.id AND c.recipient_id=%s)
+                                   OR (c.recipient_id=i.id AND c.requester_id=%s))
+                                 ORDER BY (c.status='accepted') DESC LIMIT 1) AS relationship
                             FROM public.identities AS i
                             WHERE i.username = %s
                                 AND i.discoverable = TRUE
@@ -2973,7 +2983,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 )
                             """,
                             (
-                                username,
+                                viewer['id'], viewer['id'], username,
                                 viewer['id'],
                                 viewer['id'],
                                 viewer['id']
@@ -2987,6 +2997,7 @@ class Handler(SimpleHTTPRequestHandler):
 
                     return self.reply(200, {
                         'person': public_identity(person),
+                        'relationship':person['relationship'] or 'none',
                         'allowRequests': person['allow_requests']
                     })
 
@@ -4123,13 +4134,28 @@ class Handler(SimpleHTTPRequestHandler):
                             current=find_identity_session(db,raw_token)
                             if current is None or current['id']!=actor:
                                 return self.reply(401, {'error':'Not signed in'})
-                            rows=db.execute("""SELECT c.id AS connection_id,i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art
+                            lid=data.get('listId')
+                            if lid is not None:
+                                key=data.get('key')
+                                if not all(isinstance(v,str) and re.fullmatch(r'[a-zA-Z0-9_-]{32}',v) for v in (lid,key)):
+                                    return self.reply(400,{'error':'Invalid list details'})
+                                row=db.execute("SELECT secret FROM public.lists WHERE id=%s FOR SHARE",(lid,)).fetchone()
+                                managed=wn_managed(db,lid)
+                                if not row or not secrets.compare_digest(row['secret'],key) or (managed and managed['owner_id']!=actor):
+                                    return self.reply(404,{'error':'List unavailable'})
+                            rows=db.execute("""SELECT c.id AS connection_id,i.id,i.username,i.display_name,i.emblem,i.emblem_color,i.emblem_collection, i.personal_art,
+                                CASE WHEN EXISTS (SELECT 1 FROM public.wn_list_access m
+                                    WHERE m.list_id=%s AND m.account_id=i.id) THEN 'member'
+                                WHEN EXISTS (SELECT 1 FROM public.identity_list_invitations v
+                                    WHERE v.list_id=%s AND v.sender_id=%s AND v.recipient_id=i.id
+                                    AND v.connection_id=c.id AND v.status='pending' AND v.expires_at>now()
+                                    AND v.key_hash=%s) THEN 'invited' ELSE 'available' END AS invite_state
                                 FROM public.identity_connections c JOIN public.identities i ON i.id=CASE WHEN c.requester_id=%s THEN c.recipient_id ELSE c.requester_id END
                                 WHERE c.status='accepted' AND (c.requester_id=%s OR c.recipient_id=%s)
                                 AND left(i.username,length(%s))=%s
                                 AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=%s AND b.blocked_id=i.id) OR (b.blocker_id=i.id AND b.blocked_id=%s))
-                                ORDER BY i.username LIMIT 31""",(actor,actor,actor,query,query,actor,actor)).fetchall()
-                            return self.reply(200, {'items':[{'connectionId':str(r['connection_id']),'person':public_identity(r)} for r in rows[:30]],'hasMore':len(rows)>30})
+                                ORDER BY i.username LIMIT 31""",(lid,lid,actor,identity_secret_hash(key) if lid else None,actor,actor,actor,query,query,actor,actor)).fetchall()
+                            return self.reply(200, {'items':[{'connectionId':str(r['connection_id']),'inviteState':r['invite_state'],'person':public_identity(r)} for r in rows[:30]],'hasMore':len(rows)>30})
                         if action=='send':
                             cid=data.get('connectionId'); lid=data.get('listId'); key=data.get('key')
                             if not isinstance(cid,str) or not re.fullmatch(uuid_pattern,cid) or not all(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9_-]{32}',v) for v in (lid,key)):
@@ -4163,6 +4189,13 @@ class Handler(SimpleHTTPRequestHandler):
                         if action=='send':
                             if not secrets.compare_digest(row['secret'],key):
                                 return self.reply(404, {'error':'List unavailable'})
+                            if managed and db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,recipient)).fetchone():
+                                return self.reply(200,{'status':'member'})
+                            existing=db.execute("""SELECT id FROM public.identity_list_invitations
+                                WHERE list_id=%s AND sender_id=%s AND recipient_id=%s AND connection_id=%s
+                                AND status='pending' AND expires_at>now() AND key_hash=%s""",(lid,sender,recipient,connection_id,identity_secret_hash(key))).fetchone()
+                            if existing:
+                                return self.reply(200,{'status':'pending','invitationId':str(existing['id']),'alreadySent':True})
                             # An expired pending invite may be replaced; declined/accepted invitations are not spammed.
                             db.execute("DELETE FROM public.identity_list_invitations WHERE list_id=%s AND sender_id=%s AND recipient_id=%s AND status='pending' AND expires_at<=now()",(lid,sender,recipient))
                             inv=db.execute("""INSERT INTO public.identity_list_invitations(list_id,sender_id,recipient_id,connection_id,key_hash)
