@@ -1959,6 +1959,38 @@ def wn_thread(db, actor, token, data):
     return 200, {'messages':messages,'active':r['active'] and r['status']=='yes','pending':r['active'] and r['status']=='pending' and r['recipient_id']==actor}
 
 
+def wn_submission(owner, action, data):
+    nonce=data.get('submissionId')
+    if nonce is None:
+        return None
+    if not isinstance(nonce,str) or not re.fullmatch('[0-9a-f]{32}',nonce):
+        raise ValueError('Invalid submission')
+    if action=='add':
+        fields=[data.get(k) for k in ('id','name','qty','category','amountCents','dueDate','image')]
+    else:
+        fields=[data.get(k) for k in ('category','message','replyMinutes','circleId')]
+        fields.extend(sorted(data.get(k,[])) for k in ('connectionIds','circleIds'))
+    seed=json.dumps([str(owner),action,nonce,fields],separators=(',',':')).encode()
+    return hashlib.sha256(seed).hexdigest()
+
+def wn_batch_ids(seed):
+    import uuid
+    # At most five groups plus direct recipients. Older clients get fresh IDs.
+    return [str(uuid.UUID(bytes=hashlib.sha256((seed+str(i)).encode()).digest()[:16],version=4)
+                if seed else uuid.uuid4()) for i in range(6)]
+
+def wn_prior_send(db,actor,ids):
+    # Called after the account locks and permission checks, before any notifications.
+    rows=db.execute("""SELECT a.id,a.expires_at,count(r.id) AS n
+        FROM public.identity_quick_asks a LEFT JOIN public.identity_quick_ask_recipients r ON r.ask_id=a.id
+        WHERE a.sender_id=%s AND a.id=ANY(%s::uuid[]) GROUP BY a.id,a.expires_at""",(actor,ids)).fetchall()
+    if not rows:return None
+    found={str(r['id']):r for r in rows}
+    sent=[i for i in ids if i in found]
+    return dict(askId=sent[0],askIds=sent,batchCount=len(sent),recipientCount=sum(r['n'] for r in rows),
+                expiresAt=found[sent[-1]]['expires_at'].isoformat(),alreadySent=True)
+
+
 def qa_api(handler, action):
     if not all(os.environ.get(f,'false').lower()=='true' for f in ('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')):
         return handler.reply(404, {'error':'Not found'})
@@ -1968,7 +2000,7 @@ def qa_api(handler, action):
     if viewer is None:
         return handler.reply(401,{'error':'Not signed in'})
     actor=viewer['id']
-    if action=='thread' and handler.headers.get('X-WutNeed-Account',str(actor))!=str(actor):
+    if action in ('thread','send','send-connected') and handler.headers.get('X-WutNeed-Account',str(actor))!=str(actor):
         return handler.reply(409,{'error':'Account changed. Reopen the conversation.'})
     rate_action = 'send' if action == 'send-connected' else action
     if not persistent_identity_rate_allowed('quick-ask:'+rate_action+':'+str(actor), 10 if rate_action=='send' else 60, 3600 if rate_action=='send' else 60):
@@ -2023,10 +2055,18 @@ def qa_api(handler, action):
                 if {c['id'] for c in targets}!={c['id'] for c in eligible}:
                     return handler.reply(409,{'error':'Recipients changed. Please try again.'})
                 # Bound outstanding requests; expiry is enforced by reads and writes.
+                try:
+                    seed=wn_submission(actor,action,data)
+                except ValueError:
+                    return handler.reply(400,{'error':'Invalid submission'})
+                batch_ids=wn_batch_ids(seed)
+                if seed:
+                    prior=wn_prior_send(db,actor,batch_ids)
+                    if prior:return handler.reply(200,prior)
                 count=db.execute("SELECT count(*) AS n FROM public.identity_quick_asks WHERE sender_id=%s AND status='open' AND expires_at>now()",(actor,)).fetchone()['n']
                 if count>=20: return handler.reply(409,{'error':'Complete or cancel an open Quick Ask first'})
-                ask=db.execute('''INSERT INTO public.identity_quick_asks(sender_id,category,message,target_kind,shared_circle_id)
-                    VALUES(%s,%s,%s,%s,%s) RETURNING id,expires_at''',(actor,category,message,'shared_circle' if circle_id else 'people',circle_id)).fetchone()
+                ask=db.execute('''INSERT INTO public.identity_quick_asks(id,sender_id,category,message,target_kind,shared_circle_id)
+                    VALUES(%s,%s,%s,%s,%s,%s) RETURNING id,expires_at''',(batch_ids[0],actor,category,message,'shared_circle' if circle_id else 'people',circle_id)).fetchone()
                 if minutes is not None:
                     ask=db.execute("UPDATE public.identity_quick_asks SET expires_at=clock_timestamp()+(%s * interval '1 minute') WHERE id=%s RETURNING id,expires_at",(minutes,ask['id'])).fetchone()
                 for c in eligible:
@@ -2063,6 +2103,14 @@ def qa_api(handler, action):
                 latest_scopes,latest_owners,latest_batches=qa_connected_plan(db,actor,ids,circle_ids)
                 if scopes!=latest_scopes or owners!=latest_owners:
                     return handler.reply(409,{'error':'Recipients changed. Please try again.'})
+                try:
+                    seed=wn_submission(actor,action,data)
+                except ValueError:
+                    return handler.reply(400,{'error':'Invalid submission'})
+                batch_ids=wn_batch_ids(seed)
+                if seed:
+                    prior=wn_prior_send(db,actor,batch_ids)
+                    if prior:return handler.reply(200,prior)
                 count=db.execute("SELECT count(*) AS n FROM public.identity_quick_asks WHERE sender_id=%s AND status='open' AND expires_at>now()",(actor,)).fetchone()['n']
                 if count+len(latest_batches)>20:
                     return handler.reply(409,{'error':'Complete or cancel an open request first'})
@@ -2071,8 +2119,8 @@ def qa_api(handler, action):
                 # Every batch and notification commits together or rolls back together.
                 # Existing database constraints, triggers and read/response checks remain in force.
                 for cid,eligible in latest_batches:
-                    ask=db.execute("""INSERT INTO public.identity_quick_asks(sender_id,category,message,target_kind,shared_circle_id)
-                        VALUES(%s,%s,%s,%s,%s) RETURNING id,expires_at""",(actor,category,message,'shared_circle' if cid else 'people',cid)).fetchone()
+                    ask=db.execute("""INSERT INTO public.identity_quick_asks(id,sender_id,category,message,target_kind,shared_circle_id)
+                        VALUES(%s,%s,%s,%s,%s,%s) RETURNING id,expires_at""",(batch_ids[len(ask_ids)],actor,category,message,'shared_circle' if cid else 'people',cid)).fetchone()
                     if minutes is not None:
                         ask=db.execute("UPDATE public.identity_quick_asks SET expires_at=now()+(%s * interval '1 minute') WHERE id=%s RETURNING id,expires_at",(minutes,ask['id'])).fetchone()
                     for c in eligible:
@@ -5322,6 +5370,15 @@ class Handler(SimpleHTTPRequestHandler):
                     wn95_before=json.dumps(obj['items'],sort_keys=True) if action in ('add','check','remove','editTemplateItem') else None
 
                     if action == 'add':
+                        try:
+                            receipt=wn_submission(member_id,'add',data)
+                        except ValueError:
+                            return self.reply(400,{'error':'Invalid submission'})
+                        if receipt:
+                            recent=obj.get('recentAdds',[])
+                            if receipt in recent:
+                                return self.reply(200,{'list':obj,'version':row['updated'],'alreadySaved':True})
+                            obj['recentAdds']=recent[-63:]+[receipt]
                         name = str(
                             data.get('name', '')
                         ).strip()[:100]
