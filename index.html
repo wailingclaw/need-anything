@@ -3810,6 +3810,7 @@ window.wnManagedIdentityChanged=function(id){
   if(id===wnManagedAccount)return;
   wnManagedEpoch++;actionRevision++;wnManagedLast=0;wnResetSync();
   const previous=wnManagedAccount;
+  wnAttempts.clear();
   wnManagedAccount=id;
   if(previous){
     lists={};lastEvents={};lastCallMembers.clear();
@@ -4365,9 +4366,28 @@ function categoryForItem(name) {
   return '📦 Other';
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hide');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').classList.add('hide'),4500)}
+// A confirmed action retires its key immediately. Never persist drafts or recipient IDs.
+const wnAttempts=new Map();
+function wnExpireAttempt(token){for(const [key,v] of wnAttempts)if(v.token===token)wnAttempts.delete(key);}
+function wnAttempt(scope,owner,body){
+  const now=Date.now();
+  for(const [k,v] of wnAttempts)if(now-v.time>600000)wnAttempts.delete(k);
+  const key=JSON.stringify([scope,owner,body]);
+  if(!wnAttempts.has(key)){
+    if(wnAttempts.size>=32)wnAttempts.delete(wnAttempts.keys().next().value);
+    const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+    wnAttempts.set(key,{time:now,token});
+    setTimeout(wnExpireAttempt,600000,token);
+  }
+  const attempt=wnAttempts.get(key);
+  return {submissionId:attempt.token,confirmed(){if(wnAttempts.get(key)===attempt)wnAttempts.delete(key);}};
+}
 async function api(path,data){
+  const adding=path==='/api/action'&&data.action==='add'&&!data.image;
+  const attempt=adding?wnAttempt('add',wnManagedAccount,[data.id,data.name,data.qty,data.category,data.amountCents,data.dueDate]):null;
+  if(attempt)data={...data,submissionId:attempt.submissionId};
   const epoch=wnManagedEpoch;
-  const bounded=(path==='/api/action'&&data.action==='check')||path==='/api/identity/managed-lists/catalog';
+  const bounded=adding||(path==='/api/action'&&data.action==='check')||path==='/api/identity/managed-lists/catalog';
   const controller=bounded?new AbortController():null;
   const timeout=bounded?setTimeout(()=>controller.abort(),15000):null;
   try{
@@ -4379,6 +4399,11 @@ async function api(path,data){
       const error=Error(j.error||'Connection failed');
       if(r.status===409&&data.action==='editTemplateItem')error.conflicts=j.conflicts;
       throw error;
+    }
+    if(attempt){
+      if(!Array.isArray(j?.list?.items))throw Error('Missing list');
+      attempt.confirmed();
+      if(j.alreadySaved)toast(wnLang('Already saved. Check your list.','Ya se guardó. Revisa tu lista.'));
     }
     return j;
   }finally{clearTimeout(timeout);}
@@ -12289,6 +12314,9 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   window.wnNetworkStatus=networkStatus;
   networkStatus();
   async function identityRequest(path, data) {
+    const sending=path==='quick-ask/send'||path==='quick-ask/send-connected';
+    const attempt=sending?wnAttempt(path,activeIdentity?.id,{...data,connectionIds:[...(data.connectionIds||[])].sort(),circleIds:[...(data.circleIds||[])].sort()}):null;
+    if(attempt)data={...data,submissionId:attempt.submissionId};
     const options = {
       credentials: 'same-origin',
       cache: 'no-store'
@@ -12302,7 +12330,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
       options.body = JSON.stringify(data);
     }
 
-    if(path==='quick-ask/thread'&&activeIdentity)options.headers['X-WutNeed-Account']=activeIdentity.id;
+    if((sending||path==='quick-ask/thread')&&activeIdentity)options.headers['X-WutNeed-Account']=activeIdentity.id;
     const response = await fetch(
       '/api/identity/' + path,
       options
@@ -12319,6 +12347,10 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
       throw error;
     }
 
+    if(attempt){
+      if(!Number.isInteger(result?.recipientCount)||result.recipientCount<1)throw Error(wnLang('Check Sent before trying again.','Revisa Enviados antes de volver a intentarlo.'));
+      attempt.confirmed();
+    }
     if(['login','logout','register','recover','delete'].includes(path))signalSession();
     if(['quick-ask/send','quick-ask/send-connected','quick-ask/close'].includes(path))window.wnDiscoveryCheck?.();
     return result;
@@ -13599,7 +13631,7 @@ profileDialog.addEventListener('close', () => {
     function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');if(!history)restoreAsk();id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
     id('wnQRClose').onclick=()=>{if(!qrWorking)qr.close();};qr.addEventListener('cancel',e=>{if(qrWorking)e.preventDefault();});qr.addEventListener('close',()=>{if(qr.open)return;qrEpoch++;delete qr.dataset.loadingRecipients;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();qrOwner=null;id('wnQRText').value='';id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRHistory').replaceChildren();qrStatus('');});
     id('wnQRDone').onclick=()=>{if(!qrWorking)qr.close();};
-    id('wnQRText').addEventListener('input',qrControls);
+    id('wnQRText').addEventListener('input',()=>{if(!qrWorking)qrStatus('');qrControls();});
     id('wnQRBack').onclick=()=>void qrRun(async g=>{qrShow('compose');qrStatus('');if(!qrTargets.size){for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();}});
     id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');askDraft='';id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
