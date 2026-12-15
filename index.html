@@ -13935,11 +13935,40 @@ profileDialog.addEventListener('close', () => {
     const gallery=make('dialog');gallery.id='gestureGallery';document.body.append(gallery);
     const tr=(en,es)=>language==='es'?es:en;
     let featured=roster[0],galleryOwner,detail=false,pending=false;
+    // Align the visible sleeve with Quick Offers, ignoring transparent image margins.
+    // Fractions are measured from the original art. No image or preference is changed.
+    const poseBounds={
+      original:[.095,.337,.799,.978],amore:[.075,.32,.840,.995],aura:[.093,.341,.804,.980],
+      aureus:[.084,.344,.792,.979],drift:[.177,.39,.791,.988],eclipse:[.125,.388,.790,.987],
+      evergreen:[.083,.340,.810,.986],glacier:[.078,.344,.812,.986],legacy:[.064,.348,.833,.990],
+      lumen:[.071,.337,.810,.992],orion:[.207,.39,.767,.989],parallax:[.041,.321,.818,.992],
+      reign:[.085,.341,.809,.990],solstice:[.089,.337,.805,.981],vesper:[.064,.355,.833,.995]
+    };
+    const offersCard=homeCards[1];
+    function placeHomeArt(){
+      if(!founderCards.offsetWidth||document.documentElement.hasAttribute('data-wn-easy'))return;
+      const [left,arm,right,feet]=poseBounds[founderCards.dataset.homeSkin]||poseBounds.original;
+      const ratio=founderCards.dataset.homeSkin==='parallax'? .639 : 2/3;
+      const deck=founderCards.getBoundingClientRect(),offers=offersCard.getBoundingClientRect();
+      const edge=offers.right-deck.left;
+      const overlap=Math.min(24,Math.max(11,deck.width*.052));
+      const x=edge-overlap;
+      const h=Math.min(deck.height*1.02,(deck.width+8-x)/((right-left)*ratio));
+      const y=Math.max(-10,Math.min(deck.height-h,offers.top-deck.top+6-arm*h));
+      const w=h*ratio;
+      const offsets={left:x-left*w,top:y,width:w,height:h,ground:y+h*feet,center:x+(right-left)*w*.54};
+      for(const [k,v] of Object.entries(offsets))founderCards.style.setProperty('--pose-'+k,v.toFixed(2)+'px');
+    }
+    const poseWatcher=window.ResizeObserver?new ResizeObserver(placeHomeArt):null;
+    for(const el of [founderCards,...homeCards])poseWatcher?.observe(el);
+    window.addEventListener("resize",placeHomeArt);
+    founderCompanion.addEventListener('load',placeHomeArt);
     function syncHomeSkin(){
       const current=owned().find(g=>g.id===activeIdentity?.bounce?.home)||roster[0];
       if(founderCompanion.src!==new URL(current.art,location.href).href)founderCompanion.src=current.art;
       founderCards.classList.toggle('eclipse-selected',current.num!==26);
       founderCards.dataset.homeSkin=current.id;
+      placeHomeArt();
       if(gallery.open&&galleryOwner!==activeIdentity?.id)gallery.close();
     }
     window.addEventListener('wn-home-skin-refresh',syncHomeSkin);
@@ -17256,6 +17285,33 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
 @media(max-width:360px){
  :root:not([data-wn-easy])[lang^=es] main.wrap.wn-r-signed>#mainNavigation.main-navigation{grid-template-columns:1fr 1fr 1.16fr 1fr 1.19fr!important}
  :root:not([data-wn-easy])[lang^=es] main.wrap.wn-r-signed>#mainNavigation.main-navigation>button.wn-r-nav-art#wnRPeopleNav{padding-inline:0!important;letter-spacing:-.02em}
+}
+</style>
+<style id="wnHomePose">
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards{
+ --art-space:clamp(116px,45%,235px);
+ overflow:clip;overflow-clip-margin:12px
+}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards[data-home-skin] img.wn-founder-companion{
+ inset:auto!important;left:var(--pose-left,56%)!important;top:var(--pose-top,0px)!important;
+ width:var(--pose-width,44%)!important;height:var(--pose-height,auto)!important;
+ max-height:none!important;transform:none!important;object-position:center;pointer-events:none
+}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards[data-home-skin]::after{
+ left:var(--pose-center,78%);right:auto;top:var(--pose-ground,96%);bottom:auto;
+ transform:translate(-50%,-35%);width:36%;height:19px
+}
+:root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards>.wn-r-card{padding-inline-end:clamp(17px,6vw,30px)!important}
+@media(max-width:600px) and (min-height:700px){
+ :root:not([data-wn-easy]) main.wrap.wn-r-home{padding-top:clamp(24px,5svh,62px)!important}
+ :root:not([data-wn-easy]) main.wrap.wn-r-home #wnRDashboard{gap:clamp(16px,3svh,36px)!important}
+ :root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards>.wn-r-card{min-height:clamp(74px,min(10.5svh,24vw),112px)!important}
+ :root:not([data-wn-easy]) #wnRDashboard .wn-founder-home-cards{gap:clamp(10px,1.5svh,18px)}
+ :root:not([data-wn-easy]) main.wrap.wn-r-home>#mainNavigation{margin-top:clamp(22px,4svh,52px)!important}
+}
+@media(max-width:600px) and (min-aspect-ratio: 1/4) and (max-aspect-ratio: 1/2) and (min-height:780px){
+ :root:not([data-wn-easy]) main.wrap.wn-r-home #wnRDashboard{margin-top:clamp(12px,calc(13svh - 18vw),64px)!important}
+ :root:not([data-wn-easy]) main.wrap.wn-r-home>#mainNavigation{margin-top:clamp(36px,6svh,76px)!important}
 }
 </style>
 </body>
