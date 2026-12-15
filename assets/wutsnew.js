@@ -1,6 +1,7 @@
 (()=>{
 'use strict'
 const id=x=>document.getElementById(x),dialog=id('notificationDialog'),list=id('notificationItems')
+const easy=()=>document.documentElement.hasAttribute('data-wn-easy')
 const tr=(en,es)=>document.documentElement.lang.startsWith('es')?es:en
 function el(tag,cls='',text=''){
  const n=document.createElement(tag);n.className=cls;n.textContent=text;return n
@@ -74,7 +75,7 @@ function shell(){
  foot.replaceChildren()
  for(const name of ['wnRHomeNav','navLists','navQuickAsk','navQuickRequest','wnRPeopleNav']){
    const src=id(name)
-   if(!src)continue
+   if(!src||(easy()&&name!=='wnRHomeNav'&&name!=='navLists'))continue
    const b=btn('',()=>{dialog.close();src.click()})
    if(src.querySelector('img'))b.append(src.querySelector('img').cloneNode())
    b.append(src.innerText.trim()||src.getAttribute('aria-label'))
@@ -84,7 +85,7 @@ function shell(){
  arrow.setAttribute('aria-label',tr('Back','Volver'))
  const more=btn('⋯',()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))})
  more.setAttribute('aria-label',tr('Options','Opciones'))
- head.replaceChildren(arrow,el('h2','',thread?'@'+thread.actor.username:'WutsNew'),more)
+ head.replaceChildren(arrow,el('h2','',thread?'@'+thread.actor.username:easy()?tr('Inbox','Avisos'):'WutsNew'),more)
  menu.hidden=true
  menu.replaceChildren(btn(tr('Mark all as read','Marcar todo como leído'),()=>{menu.hidden=true;id('readAllNotifications').click()}),
  btn(tr('Notification settings','Ajustes de avisos'),()=>{menu.hidden=true;api?.settings()}),
@@ -125,7 +126,10 @@ function context(x,parts=false){
  const state=x.offerStatus==='completed'?tr('Completed','Completada'):x.offerStatus==='canceled'?tr('Canceled','Cancelada')
    :x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())?tr('Expired','Vencida')
    :!active(x)?tr('Closed','Cerrada'):x.response==='pending'?tr('Waiting','Pendiente'):x.response==='no'?tr('Declined','Rechazada'):tr('Replied','Respondida')
- const lines=[title+' · '+body,reply,state+(active(x)?' · '+tr('Ends ','Termina ')+when(x):'')]
+ const yourTurn=easy()&&!outgoing(x)&&x.response==='pending'&&active(x)
+ const heading=yourTurn&&ask(x)?tr('Can you help with this?','¿Puedes ayudar con esto?')+'\n'+body:title+' · '+body
+ const timing=yourTurn?tr('Reply by ','Responde antes de ')+when(x):state+(active(x)?' · '+tr('Ends ','Termina ')+when(x):'')
+ const lines=[heading,reply,timing]
  return parts?lines:lines.filter(Boolean).join('\n')
 }
 function pickupControls(x,host,inside=false){
@@ -224,8 +228,12 @@ function row(x){
  }
  if(x.kind==='circle_accepted'&&x.circleId)card.append(btn(tr('View group','Ver grupo'),()=>api.group(x).catch(e=>status.textContent=e.message)))
  if(x.listId){
-   const title={changes:tr(x.edits+' list changes','Cambios en lista ('+x.edits+')'),start:tr('Shopping started','Compra iniciada'),done:tr('Shopping finished','Compra terminada'),lastCall:tr('Last Call','Última llamada')}[x.kind]
-   if(title)copy.querySelector('p').textContent=title+' · '+x.listName
+   const title={changes:Number(x.edits)===1?tr('1 list change','1 cambio en la lista'):tr(x.edits+' list changes',x.edits+' cambios en la lista'),start:tr('Shopping started','Compra iniciada'),done:tr('Shopping finished','Compra terminada'),lastCall:tr('Last Call','Última llamada')}[x.kind]
+   if(title){
+     const line=copy.querySelector('p')
+     line.textContent=title+' · '+x.listName
+     if(easy()&&x.kind==='lastCall'&&x.pending)line.append(el('span','wu-checkout',tr('Need anything before checkout?','¿Necesitas algo antes de pagar?')))
+   }
    const visit=decision=>api.visit(x,decision).catch(e=>{status.textContent=e.message})
    const actions=el('div','notification-actions')
    if(x.pending)actions.append(btn(tr('Add items','Agregar artículos'),()=>visit('adding')),btn(tr('I’m good','Estoy bien'),()=>visit('good')))
@@ -279,6 +287,8 @@ function draw(){
    return
  }
  const visible=all.filter(x=>!tab||needs(x)===(tab===1))
+ // Prioritize unanswered cards without marking anything read or changing the source order.
+ if(easy()&&tab===0)visible.sort((a,b)=>Number(!!needs(b))-Number(!!needs(a)))
  for(const x of visible)list.append(row(x))
  if(!visible.length){
    const empty=el('div','wu-empty')
