@@ -124,7 +124,7 @@ function context(x,parts=false){
  const title=ask(x)?(outgoing(x)?tr('You asked','Pediste'):tr('Quick Ask','Pide algo')):(outgoing(x)?tr('You offered','Ofreciste'):tr('Quick Offer','Oferta rápida'))
  const reply=x.latest||x.responseText||(x.response==='no'?decline(x):'')
  const state=x.offerStatus==='completed'?tr('Completed','Completada'):x.offerStatus==='canceled'?tr('Canceled','Cancelada')
-   :x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())?tr('Expired','Vencida')
+   :x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())?(x.response==='yes'?tr('Replies closed','Respuestas cerradas'):tr('Expired','Vencida'))
    :!active(x)?tr('Closed','Cerrada'):x.response==='pending'?tr('Waiting','Pendiente'):x.response==='no'?tr('Declined','Rechazada'):tr('Replied','Respondida')
  const yourTurn=easy()&&!outgoing(x)&&x.response==='pending'&&active(x)
  const heading=yourTurn&&ask(x)?tr('Can you help with this?','¿Puedes ayudar con esto?')+'\n'+body:title+' · '+body
@@ -141,6 +141,8 @@ function pickupControls(x,host,inside=false){
    host.append(btn(status+(record.name?' · '+record.name:'')+' ›',()=>api.openPickup(x),'wu-primary'))
    if(record.shared){
      host.append(el('span','wu-checkout',tr('Pickup sent to @','Aviso enviado a @')+x.actor.username+' ✓'))
+   }else if(record.done&&(!active(x)||x.canSend===false)){
+     host.append(el('span','wu-checkout',tr('Checked off on your list. Conversation closed. No pickup message sent.','Marcado en tu lista. Conversación cerrada. No se envió aviso.')))
    }else if(record.done&&active(x)&&x.canSend!==false&&api.pickupSendButton){
      const ctx=api
      const valid=()=>ctx.valid()&&active(x)&&(!inside||thread===x)
@@ -201,7 +203,8 @@ function sentRow(x){
    const done=btn(tr('Mark complete','Marcar completada'),e=>finish('completed',e.currentTarget))
    const cancel=btn(ask(x)?tr('Cancel ask','Cancelar solicitud'):tr('Cancel offer','Cancelar oferta'),e=>finish('canceled',e.currentTarget),'wn-cancel-send')
    done.disabled=cancel.disabled=sentLoading
-   actions.append(done,cancel)
+   if(x.response!=='no')actions.append(done)
+   actions.append(cancel)
  }
  return card
 }

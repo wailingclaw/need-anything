@@ -2624,7 +2624,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=pickup2"></script>
+<script defer src="/assets/wutsnew.js?v=favor1"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
 .wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
 .wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
@@ -2671,6 +2671,11 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 #identityProfileDialog #identityGuestPanel #identityRecoverForm #wnAutofill{background:transparent!important;color:#dec1ff!important;border:0!important;text-decoration:underline;text-underline-offset:3px}
 #identityProfileDialog #identityGuestPanel .wn-signup-privacy summary::after{content:'⌄';margin-inline-start:auto}
 #identityProfileDialog #identityGuestPanel .wn-signup-privacy[open] summary::after{content:'⌃'}
+</style>
+<style>
+#listInviteResults [data-invited] button{max-width:38vw;white-space:normal;overflow-wrap:anywhere}
+#peopleSearchResult .people-actions{flex-wrap:wrap;align-items:center}
+#peopleSearchResult .people-actions p{margin:0;font-weight:600}
 </style>
 </head>
 <body>
@@ -10903,7 +10908,17 @@ document.getElementById('saveMyEmblem')
         return;
       }
       const {card, actions} = peopleCard(result.person);
-      if (result.allowRequests) {
+      const relationship=result.relationship;
+      if(relationship==='connected'){
+        peopleMessage(actions,wnLang('Connected','En contacto'));
+      }else if(relationship==='outgoing'){
+        peopleMessage(actions,wnLang('Request sent','Solicitud enviada'));
+      }else if(relationship==='incoming'){
+        peopleButton(actions,wnLang('View request','Ver solicitud'),()=>{
+          selectPeopleCategory('incoming');
+          peopleRun(g=>loadPeople(g));
+        },true);
+      }else if (result.allowRequests) {
         peopleButton(actions, 'Connect', () => peopleChange('request', {username:result.person.username}, 'Connection request sent.'), true);
       } else {
         peopleMessage(actions, 'Not accepting requests.');
@@ -11518,19 +11533,30 @@ document.getElementById('saveMyEmblem')
     if(!/^[a-z0-9_]{0,24}$/.test(query)){liStatus.textContent=naT('Enter a valid @username.');return;}
     liStatus.textContent=naT('Loading…');
     try{
-      const result=await identityRequest('list-invitations/search',{accountId:liOwner,query});
+      const result=await identityRequest('list-invitations/search',{accountId:liOwner,query,listId:liLink.id,key:liLink.key});
       if(!liValid(epoch)||seq!==liSearch)return;
       for(const item of result.items){
         const {card,actions}=peopleCard(item.person);
+        const mark=state=>{
+          card.dataset.invited=state;
+          const button=actions.querySelector('button');
+          button.disabled=true;
+          button.textContent=state==='member'?wnLang('Member','Miembro'):wnLang('Invited','Invitación enviada');
+        };
         peopleButton(actions,naT('Invite'),async()=>{
-          if(!liValid(epoch)||liSending)return;
+          if(!liValid(epoch)||liSending||liSearch!==seq||card.dataset.invited)return;
           liSending=true;liQuery.disabled=true;liResults.querySelectorAll('button').forEach(b=>b.disabled=true);
           try{
-            await identityRequest('list-invitations/send',{accountId:liOwner,connectionId:item.connectionId,listId:liLink.id,key:liLink.key});
-            if(liValid(epoch)){liStatus.textContent=wnLang('Invitation sent to @','Invitación enviada a @')+item.person.username+'.';card.dataset.invited='yes';actions.querySelector('button').textContent=naT('Invited');}
+            const sent=await identityRequest('list-invitations/send',{accountId:liOwner,connectionId:item.connectionId,listId:liLink.id,key:liLink.key});
+            if(liValid(epoch)){
+              mark(sent.status==='member'?'member':'invited');
+              liStatus.textContent=(sent.status==='member'?wnLang('Already a member','Ya es miembro'):
+                sent.alreadySent?wnLang('Invitation pending','Invitación pendiente'):wnLang('Invitation sent','Invitación enviada'))+' · @'+item.person.username;
+            }
           }catch(error){if(liValid(epoch))liStatus.textContent=error.message;}
           finally{if(liValid(epoch)){liSending=false;liQuery.disabled=false;liResults.querySelectorAll('button').forEach(b=>b.disabled=!!b.closest('[data-invited]'));}}
         },true);
+        if(['member','invited'].includes(item.inviteState))mark(item.inviteState);
         liResults.append(card);
       }
       liStatus.textContent=result.items.length?(result.hasMore?naT('Type a username to narrow your search.'):''):naT('No matching connections.');
@@ -11825,7 +11851,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       try{
         const result=await identityRequest('quick-ask/thread',{recipientId:x.quickAskRecipientId,body,clientId});
         if(activeIdentity?.id!==owner||epoch!==wnManagedEpoch)return;
-        if(!Array.isArray(result?.messages))throw Error('Unconfirmed');
+        if(!Array.isArray(result?.messages)||result.confirmedClientId!==clientId)throw Error('Unconfirmed');
         rememberPickup(x,{...link,clientId,shared:true});
         if(valid()){
           button.textContent=wnLang('Sent to @','Enviado a @')+who+' ✓';
@@ -11833,7 +11859,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
         }
       }catch(err){
         if(!valid())return;
-        if([401,403,404,409].includes(err.status))button.textContent=wnLang('Conversation closed','Conversación cerrada');
+        if([401,403,404,409].includes(err.status))button.textContent=wnLang('Conversation closed · Pickup not confirmed','Conversación cerrada · Aviso sin confirmar');
         else{
           button.disabled=false;
           button.textContent=wnLang('Not confirmed · Retry “','Sin confirmar · Reintentar «')+body+wnLang('” to @','» a @')+who;
@@ -11855,7 +11881,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       if(!key.startsWith(prefix))continue;
       const x={quickAskRecipientId:key.slice(prefix.length)};
       const r=pickupLink(x);
-      if(r?.list===list&&r.item===item&&r.done&&!r.shared&&r.who&&Date.parse(r.until)>Date.now())matches.push([x,r]);
+      if(r?.list===list&&r.item===item&&r.done&&!r.shared&&r.who)matches.push([x,r]);
     }
     if(!matches.length)return;
     window.wnClearPickup();
@@ -11864,6 +11890,10 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     const heading=wnEl('strong',wnLang('Picked up · ','Recogido · ')+row.name);
     pickupBar.append(heading,close);
     for(const [x,r] of matches){
+      if(!(Date.parse(r.until)>Date.now())){
+        pickupBar.append(wnEl('span',wnLang('Replies closed. No pickup message sent to @','Respuestas cerradas. No se envió aviso a @')+r.who));
+        continue;
+      }
       const panel=currentPickup;
       const valid=()=>activeIdentity?.id===owner&&epoch===wnManagedEpoch&&current===list&&currentPickup===panel;
       const button=pickupSendButton(x,r,valid,()=>{
@@ -12257,8 +12287,8 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   setInterval(()=>{if(!document.hidden)document.querySelectorAll('.wn95-countdown').forEach(wn95Tick);},1000);
   function qaResult(item){const box=qaNode('div',undefined,item.response==='yes'?'qa-result':'');box.append(qaNode('small',qaResponse(item),'muted'));const timer=wn95Countdown(item);if(timer)box.append(timer);
     if(item.status==='open'&&Number.isFinite(Date.parse(item.expiresAt)))box.append(qaNode('small',wnLang('Ends ','Termina ')+new Date(item.expiresAt).toLocaleString(language,{weekday:'short',hour:'numeric',minute:'2-digit'}),'muted'));if(item.responseText)box.append(wnTr.node(qaNode('p',undefined,'qa-message'),item.responseText));if(qaState(item))box.append(qaNode('p',qaState(item),'muted qa-caption'));return box;}
-  function qaCloseAsk(item,decision){const label=decision==='completed'?naT('Complete'):naT('Cancel');if(!confirm(language==='es'?(decision==='completed'?'¿Completar esta solicitud para los destinatarios de este envío?':'¿Cancelar esta solicitud para los destinatarios de este envío?'):label+' this request for everyone in this recipient batch?'))return;qaRun(async e=>{await identityRequest('quick-ask/close',{askId:item.askId,decision});if(qaCurrent(e))await qaLoadHistory(e,0);});}
-  function qaCard(item){const card=qaNode('article',undefined,'qa-request');const head=qaHead(item);card.append(head,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item));if(qaDirection==='sent'&&item.status==='open'){const menu=qaNode('details',undefined,'qa-menu');const summary=qaNode('summary','⋯');summary.setAttribute('aria-label',naT('Request options'));const cancel=qaButton(naT('Cancel request'),()=>qaCloseAsk(item,'canceled'));cancel.dataset.qaMutation='1';menu.append(summary,cancel);head.append(menu);const actions=qaNode('div',undefined,'qa-actions');const done=qaButton(naT('Mark complete'),()=>qaCloseAsk(item,'completed'),'primary');done.dataset.qaMutation='1';actions.append(done);card.append(actions);}if(qaDirection==='received'&&item.status==='open'&&item.response==='pending'){const open=qaButton(naT('Open request'),()=>qaOpenDetail(item),'primary full');card.append(open);}return card;}
+  function qaCloseAsk(item,decision){const label=decision==='completed'?naT('Complete'):naT('Cancel');if(!confirm(language==='es'?(decision==='completed'?'¿Completar esta solicitud para los destinatarios de este envío?':'¿Cancelar esta solicitud para los destinatarios de este envío?'):label+' this offer for everyone who received it?'))return;qaRun(async e=>{await identityRequest('quick-ask/close',{askId:item.askId,decision});if(qaCurrent(e))await qaLoadHistory(e,0);});}
+  function qaCard(item){const card=qaNode('article',undefined,'qa-request');const head=qaHead(item);card.append(head,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item));if(qaDirection==='sent'&&item.status==='open'){const menu=qaNode('details',undefined,'qa-menu');const summary=qaNode('summary','⋯');summary.setAttribute('aria-label',naT('Request options'));const cancel=qaButton(wnLang('Cancel offer','Cancelar oferta'),()=>qaCloseAsk(item,'canceled'));cancel.dataset.qaMutation='1';menu.append(summary,cancel);head.append(menu);const actions=qaNode('div',undefined,'qa-actions');const done=qaButton(naT('Mark complete'),()=>qaCloseAsk(item,'completed'),'primary');done.dataset.qaMutation='1';if(item.response!=='no'){actions.append(done);card.append(actions);}}if(qaDirection==='received'&&item.status==='open'&&item.response==='pending'){const open=qaButton(naT('Open request'),()=>qaOpenDetail(item),'primary full');card.append(open);}return card;}
   function qaRenderHistory(){const host=qaEl('qaHistoryItems');const expanded=new Set([...host.querySelectorAll('details.qa-archive[open]')].map(x=>x.dataset.id));host.replaceChildren();if(!qaRows.length){host.append(qaNode('p',qaDirection==='received'?naT('No requests yet.'):naT('Nothing sent yet.'),'muted'));return;}const active=qaRows.filter(qaActive),earlier=qaRows.filter(x=>!qaActive(x));if(active.length){host.append(qaNode('p',naT('Active'),'qa-group'));for(const item of active)host.append(qaCard(item));}if(earlier.length){host.append(qaNode('p',naT('Earlier'),'qa-group'));for(const item of earlier){const detail=qaNode('details',undefined,'qa-request qa-archive');detail.dataset.id=item.recipientId;detail.open=expanded.has(item.recipientId);const sum=qaNode('summary');sum.append(qaNode('strong',qaLabel(item.category)),qaNode('p','@'+item.username+' · '+(qaState(item)||qaResponse(item)),'muted qa-caption'));detail.append(sum,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item),qaNode('small',qaTime(item),'muted'));host.append(detail);}}qaControls();}
   async function qaLoadHistory(e,offset){const direction=qaDirection;const r=await identityRequest('quick-ask/list',{direction,offset});if(!qaCurrent(e)||qaDirection!==direction)return;wn95SyncClock(r);qaPaged=!!offset;const offers=r.items.filter(x=>!(x.category==='other'&&String(x.message).startsWith('[Quick Request] ')));const next=offset?[...qaRows,...offers.filter(x=>!qaRows.some(y=>y.recipientId===x.recipientId))]:offers;const changed=JSON.stringify(next)!==JSON.stringify(qaRows);qaRows=next;qaOffset=r.nextOffset;qaEl('qaMoreHistory').hidden=qaOffset==null;if(qaView==='history'&&(changed||!qaEl('qaHistoryItems').children.length))qaRenderHistory();}
   function qaOpenDetail(item){if(qaBusy)return;qaDetailId=item.recipientId;const host=qaEl('qaDetail');host.replaceChildren();const intro=qaNode('div',undefined,'qa-incoming');const path=qaCats.find(c=>c[0]===item.category)?.[3];if(path)intro.append(qaIcon(path));intro.append(qaNode('h3','@'+item.username),qaNode('small',qaLabel(item.category)+' · '+qaTime(item),'muted'),wnTr.message(qaNode('p',undefined,'qa-message'),item.message));const timer=wn95Countdown(item);if(timer)intro.append(timer);host.append(intro);const actions=qaNode('div',undefined,'qa-actions');const reply=qaNode('div',undefined,'qa-reply');reply.hidden=false;const input=qaNode('textarea');input.placeholder=naT('What would you like?');input.maxLength=1000;input.rows=2;input.setAttribute('aria-label',naT('What would you like?'));async function respond(e,decision){if(decision==='yes'&&!input.value.trim()){qaStatus(naT('Enter what you would like.'));return;}await identityRequest('quick-ask/respond',{recipientId:item.recipientId,decision,responseText:decision==='yes'?input.value.trim():''});if(!qaCurrent(e))return;qaDetailId=null;host.replaceChildren();qaShow('history');qaStatus(naT('Response sent.'));await qaLoadHistory(e,0);}
