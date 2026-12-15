@@ -970,6 +970,66 @@ def update_identity_profile(raw_token, data):
 
 # Private identity deletion
 
+def wn_erase_locked_list(db, lid, raw):
+    # Only called after permission checks and a list row lock.
+    if not re.fullmatch(r'[A-Za-z0-9_-]{32}',lid):
+        raise ValueError('Invalid managed list')
+    obj=json.loads(raw) if isinstance(raw,str) else raw
+    photos={item['photo'] for item in obj['items'] if isinstance(item,dict)
+            and isinstance(item.get('photo'),str) and re.fullmatch(r'[A-Za-z0-9_-]{32}',item['photo'])}
+    if photos:
+        db.execute("""INSERT INTO public.wn_photo_cleanup(list_id,photo_id)
+                      SELECT %s,unnest(%s::text[]) ON CONFLICT DO NOTHING""",(lid,sorted(photos)))
+    db.execute('DELETE FROM public.wn_list_activity_push WHERE list_id=%s',(lid,))
+    db.execute('DELETE FROM public.subscriptions WHERE list_id=%s',(lid,))
+    db.execute('DELETE FROM public.list_members WHERE list_id=%s',(lid,))
+    db.execute('DELETE FROM public.lists WHERE id=%s',(lid,))
+
+
+def wn_remove_private_lists(db, owner):
+    # Serialize against joins and list changes. Recheck access after taking the lock.
+    owned=db.execute("""SELECT list_id FROM public.wn_managed_lists
+                        WHERE owner_id=%s ORDER BY list_id""",(owner,)).fetchall()
+    for row in owned:
+        lid=row['list_id']
+        locked=db.execute('SELECT data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
+        if not locked:continue
+        managed=db.execute('SELECT owner_id FROM public.wn_managed_lists WHERE list_id=%s FOR UPDATE',(lid,)).fetchone()
+        if not managed or managed['owner_id']!=owner:continue
+        if db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id<>%s LIMIT 1',(lid,owner)).fetchone():
+            continue
+        wn_erase_locked_list(db,lid,locked['data'])
+
+
+def wn_cleanup_batch():
+    # Lease work, commit, then contact storage without holding any database locks.
+    with connect() as db:
+        jobs=db.execute("""WITH due AS (
+            SELECT list_id,photo_id FROM public.wn_photo_cleanup
+            WHERE retry_at<=now() ORDER BY retry_at LIMIT 100 FOR UPDATE SKIP LOCKED
+        ) UPDATE public.wn_photo_cleanup q SET retry_at=now()+interval '5 minutes'
+        FROM due WHERE q.list_id=due.list_id AND q.photo_id=due.photo_id
+        RETURNING q.list_id,q.photo_id""").fetchall()
+    if not jobs:return 0
+    paths=[photo_path(j['list_id'],j['photo_id']) for j in jobs]
+    result=storage_request('DELETE',f'object/{PHOTO_BUCKET}',json={'prefixes':paths})
+    if not 200<=result.status_code<300:raise RuntimeError('Photo deletion not confirmed')
+    with connect() as db:
+        db.execute("""DELETE FROM public.wn_photo_cleanup q USING unnest(%s::text[],%s::text[]) AS done(lid,pid)
+                      WHERE q.list_id=done.lid AND q.photo_id=done.pid""",
+                   ([j['list_id'] for j in jobs],[j['photo_id'] for j in jobs]))
+    return len(jobs)
+
+
+def wn_cleanup_worker():
+    while not DB_POOL.closed:
+        try:
+            if wn_cleanup_batch()==100:continue
+        except Exception as exc:
+            logging.warning('Photo cleanup pending: %s',type(exc).__name__)
+        time.sleep(60)
+
+
 def delete_identity(raw_token, password, expected_owner):
     password = validate_identity_password(password)
 
@@ -1034,6 +1094,7 @@ def delete_identity(raw_token, password, expected_owner):
         if session is None:
             return 'unauthorized'
 
+        wn_remove_private_lists(db,identity['id'])
         db.execute(
             '''
             DELETE FROM public.identities
@@ -2271,17 +2332,7 @@ def wn_delete_managed_list(handler, data):
         if not allowed or managed is None:return handler.reply(404,{'error':'List unavailable'})
         if managed['owner_id']!=aid:return handler.reply(403,{'error':'Only the list owner can delete this list'})
         if not lock_identity_session(db,handler.identity_session_token(),aid):return handler.reply(401,{'error':'Sign in to manage lists'})
-        # Never delete arbitrary storage paths from list data.
-        photos={x['photo'] for x in json.loads(row['data']).get('items',[]) if isinstance(x,dict) and isinstance(x.get('photo'),str) and re.fullmatch(r'[A-Za-z0-9_-]{32}',x['photo'])}
-        db.execute('DELETE FROM public.wn_list_activity_push WHERE list_id=%s',(lid,))
-        db.execute('DELETE FROM public.subscriptions WHERE list_id=%s',(lid,))
-        db.execute('DELETE FROM public.list_members WHERE list_id=%s',(lid,))
-        # Foreign keys cascade to managed access, tokens, invitations and their inbox entries.
-        db.execute('DELETE FROM public.lists WHERE id=%s',(lid,))
-    # Commit before cleanup or response. A storage outage cannot restore deleted access.
-    if photos:
-        try:storage_request('DELETE',f'object/{PHOTO_BUCKET}',json={'prefixes':[photo_path(lid,p) for p in sorted(photos)]})
-        except Exception:logging.warning('Deleted list photo cleanup failed')
+        wn_erase_locked_list(db,lid,row['data'])
     return handler.reply(200,{'ok':True})
 
 
@@ -4975,6 +5026,8 @@ class Handler(SimpleHTTPRequestHandler):
                             'error': 'Deletion confirmation required'
                         })
 
+                    if data.get('privateListsConfirmed') is not True:
+                        return self.reply(409,{'error':'Refresh WutNeed to review the updated deletion notice.'})
                     result = delete_identity(
                         raw_token,
                         data.get('password'),
@@ -5843,6 +5896,7 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     init_pool()
     init()
+    threading.Thread(target=wn_cleanup_worker,daemon=True,name='photo-cleanup').start()
     port = int(os.environ.get('PORT', '8000'))
     print(f'Need Anything? running on port {port}', flush=True)
     ProtectedHTTPServer(('0.0.0.0', port), Handler).serve_forever()

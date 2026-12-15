@@ -12251,6 +12251,14 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   const sessionSignal='wn-session-refresh-v2';
   let peerChannel;
   try{peerChannel=new BroadcastChannel(sessionSignal);}catch{}
+  async function wnDismissLocalAlerts(){
+    try{
+      const reg=await navigator.serviceWorker?.getRegistration('/');
+      if(!reg||reg.scope!==new URL('/',location.origin).href||!reg.getNotifications)return;
+      const notices=await reg.getNotifications();
+      for(const notice of notices){try{notice.close();}catch{}}
+    }catch{/* An unsupported phone must never prevent sign-out. */}
+  }
   function signalSession(){
     try{localStorage.setItem(sessionSignal,crypto.randomUUID());}
     catch{peerChannel?.postMessage('refresh');}
@@ -12351,12 +12359,14 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
       if(!Number.isInteger(result?.recipientCount)||result.recipientCount<1)throw Error(wnLang('Check Sent before trying again.','Revisa Enviados antes de volver a intentarlo.'));
       attempt.confirmed();
     }
+    if(['logout','delete','recover'].includes(path))void wnDismissLocalAlerts();
     if(['login','logout','register','recover','delete'].includes(path))signalSession();
     if(['quick-ask/send','quick-ask/send-connected','quick-ask/close'].includes(path))window.wnDiscoveryCheck?.();
     return result;
   }
 
   function renderIdentity(identity) {
+    if(activeIdentity&&identity&&activeIdentity.id!==identity.id)void wnDismissLocalAlerts();
     const pushAccountChanged=activeIdentity?.id!==identity?.id;
     activeIdentity = identity || null;window.wnBounceChanged?.();window.wnDiscoveryOwner?.();window.wnManagedIdentityChanged?.(activeIdentity?.id||null);window.wnRecipeAccountChanged?.();window.wnSmartAccountChanged?.();window.wnListDraftAccountChanged?.();
     window.wnNetworkStatus?.();
@@ -14944,7 +14954,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   function deleteAccount(){
     const owner=activeIdentity?.id,username=activeIdentity?.username;
     const d=wnSheet(wnLang('Delete account','Eliminar cuenta'),'wnDeleteAccount');
-    d.append(wnEl('p',wnLang('This permanently removes your WutNeed account. You will lose account access and rewards. Lists and activity shared with others may remain. This account’s saved shopping data and receipt photos on this browser will be removed. Downloads, older unassigned data and copies on other devices remain.','Esto elimina tu cuenta de WutNeed permanentemente. Perderás el acceso y los premios. Las listas y actividades compartidas pueden permanecer. Se eliminarán los datos de compras y las fotos de recibos de esta cuenta en este navegador. Quedarán las descargas, los datos antiguos sin asignar y las copias de otros dispositivos.')));
+    d.append(wnEl('p',wnLang('This permanently removes your WutNeed account. You will lose account access and rewards. Lists you own that only you can access will be deleted. Their item photos will be queued for deletion. Lists other people can access will stay. This account’s saved shopping data and receipt photos on this browser will be removed. Downloads, older unassigned data and copies on other devices remain.','Esto elimina tu cuenta de WutNeed permanentemente. Perderás el acceso y los premios. Se eliminarán las listas de tu propiedad a las que solo tú tienes acceso. Sus fotos quedarán pendientes de eliminación. Se conservarán las listas a las que otras personas tienen acceso. Se eliminarán los datos de compras y las fotos de recibos de esta cuenta en este navegador. Quedarán las descargas, los datos antiguos sin asignar y las copias de otros dispositivos.')));
     if(!owner){
       d.append(wnButton(wnLang('Sign in to continue','Iniciar sesión para continuar'),()=>{
         d.close();if(!profileDialog.open)profileButton.click();wnAccountMode('login');
@@ -14969,7 +14979,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
         try{
           const fresh=await identityRequest('me');
           if(!d.open||fresh.identity?.id!==owner||owner!==activeIdentity?.id)throw Error(wnLang('Account changed. Sign in again.','La cuenta cambió. Vuelve a iniciar sesión.'));
-          const result=await identityRequest('delete',{accountId:owner,password:pwd.value,confirm:true});
+          const result=await identityRequest('delete',{accountId:owner,password:pwd.value,confirm:true,privateListsConfirmed:true});
           if(result.ok!==true)throw Error(wnLang('Deletion could not be confirmed.','No se pudo confirmar la eliminación.'));
           d.close();renderIdentity(null);profileDialog.close();
           const cleaned=await wnPurgePersonal(owner);
