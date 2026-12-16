@@ -15,13 +15,27 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
         <stop offset="1" stop-color="#54efcf" stop-opacity="0"/>
       </radialGradient></defs>
       <ellipse cx="316" cy="235" rx="83" ry="94" fill="url(#wnAskLight)"/>` : ''}
-      <image clip-path="url(#${id})" width="${w}" height="${h}" href="${url}"/>
+      <image clip-path="url(#${id})" width="${w}" height="${h}" data-src="${url}"/>
     </svg>`
   }
   const hero = ask ? illustration('ask','0 137 1086 409',1086,1448,
     'M51 442 C-31 354 52 195 174 216 C214 220 264 245 265 286 C282 312 290 342 282 369 L323 373 Q319 345 332 332 Q317 302 332 266 L300 203 Q298 194 309 192 L332 185 Q342 184 365 235 Q375 232 386 245 Q405 246 423 282 Q436 277 439 291 C474 282 487 322 514 364 Q536 358 557 366 Q557 352 568 346 L625 233 Q651 177 735 206 Q750 200 764 207 L820 173 Q864 124 900 164 Q930 203 854 268 L937 391 Q947 411 927 427 Q935 428 947 449 L993 470 Q998 474 997 480 L1022 485 Q1040 486 1044 509 Q1054 516 1051 533 L1013 543 H853 L839 536 L848 483 Q827 494 812 472 L791 437 L691 541 L76 544 Q32 538 44 486 Q26 458 51 442Z') : ''
   root.classList.add('wnq')
   root.innerHTML = `<header class="${ask?'ask-head':'offers-head'}"><div class="brand">WutNeed?</div><h1></h1>${ask?'':'<p class="tagline"></p>'}${hero}<div class="tools"></div></header><div class="body"></div>`
+  if (ask) {
+    const picture = root.querySelector('.ask-head image')
+    const dialog = root.closest('dialog')
+    const show = () => picture.setAttribute('href',picture.dataset.src)
+    if (!dialog || dialog.open) show()
+    else {
+      const firstOpen = new MutationObserver(() => {
+        if (!dialog.open) return
+        firstOpen.disconnect()
+        show()
+      })
+      firstOpen.observe(dialog,{attributes:true,attributeFilter:['open']})
+    }
+  }
   root.querySelector('h1').textContent = t(ask?'Quick Ask':'Quick Offers')
   if (!ask) root.querySelector('.tagline').textContent = t('Thoughtfulness in motion.')
   const tools = root.querySelector('.tools')
@@ -53,6 +67,7 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     const courier=document.createElement('div')
     courier.className='courier'
     const mascot=document.createElement('img')
+    mascot.loading='lazy'
     mascot.src='/assets/quick-offers-jersey.svg'
     mascot.alt=''
     courier.append(mascot)
@@ -74,8 +89,8 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   const view=mountQuickAsk(body,{
     labels:{choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Quick Ask'),
       remove:t('Remove'),sent:t('Sent'),...(es?{to:'Para',add:'Añadir personas o grupos',sending:'Enviando…',
-      failed:'No se confirmó el envío. Revisa Enviados antes de volver a intentarlo.',pickError:'No se pudieron abrir los destinatarios.'}:
-      {failed:'Send unconfirmed. Check Sent before trying again.'})},
+      failed:'No se confirmó el envío. Revisa Mis solicitudes antes de volver a intentarlo.',pickError:'No se pudieron abrir los destinatarios.'}:
+      {failed:'Send unconfirmed. Check My Asks before retrying.'})},
     maxLength:document.getElementById('wnQRText')?.maxLength,
     pick:current=>new Promise((resolve,reject)=>{
       handlers.pick(current,items=>resolve(items.map(r=>({...r,label:r.name}))))
@@ -88,7 +103,7 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
     root.querySelector('h1').textContent=t('Quick Ask')
     view.relabel({choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Quick Ask'),
       remove:t('Remove'),sent:t('Sent'),to:es?'Para':'To',add:es?'Añadir personas o grupos':'Add people or groups',
-      sending:es?'Enviando…':'Sending…',failed:es?'Revisa Enviados antes de volver a intentarlo.':'Check Sent before trying again.',
+      sending:es?'Enviando…':'Sending…',failed:es?'Revisa Mis solicitudes antes de volver a intentarlo.':'Check My Asks before retrying.',
       pickError:es?'No se pudieron abrir los destinatarios.':'Could not open recipients.'})
   }
   new MutationObserver(relabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
