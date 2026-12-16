@@ -438,10 +438,16 @@
   color: #666;
 }
 
-#tripSummaryClose {
-  margin-top: 20px;
-  width: 100%;
-}/* Shopping History */
+#wnPaidForm{margin:16px 0;display:grid;gap:8px}
+#wnPaidForm label{font-weight:700}
+#wnPaidForm .wn-paid-row{display:flex;gap:10px;align-items:stretch}
+#wnPaidForm input{flex:1;min-width:0;width:0;font-size:1rem}
+#wnPaidForm #tripSummaryClose{width:auto;margin:0;min-height:48px;padding:8px 16px}
+#wnPaidHint,#wnPaidError{margin:0;font-size:.9rem;overflow-wrap:anywhere}
+#wnPaidError:empty,#wnPaidHint:empty{display:none}
+#wnPaidForm #receiptClear{width:auto;justify-self:start}
+#wnPaidForm [hidden]{display:none!important}
+#wnPaidForm{scroll-margin:1rem}/* Shopping History */
 
 #tripHistoryPanel {
   margin-top: 24px;
@@ -2677,6 +2683,43 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 #peopleSearchResult .people-actions{flex-wrap:wrap;align-items:center}
 #peopleSearchResult .people-actions p{margin:0;font-weight:600}
 </style>
+<style>
+#tripSummaryDialog#tripSummaryDialog{
+  --tr-border:#59476b;--tr-sub:#cabfd7;--tr-text:#faf6ff;
+  color-scheme:dark;background:radial-gradient(ellipse at 5% 0%,#30213f 0,transparent 46%),linear-gradient(145deg,#1d1727,#121015 85%)!important;
+  border:1px solid var(--tr-border)!important;border-radius:24px!important;
+  box-shadow:0 18px 55px #0009;color:var(--tr-text)!important;
+  padding:20px!important;width:min(94vw,440px);max-height:90dvh;
+  font-family:inherit;overflow-wrap:anywhere;overscroll-behavior:contain}
+#tripSummaryDialog::backdrop{background:#080611af;backdrop-filter:blur(4px)}
+#tripSummaryDialog .trip-summary-header{display:grid;grid-template-columns:46px 1fr;text-align:start;column-gap:12px;align-items:center}
+#tripSummaryDialog .trip-summary-icon{grid-row:span 2;width:46px;height:46px;font-size:25px;background:linear-gradient(145deg,#8750c0,#382552)!important;color:#fff!important;border:1px solid #d9adff;box-shadow:0 0 16px #b16cff3d}
+#tripSummaryDialog #tripSummaryTitle{font-size:calc(1.3rem * var(--wn-type-scale,1));line-height:1.12;margin:0;color:var(--tr-text)!important}
+#tripSummaryDialog :is(.muted,small,.trip-budget-note,#wnPaidHint){color:var(--tr-sub)!important;line-height:1.38}
+#tripSummaryDialog #tripSummaryDate{font-size:.9em;margin:4px 0 0}
+#tripSummaryDialog #wnPaidForm{margin:20px 0 14px}
+#tripSummaryDialog #wnPaid{color:var(--tr-text)!important;border:1px solid #78618e!important;background:#130f1b!important;border-radius:14px;padding:12px}
+#tripSummaryDialog #wnPaid::placeholder{color:#baaec8}
+#tripSummaryDialog button.outline{background:linear-gradient(125deg,#30253f,#1d1826)!important;border:1px solid #67537a!important;border-radius:14px;color:var(--tr-text)!important}
+#tripSummaryDialog #wnPaidForm #tripSummaryClose{background:linear-gradient(115deg,#8740c5,#5047b2 66%,#246492)!important;border:1px solid #d2afff!important;color:white!important;border-radius:14px;box-shadow:0 0 12px #b475ff40;font-weight:700}
+#tripSummaryDialog button:active{filter:brightness(1.25)}
+#tripSummaryDialog :focus-visible{outline:2px solid #d7b6ff;outline-offset:2px}
+#tripSummaryDialog #wnPaidError,#tripSummaryDialog #receiptClear,#tripSummaryDialog .budget-over{color:#ffb8bd!important}
+#tripSummaryDialog .budget-under{color:#9cead4!important}
+#tripSummaryDialog :is(#receiptPanel,.trip-budget-summary,.trip-duration){border:0!important;border-top:1px solid #493c55!important;margin:14px 0 0;padding:14px 0 0;background:transparent!important}
+#tripSummaryDialog #receiptPanel #receiptHint{margin:5px 0;font-size:.86em}
+#tripSummaryDialog #receiptStatus:empty{display:none}
+#tripSummaryDialog .trip-duration{display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:start;margin-bottom:12px}
+#tripSummaryDialog .trip-duration strong{font-size:1em;margin:0;text-align:end}
+#tripSummaryDialog .trip-summary-grid{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#tripSummaryDialog .trip-stat{background:#261e31!important;padding:9px 6px;border-radius:14px;border:1px solid #45374f}
+#tripSummaryDialog .trip-stat strong{font-size:calc(1rem * var(--wn-type-scale,1));margin-top:3px}
+#tripSummaryDialog :is(.trip-stat small,.trip-duration small,.trip-budget-note){font-size:calc(.85rem * var(--wn-type-scale,1))}
+#tripSummaryDialog #tripProductsHeading{min-height:38px;cursor:pointer}
+#tripSummaryDialog #tripBudgetNote{margin-bottom:0}
+@media(max-width:350px){#tripSummaryDialog#tripSummaryDialog{padding:14px!important}#tripSummaryDialog #wnPaidForm .wn-paid-row{display:grid;grid-template-columns:minmax(0,1fr)}#tripSummaryDialog #wnPaid{width:100%;box-sizing:border-box}}
+@media(forced-colors:active){#tripSummaryDialog *{forced-color-adjust:auto}}
+</style>
 </head>
 <body>
 <style>
@@ -3252,7 +3295,7 @@ html[data-entry="checking"] #wnEntry img{display:none}
 
   <div class="trip-summary-header">
 
-    <div class="trip-summary-icon">✓</div>
+    <div class="trip-summary-icon" aria-hidden="true">✓</div>
 
     <h2 id="tripSummaryTitle">
       Shopping complete!
@@ -3262,6 +3305,41 @@ html[data-entry="checking"] #wnEntry img{display:none}
 
   </div>
 
+  <form id="wnPaidForm">
+    <label id="wnPaidLabel" for="wnPaid">Amount paid ($)</label>
+    <div class="wn-paid-row">
+      <input id="wnPaid" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-describedby="wnPaidHint wnPaidError">
+      <button type="submit" id="tripSummaryClose" class="primary">Done ✓</button>
+    </div>
+    <p id="wnPaidError" role="alert"></p>
+    <p id="wnPaidHint" class="muted" aria-live="polite"></p>
+    <button type="button" id="receiptClear" class="outline hide">Remove actual total</button>
+  </form>
+<!-- Receipt Scanning -->
+
+<section id="receiptPanel" aria-labelledby="receiptHeading">
+
+  <strong id="receiptHeading">
+    Receipt
+  </strong>
+
+  <p id="receiptHint" class="muted"></p>
+  <div id="receiptSaved" hidden>
+    <button id="receiptView" type="button" class="outline">
+      <img id="receiptPreview" alt="">
+      <span id="receiptViewLabel"></span>
+    </button>
+    <button id="receiptRemove" type="button" class="outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+  </div>
+  <p id="receiptStatus" role="status" aria-live="polite"></p>
+  <div class="receipt-actions">
+    <div class="wn-photo-pair">
+      <button type="button" id="receiptScan" class="outline">Take photo</button>
+      <button type="button" id="receiptChoose" class="outline">Choose photo</button>
+    </div>
+    <button type="button" id="receiptRead" class="outline" hidden></button>
+  </div>
+</section>
   <div class="trip-duration">
 
     <small id="tripDurationLabel">
@@ -3340,59 +3418,6 @@ html[data-entry="checking"] #wnEntry img{display:none}
        class="trip-budget-note"></p>
 
   </div>
-<!-- Receipt Scanning -->
-
-<details id="receiptPanel" class="hide">
-
-  <summary id="receiptHeading">
-    Receipt
-  </summary>
-
-  <div class="trip-budget-row">
-
-    <span id="receiptActualLabel">
-      Actual total
-    </span>
-
-    <strong id="receiptActual">—</strong>
-
-  </div>
-
-  <div class="trip-budget-row">
-
-    <span id="receiptBalanceLabel">
-      Actual budget remaining
-    </span>
-
-    <strong id="receiptBalance">—</strong>
-
-  </div>
-
-  <p id="receiptHint" class="muted"></p>
-  <div id="receiptSaved" hidden>
-    <button id="receiptView" type="button" class="outline">
-      <img id="receiptPreview" alt="">
-      <span id="receiptViewLabel"></span>
-    </button>
-    <button id="receiptRemove" type="button" class="outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
-  </div>
-  <p id="receiptStatus" role="status" aria-live="polite"></p>
-  <div class="receipt-actions">
-    <div class="wn-photo-pair">
-      <button type="button" id="receiptScan" class="outline">Take photo</button>
-      <button type="button" id="receiptChoose" class="outline">Choose photo</button>
-    </div>
-    <button type="button" id="receiptRead" class="outline" hidden></button>
-    <button type="button" id="receiptManual" class="outline">Enter actual total</button>
-    <button type="button" id="receiptClear" class="outline hide">Remove actual total</button>
-  </div>
-</details>
-  <button type="button"
-          id="tripSummaryClose"
-          class="primary">
-    Done ✓
-  </button>
-
 </dialog><input type="file" id="wnInlinePhotoFile" accept="image/*" hidden><dialog id="photoDialog">
   <div class="stack">
 
@@ -4931,6 +4956,8 @@ function hasNewActivity(listId) {
 
     if (item) {
       item.done = extra.done;
+      if(item.done&&!list.shopping&&extra.cartCheck)item.pendingCart=true;
+      else delete item.pendingCart;
 
       if (!item.done && Array.isArray(list.shopping?.previouslyDone)) {
         list.shopping.previouslyDone =
@@ -5262,6 +5289,8 @@ async function act(action, extra = {}) {
   actionRevision++;
 
   const epoch=wnManagedEpoch;
+  if(action==='check'&&extra.done&&!lists[l.id].shopping&&wnKind()!=='bills'&&budgetForList().enabled)
+    extra={...extra,cartCheck:true};
   const previousList = structuredClone(lists[l.id]);
   const check=action==='check'?wnBeginCheck(l.id):null;
   let verify=false;
@@ -5834,32 +5863,45 @@ function budgetMoney(cents) {
   ).format(cents / 100);
 }
 
-function askBudgetMoney(message, previous) {
-  const answer = prompt(
-    message,
-    previous == null
-      ? ''
-      : (previous / 100).toFixed(2)
-  );
-
-  if (answer === null) return undefined;
-
-  const value = answer.trim().replace(',', '.');
-
-  if (!value) return null;
-
-  if (!/^\d+(\.\d{1,2})?$/.test(value) ||
-      Number(value) > 1000000) {
-
-    toast(budgetText(
-      'Please enter a valid dollar amount.',
-      'Introduce una cantidad válida.'
-    ));
-
-    return undefined;
-  }
-
-  return Math.round(Number(value) * 100);
+function wnBudgetItems(list){
+  const previous=new Set(list.shopping?.previouslyDone||[]);
+  return list.items.filter(i=>!i.done||(list.shopping?!previous.has(i.id):i.pendingCart===true));
+}
+function wnAmountEditor(previous,target=null){
+  return new Promise(resolve=>{
+    const lid=current,epoch=wnManagedEpoch;
+    const sheet=wnSheet(target?wnLang('Receipt total','Total del recibo'):wnLang('Budget per trip','Presupuesto por viaje'),'wnAmount');
+    const form=wnEl('form',null,'stack'),label=wnEl('label',wnLang('Amount ($)','Importe ($)'));
+    const field=wnEl('input'),error=wnEl('p','','muted');
+    field.id='wnAmountUSD';field.inputMode='decimal';field.autocomplete='off';
+    field.value=previous==null?'':(previous/100).toFixed(2);field.placeholder='0.00';
+    error.id='wnAmountError';error.setAttribute('role','alert');field.setAttribute('aria-describedby',error.id);
+    label.append(field);
+    const save=wnButton(wnLang('Save','Guardar'),null,'primary');save.type='submit';
+    form.append(wnEl('p',target?wnLang('Include tax. Your estimate stays in History.','Incluye impuestos. Tu estimación queda en el historial.'):
+      wnLang('This amount resets each trip. Estimates exclude tax.','El presupuesto se reinicia en cada viaje. Las estimaciones no incluyen impuestos.')),label,error,save);
+    let result;
+    function finish(value){
+      if(!sheet.open)return;
+      if(current!==lid||epoch!==wnManagedEpoch||(target&&!receiptCurrent(target)))return sheet.close();
+      if(busy){error.textContent=wnLang('Wait for saving to finish.','Espera a que se guarde.');return;}
+      result=value;sheet.close();
+    }
+    if(!target&&previous!=null)form.append(wnButton(wnLang('Clear budget','Borrar presupuesto'),()=>finish(null)));
+    form.append(wnButton(wnLang('Cancel','Cancelar'),()=>sheet.close()));
+    field.oninput=()=>{error.textContent='';field.removeAttribute('aria-invalid')};
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const amount=wnMoneyInput(field.value);
+      if(!validBudgetPrice(amount)){
+        error.textContent=wnLang('Enter $0 to $1,000,000 with up to two decimal places.','Escribe entre $0 y $1 000 000 con hasta dos decimales.');
+        field.setAttribute('aria-invalid','true');field.focus();return;
+      }
+      finish(amount);
+    };
+    sheet.onclose=()=>resolve(current===lid&&epoch===wnManagedEpoch?result:undefined);
+    sheet.append(form);sheet.showModal();field.focus();field.select();
+  });
 }
 
 function renderBudget(list) {
@@ -5923,13 +5965,7 @@ renderPriceWatch();
   let needed = 0;
   let missing = 0;
 
-  const previouslyDone = new Set(
-    list.shopping?.previouslyDone || []
-  );
-
-  for (const item of list.items) {
-    if (item.done && previouslyDone.has(item.id)) continue;
-
+  for (const item of wnBudgetItems(list)) {
     const price = resolvedItemPrice(item).cents;
 
     if (!Number.isInteger(price) || price < 0) {
@@ -5953,17 +5989,17 @@ renderPriceWatch();
           'Fijar presupuesto'
         )
       : budgetText(
-          'Budget: ',
-          'Presupuesto: '
+          'Per trip: ',
+          'Por viaje: '
         ) + budgetMoney(budget.limit);
 
   $('budgetSet').disabled = busy;
 
   $('budgetTotalLabel').textContent =
-    budgetText('Estimated total', 'Total estimado');
+    list.shopping?budgetText('Estimated total','Total estimado'):budgetText('Next trip estimate','Estimación del próximo viaje');
 
   $('budgetBalanceLabel').textContent =
-    budgetText('Projected balance', 'Saldo estimado');
+    list.shopping?budgetText('Projected balance','Saldo estimado'):budgetText('Next trip balance','Saldo del próximo viaje');
 
   $('budgetCartLabel').textContent =
     budgetText('In cart', 'En el carrito');
@@ -6010,12 +6046,12 @@ $('budgetNeeded').textContent =
 
   $('budgetNote').textContent = missing
     ? budgetText(
-        `${missing} item(s) without prices. Estimate incomplete.`,
-        `${missing} artículo(s) sin precio. Estimación incompleta.`
+        `${missing} item${missing===1?'':'s'} without a price. Estimate incomplete.`,
+        `${missing} artículo${missing===1?'':'s'} sin precio. Estimación incompleta.`
       )
     : budgetText(
-        'Estimated prices before tax.',
-        'Precios estimados antes de impuestos.'
+        list.shopping?'Estimates exclude tax.':'Next trip · Cart and remaining items, before tax.',
+        list.shopping?'Estimaciones sin impuestos.':'Próximo viaje · Carrito y pendientes, sin impuestos.'
       );
 }
 // Open the dedicated Smart Budget page
@@ -6047,25 +6083,10 @@ $('budgetToggle').onclick = () => {
 };
 
 // Set or change the shopping budget
-$('budgetSet').onclick = () => {
-  if (busy || !getList()) return;
-
-  const budget = budgetForList();
-
-  const limit = askBudgetMoney(
-    budgetText(
-      'Enter your shopping budget in dollars. Leave blank to clear.',
-      'Introduce tu presupuesto en dólares. Déjalo vacío para borrar.'
-    ),
-    budget.limit
-  );
-
-  if (limit === undefined) return;
-
-  saveBudget({
-    ...budget,
-    limit
-  });
+$('budgetSet').onclick = async () => {
+  if (busy || !getList() || $('wnAmount')) return;
+  const limit=await wnAmountEditor(budgetForList().limit);
+  if(limit!==undefined&&$('budgetPage').open)saveBudget({...budgetForList(),limit});
 };
 
 // Display individual product prices
@@ -6933,6 +6954,21 @@ $('addForm').onsubmit = async e => {
   const originalList = current;
 
   if (!name) return;
+  if($('wnRepeat')?.open)return;
+  const epoch=wnManagedEpoch;
+  const normalizeName=v=>String(v).normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+  if(wnKind()!=='bills'&&getList()?.items.some(i=>!i.done&&normalizeName(i.name)===normalizeName(name))){
+    const proceed=await new Promise(resolve=>{
+      const sheet=wnSheet(wnLang('Already on your list','Ya está en tu lista'),'wnRepeat');
+      let yes=false;
+      sheet.onclose=()=>resolve(yes);
+      sheet.append(wnEl('p',name+(qty?' · '+qty:'')),
+        wnButton(wnLang('Go back','Volver'),()=>sheet.close(),'primary'),
+        wnButton(wnLang('Add separately','Agregar por separado'),()=>{yes=true;sheet.close()}));
+      sheet.showModal();
+    });
+    if(!proceed||busy||epoch!==wnManagedEpoch||current!==originalList||$('itemName').value.trim()!==name||$('qty').value.trim()!==qty)return;
+  }
 
   $('addForm').reset();
   updateSavedStar();
@@ -7306,19 +7342,24 @@ function saveActualTripTotal(target, total) {
 }
 
 function renderReceiptPanel(trip, budget) {
-
+  if(budget&&trip.itemCountAccurate===true){
+    const limit=budget.limit;
+    $('tripBudgetHeading').textContent=wnLang('Smart Budget','Presupuesto inteligente');
+    $('tripBudgetLimitLabel').textContent=wnLang('Trip budget','Presupuesto del viaje');
+    $('tripBudgetLimit').textContent=validBudgetPrice(limit)?budgetMoney(limit):'—';
+    wnPaidHint();
+  }
   const target=receiptTarget,hasPhoto=!!target?.photo;
   $('receiptPanel').classList.remove('hide');
-  $('receiptHeading').textContent=hasPhoto || actualTripTotal(current,trip.id)!==null
-    ? budgetText('View receipt','Ver recibo'):budgetText('Add Receipt','Añadir recibo');
+  $('receiptHeading').textContent=hasPhoto?wnLang('View receipt photo','Ver foto del recibo'):wnLang('Add receipt photo','Añadir foto del recibo');
   $('receiptSaved').hidden=$('receiptRead').hidden=!hasPhoto;
   $('receiptViewLabel').textContent=budgetText('View photo','Ver foto');
   const remove=budgetText('Remove photo','Eliminar foto');
   $('receiptRemove').title=remove;
   $('receiptRemove').setAttribute('aria-label',remove);
   $('receiptHint').textContent=budgetText(
-    'Receipt photos stay in this browser and are private to your profile.',
-    'Las fotos de recibos se guardan en este navegador y son privadas para tu perfil.'
+    'Private to your profile in this browser.',
+    'Foto privada de tu perfil en este navegador.'
   );
   $('receiptScan').textContent=budgetText('Take photo','Tomar foto');
   $('receiptChoose').textContent=budgetText('Choose photo','Elegir foto');
@@ -7327,59 +7368,13 @@ function renderReceiptPanel(trip, budget) {
     target?.suggestion!=null?budgetText('Review ','Revisar ')+budgetMoney(target.suggestion):
     budgetText('Scan total','Escanear total');
 
-  $('receiptActualLabel').textContent =
-    budgetText('Actual total', 'Total real');
-
-  $('receiptBalanceLabel').textContent =
-    budgetText(
-      'Actual budget remaining',
-      'Presupuesto restante real'
-    );
-
-  $('receiptManual').textContent =
-    budgetText(
-      'Enter actual total',
-      'Introducir total real'
-    );
-
   $('receiptClear').textContent =
     budgetText(
       'Remove actual total',
       'Eliminar total real'
     );
 
-  const total = actualTripTotal(
-    current, trip.id
-  );
-
-  const balance =
-    total !== null &&
-    validBudgetPrice(budget?.limit)
-
-      ? budget.limit - total
-
-      : null;
-
-  $('receiptActual').textContent =
-    total === null
-      ? '—'
-      : budgetMoney(total);
-
-  $('receiptBalance').textContent =
-    balance === null
-      ? '—'
-      : budgetMoney(balance);
-
-  $('receiptBalance').classList.toggle(
-    'budget-over',
-    balance !== null && balance < 0
-  );
-
-  $('receiptBalance').classList.toggle(
-    'budget-under',
-    balance !== null && balance >= 0
-  );
-
+  const total=actualTripTotal(current,trip.id);
   $('receiptClear').classList.toggle(
     'hide', total === null
   );
@@ -7392,31 +7387,16 @@ function refreshReceiptViews(target) {
     receiptTarget?.trip.id !== target.trip.id
   ) return;
 
-  renderReceiptPanel(
-    target.trip,
-    target.budget
-  );
+  wnPaidReset();
+  renderReceiptPanel(target.trip,target.budget);
 
   renderTripHistory(getList());
 }
 
-function confirmReceiptTotal(target, suggestion) {
-
-  const total = askBudgetMoney(
-
-    budgetText(
-      'Confirm the actual receipt total, including tax.',
-      'Confirma el total real del recibo, incluidos los impuestos.'
-    ),
-
-    suggestion
-  );
-
-  if (
-    total === undefined ||
-    total === null
-  ) return;
-
+async function confirmReceiptTotal(target,suggestion){
+  if(!receiptCurrent(target)||$('wnAmount'))return;
+  const total=await wnAmountEditor(suggestion,target);
+  if(!validBudgetPrice(total)||!receiptCurrent(target))return;
   if (saveActualTripTotal(target, total)) {
     stopReceiptScan(target);
     target.suggestion=null;
@@ -7552,7 +7532,7 @@ function receiptMessage(message='',error=false) {
 
 function receiptSaving(value) {
   receiptBusy=value;
-  for(const id of ['receiptScan','receiptChoose','receiptRead','receiptManual',
+  for(const id of ['receiptScan','receiptChoose','receiptRead','wnPaid',
                   'receiptClear','receiptRemove','receiptView','tripSummaryClose']){
     $(id).disabled=value;
   }
@@ -7570,6 +7550,7 @@ function resetReceipt() {
   stopReceiptScan(receiptTarget);
   if(receiptTarget?.url)URL.revokeObjectURL(receiptTarget.url);
   receiptTarget=null;
+  $('wnPaid').value='';$('wnPaidHint').textContent=$('wnPaidError').textContent='';
   $('receiptPreview').removeAttribute('src');
   $('receiptSaved').hidden=$('receiptRead').hidden=true;
   receiptSaving(false);
@@ -7584,7 +7565,7 @@ function setReceiptImage(target,blob) {
   target.suggestion=null;
   if(blob){
     $('receiptPreview').src=target.url;
-    $('receiptPanel').open=true;
+
   }else{
     $('receiptPreview').removeAttribute('src');
   }
@@ -7741,21 +7722,50 @@ $('tripSummaryDialog').addEventListener('close',()=>{
   if(!$('tripSummaryDialog').open)resetReceipt();
 });
 
-$('receiptManual').onclick = () => {
-
-  if (receiptBusy || !receiptTarget) return;
-
-  const target = receiptTarget;
-
-  confirmReceiptTotal(
-    target,
-    actualTripTotal(
-      target.listId,
-      target.trip.id
-    )
-  );
-};
-
+function wnPaidHint(){
+  const t=receiptTarget;
+  if(!t)return;
+  const field=$('wnPaid'),value=wnMoneyInput(field.value);
+  const limit=t.budget?.limit,estimate=tripEstimate(t.trip,t.budget);
+  $('wnPaidError').textContent='';
+  field.removeAttribute('aria-invalid');
+  const parts=[];
+  if(estimate!==null)parts.push(wnLang('Estimate ','Estimación ')+budgetMoney(estimate));
+  if(validBudgetPrice(value)&&validBudgetPrice(limit)){
+    const delta=limit-value;
+    parts.push((delta<0?wnLang('Over budget ','Exceso '):wnLang('Remaining ','Saldo '))+budgetMoney(Math.abs(delta)));
+  }
+  $('wnPaidHint').textContent=parts.join(' · ');
+  if(t.budget&&t.trip.itemCountAccurate){
+    const entered=validBudgetPrice(value);
+    const amount=entered?value:estimate;
+    const diff=amount!==null&&validBudgetPrice(limit)?limit-amount:null;
+    $('tripCartLabel').textContent=entered?wnLang('Paid','Pagado'):wnLang('Estimated total','Total estimado');
+    $('tripCartTotal').textContent=amount===null?wnLang('Price missing','Falta el precio'):budgetMoney(amount);
+    $('tripBalanceLabel').textContent=entered?wnLang('Actual remaining','Saldo real'):wnLang('Estimated remaining','Saldo estimado');
+    $('tripBalance').textContent=diff===null?'—':budgetMoney(diff);
+    $('tripBalance').classList.toggle('budget-over',diff!==null&&diff<0);
+    $('tripBalance').classList.toggle('budget-under',diff!==null&&diff>=0);
+    $('tripBudgetNote').textContent=estimate===null?wnLang('Incomplete estimate.','Estimación incompleta.'):
+      entered?wnLang('Original estimate before tax: ','Estimación original sin impuestos: ')+budgetMoney(estimate):
+      wnLang('Estimate before tax.','Estimación sin impuestos.');
+  }
+}
+function wnPaidReset(){
+  const t=receiptTarget;
+  if(!t)return;
+  const total=actualTripTotal(t.listId,t.trip.id);
+  $('wnPaidLabel').textContent=wnLang('Amount paid ($) including tax','Total pagado ($) con impuestos');
+  $('wnPaid').placeholder=wnLang('Optional','Opcional');
+  $('wnPaid').value=total===null?'':(total/100).toFixed(2);
+  wnPaidHint();
+}
+$('wnPaid').oninput=wnPaidHint;
+function wnPaidError(text){
+  $('wnPaidError').textContent=text;
+  $('wnPaid').setAttribute('aria-invalid','true');
+  $('wnPaid').focus();
+}
 $('receiptClear').onclick = () => {
 
   if (receiptBusy || !receiptTarget) return;
@@ -7992,8 +8002,8 @@ function renderSpendingInsights(list) {
 
     [
       budgetText(
-        'Estimated net budget balance',
-        'Saldo neto estimado'
+        `Estimated balance · ${budgetedTrips} ${budgetedTrips===1?'trip':'trips'}`,
+        `Saldo estimado · ${budgetedTrips} ${budgetedTrips===1?'viaje':'viajes'}`
       ),
       budgetedTrips
         ? budgetMoney(budgetBalance)
@@ -8251,7 +8261,8 @@ function showTripSummary(trip, budget) {
     listId:current,trip,budget,epoch:wnManagedEpoch,owner:wnManagedAccount,
     key:[wnManagedAccount,current,trip.id],photo:null,changed:false
   };
-  $('receiptPanel').open = actualTripTotal(current,trip.id)!==null;
+
+  wnPaidReset();
 
   $('receiptStatus').textContent = '';
 
@@ -8359,91 +8370,11 @@ function showTripSummary(trip, budget) {
     !showBudget
   );
 
-  if (showBudget) {
-
-    let total = 0;
-    let missing = 0;
-
-    for (const id of trip.collectedItemIds || []) {
-
-      const price = budget.prices[id];
-
-      if (validBudgetPrice(price)) {
-        total += price;
-      } else {
-        missing++;
-      }
-    }
-
-    const balance =
-      budget.limit === null || missing > 0
-        ? null
-        : budget.limit - total;
-
-    $('tripBudgetHeading').textContent =
-      budgetText(
-        'Smart Budget',
-        'Presupuesto inteligente'
-      );
-
-    $('tripBudgetLimitLabel').textContent =
-      budgetText(
-        'Shopping budget',
-        'Presupuesto'
-      );
-
-    $('tripCartLabel').textContent =
-      budgetText(
-        'Estimated cart total',
-        'Total estimado del carrito'
-      );
-
-    $('tripBalanceLabel').textContent =
-      budgetText(
-        'Estimated budget remaining',
-        'Presupuesto restante estimado'
-      );
-
-    $('tripBudgetLimit').textContent =
-      budget.limit === null
-        ? '—'
-        : budgetMoney(budget.limit);
-
-    $('tripCartTotal').textContent = missing ? wnLang('Price missing','Falta el precio') : budgetMoney(total);
-
-    $('tripBalance').textContent =
-      balance === null
-        ? '—'
-        : budgetMoney(balance);
-
-    $('tripBalance').classList.toggle(
-      'budget-over',
-      balance !== null && balance < 0
-    );
-
-    $('tripBalance').classList.toggle(
-      'budget-under',
-      balance !== null && balance >= 0
-    );
-
-    $('tripBudgetNote').textContent =
-      missing > 0
-        ? budgetText(
-            `${missing} collected item(s) without prices. Estimate incomplete.`,
-            `${missing} artículo(s) sin precio. Estimación incompleta.`
-          )
-        : budgetText(
-            'Estimated prices before tax. Not actual spending.',
-            'Precios estimados antes de impuestos. No son gastos reales.'
-          );
-  }
-
   void loadTripReceipt(receiptTarget);
   const dialog = $('tripSummaryDialog');
 
-  if (!dialog.open) {
-    dialog.showModal();
-  }
+  if (!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
 }
 
 // Finish shopping and display confirmed results
@@ -8479,7 +8410,17 @@ async function finishShoppingTrip() {
 }
 
 // Dismiss the shopping summary
-$('tripSummaryClose').onclick = () => {
+$('wnPaidForm').onsubmit=e=>{
+  e.preventDefault();
+  const t=receiptTarget;
+  if(receiptBusy||!receiptCurrent(t))return;
+  const total=wnMoneyInput($('wnPaid').value),old=actualTripTotal(t.listId,t.trip.id);
+  if(total===undefined)return wnPaidError(wnLang('Enter a nonnegative amount with up to two decimal places.','Usa un importe positivo o cero con hasta dos decimales.'));
+  if(total===null&&old!==null)return wnPaidError(wnLang('Enter an amount or choose Remove actual total.','Escribe el importe o elige Eliminar total real.'));
+  if(total!==old){
+    if(!saveActualTripTotal(t,total))return wnPaidError(wnLang('Could not save. Try again.','No se pudo guardar. Inténtalo de nuevo.'));
+    refreshReceiptViews(t);
+  }
   $('tripSummaryDialog').close();
 };
 $('startShop').onclick=async()=>{const listId=current;playDing();if(await act('start')&&current===listId&&getList()?.shopping){wnMotion($('shoppingBanner').querySelector('strong'),[{opacity:.78,transform:'translateX(-4px)'},{opacity:1,transform:'translateX(0)'}],220);}};
@@ -13704,7 +13645,7 @@ profileDialog.addEventListener('close', () => {
       if(['open groups','open my groups','open groups'].includes(v)){noOtherView();const b=id('navQuickAsk');if(!visible(b))throw Error('Quick Ask is not available. Sign in first.');closePanel();b.click();if(qaDialog.open)wnInlineOpen('invites');return;}
       let m=original.match(/^open list\s+(.+)$/i);if(m){noOtherView();const name=norm(m[1]);if(current)throw Error('Return to My Lists first.');const row=unique([...id('lists').querySelectorAll('[data-open]')],x=>visible(x)&&norm(x.querySelector('strong')?.textContent)===name);navigate(row);return;}
       if(['read my list','read list'].includes(v)){const l=listRequired();const needed=l.items.filter(x=>!x.done);tell(l.name+'. '+needed.length+' needed. '+needed.slice(0,30).map(x=>[x.name,x.qty].filter(Boolean).join(', ')).join('. ')+(needed.length>30?'. Open the list for more items.':''),{read:true});return;}
-      if(['read budget','how much have we spent'].includes(v)){const l=listRequired(),budget=budgetForList();if(!budget.enabled){tell('Smart Budget is off for this list.');return;}const prior=new Set(l.shopping?.previouslyDone||[]);let total=0,cart=0,missing=0;for(const item of l.items){if(item.done&&prior.has(item.id))continue;const p=resolvedItemPrice(item).cents;if(!Number.isInteger(p)||p<0){missing++;continue;}total+=p;if(item.done)cart+=p;}tell('Estimated total '+budgetMoney(total)+'. In cart '+budgetMoney(cart)+'. '+(budget.limit==null?'No budget limit set.':'Projected balance '+budgetMoney(budget.limit-total)+'.')+' '+missing+' items without prices.',{read:true});return;}
+      if(['read budget','how much have we spent'].includes(v)){const l=listRequired(),budget=budgetForList();if(!budget.enabled){tell('Smart Budget is off for this list.');return;}let total=0,cart=0,missing=0;for(const item of wnBudgetItems(l)){const p=resolvedItemPrice(item).cents;if(!Number.isInteger(p)||p<0){missing++;continue;}total+=p;if(item.done)cart+=p;}tell('Estimated total '+budgetMoney(total)+'. In cart '+budgetMoney(cart)+'. '+(budget.limit==null?'No budget limit set.':'Projected balance '+budgetMoney(budget.limit-total)+'.')+' '+missing+' items without prices.',{read:true});return;}
       if(['who is shopping','shopping status'].includes(v)){const rows=state.links.map(x=>lists[x.id]).filter(x=>x?.shopping);tell(rows.length?rows.map(x=>x.shopping.by+' is shopping for '+x.name).join('. '):'No active shopping trips in your loaded lists.',{read:true});return;}
       if(['read received requests','read my requests','read my messages','read sent requests','read notifications'].includes(v)){const f=()=>v==='read notifications'?readNotes():readRequests(v==='read sent requests'?'sent':'received');if(prefs.privateRead){prepare('Read private content aloud?',async()=>{await f();return last;},()=>true);}else await f();return;}
       m=original.match(/^reply to\s+(@?\S+)\s+with\s+(.+)$/i);if(m){await reply(m[1],m[2]);return;}
