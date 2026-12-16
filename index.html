@@ -2764,7 +2764,69 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 #wnCook .cookSpeak{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #wnCook [role=alert]:empty{display:none}
 </style>
-</head>
+<style>
+.wnDraft{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;color:inherit;width:100%;grid-column:1/-1}
+.wnDraft[hidden]{display:none!important}
+.wnDraft small{flex:1 1 130px;font-size:.88rem;line-height:1.35}
+dialog .wnDraft{display:flex!important;align-items:center}
+dialog .wnDraft[hidden]{display:none!important}
+dialog .wnDraft button.outline{width:auto!important;flex:0 0 auto!important;
+min-height:44px;font:inherit;padding:6px 10px}
+</style>
+<style>:root body #qaDialog #qaCompose#qaCompose:not([hidden]){gap:10px;}
+:root body #qaDialog #qaCompose#qaCompose :is(#wnChooseOffer,#wnQAPlace){background:transparent!important;box-shadow:none!important;border:0!important;border-bottom:1px solid #44434a!important;border-radius:0!important;padding:6px 0!important}
+:root body #qaDialog #qaCompose#qaCompose #wnChooseOffer{width:100%;border-top:1px solid #44434a!important}
+#qaDialog #qaCompose #wnChooseOffer summary{min-height:48px;overflow-wrap:anywhere}
+#qaDialog #qaCompose #sigHeading{font-weight:700;margin:0;max-width:100%;font-size:1.05em}
+:root body #qaDialog #qaCompose#qaCompose>.qa-preview{display:block!important;position:relative;overflow:visible!important;min-height:0;padding:0!important;background:linear-gradient(130deg,#292318,#161410 75%)!important;border:1px solid #72603c!important;box-shadow:inset 0 1px 0 #ffffff0a!important}
+:root body #qaDialog #qaCompose#qaCompose .qa-preview>:not(#sigText),:root body #qaDialog #qaCompose#qaCompose #wnTimerCycle{display:none!important}
+:root body #qaDialog #qaCompose#qaCompose #sigText{width:100%;display:block;padding:15px 16px;font:inherit;font-size:max(1.06em,16px);line-height:1.4;background:transparent!important;color:#fff!important;border:0!important;box-shadow:none!important;resize:vertical;field-sizing:content;min-height:calc(4.2em + 34px);max-height:34vh}
+#qaDialog #qaCompose .qa-preview:focus-within{outline:2px solid #ebd2a2}
+#qaDialog #qaCompose #sigTimer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#sigTitle{grid-column:1/-1;display:flex;align-items:center;gap:9px}
+#sigTitle svg{width:21px;height:21px}
+:root body #qaDialog #qaCompose #sigTimer button{border-radius:40px!important;min-height:46px;padding:4px;font:inherit;font-weight:600;border:1px solid #696872!important}
+#qaDialog #qaCompose #qaSend:disabled{filter:saturate(.35);opacity:.65}
+#qaDialog #qaCompose #sigHeading{order:-1}
+#qaDialog #qaCompose #sigTitle svg{display:block!important;fill:none;stroke:currentColor;stroke-width:1.8}
+:root body #qaDialog #qaCompose#qaCompose #sigText{resize:none}
+#qaDialog #qaCompose #wnChooseOffer summary span{min-width:0}
+:root body #qaDialog #qaCompose #wnQAPlace .wn-qa-place-label label{font-size:1rem!important;font-weight:600}
+:root body #qaDialog #qaCompose #wnQAPlace #qaDestination{background:#161410!important;color:#faf9f6!important;border:1px solid #72603c!important;box-shadow:none!important;padding:10px 14px}
+:root body #qaDialog #qaCompose #wnQAPlace #qaDestination::placeholder{color:#c9c2b3}
+:root body #qaDialog #qaCompose #sigTimer button[aria-pressed=false]{background:#17171b!important;color:#f4f3f0!important;box-shadow:none!important}
+:root body #qaDialog #qaCompose#qaCompose #wnTimerSendRow #qaSend:disabled{background:#29292e!important;color:#bdbdc5!important;opacity:1;border-color:#45454c!important;box-shadow:none!important}
+:root body #qaDialog #qaCompose#qaCompose #wnTimerSendRow #qaSend{font-weight:700!important;font-size:1.1em!important}
+#qaDialog #qaCompose #sigTimer button:active{transform:scale(.97)}
+@media(max-height:750px){:root body #qaDialog #qaCompose#qaCompose:not([hidden]){gap:7px}:root body #qaDialog #qaCompose #wnTimerSendRow{gap:11px}:root body #qaDialog #qaCompose#qaCompose #wnChooseOffer{padding:1px 0!important}}
+:root body #qaDialog #qaCompose#qaCompose #wnTimerSendRow #qaSend{display:flex!important;justify-content:center;align-items:center;gap:10px;border-radius:28px!important;min-height:54px}
+:root body #qaDialog #qaCompose#qaCompose #wnTimerSendRow #qaSend::before{content:''!important;display:block!important;width:23px;height:23px;flex:none;background:currentColor!important;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round'%3E%3Cpath d='M2 10 22 2 14 22 10 14Z M10 14 22 2'/%3E%3C/svg%3E") center/contain no-repeat}
+#qaDialog #qaCompose#qaCompose#qaCompose#qaCompose :is(#wnChooseOffer,#wnQAPlace){border:0!important}
+#qaDialog #qaCompose #sigTitle{font-weight:600}
+#qaDialog #qaCompose #sigTimer button{font-variant-numeric:tabular-nums}
+#qaDialog #qaCompose #sigTimer button[aria-pressed=true]::before{content:"✓";margin-inline-end:.32em;font-weight:700}
+@media (forced-colors:none){
+:root body #qaDialog #qaCompose #sigTimer button[aria-pressed=false]{border-color:#786848!important;background:#191712!important;color:#fffaf0!important}
+:root body #qaDialog #qaCompose #sigTimer button[aria-pressed=true]{background:#372b14!important;color:#ffdf8c!important;border-color:#f6cd72!important;box-shadow:inset 0 0 10px #ffdb7b25!important;font-weight:700!important}
+:root body #qaDialog #qaCompose#qaCompose #wnTimerSendRow #qaSend:enabled{
+color:#271902!important;border:1px solid #ffdf8a!important;
+background:linear-gradient(115deg,transparent 6%,#fffbd45c 16%,transparent 24%,transparent 71%,#fffbe776 79%,transparent 87%),linear-gradient(180deg,#ffe6a0,#f7cb63 54%,#e9b54b)!important;
+box-shadow:inset 0 2px 3px #fff7cfaa,inset 0 -2px 4px #9b650840,0 0 14px #ffcc5130!important}
+:root body #qaDialog #qaCompose #qaSend:enabled:active{filter:brightness(.9);transform:scale(.985)}
+}
+:root body #qaDialog #qaCompose#qaCompose #wnChooseOffer#wnChooseOffer{padding:0!important;width:100%;box-sizing:border-box}
+:root body #qaDialog #qaCompose#qaCompose #wnChooseOffer>summary{background:linear-gradient(130deg,#292318,#161410 75%)!important;border:1px solid #72603c!important;border-radius:16px!important;box-shadow:inset 0 1px 0 #ffffff0a!important;padding:10px 14px;box-sizing:border-box;min-height:56px;color:#fff;gap:9px}
+#qaDialog #qaCompose #wnChooseOffer>summary::after{color:#ffdf8c;flex:none}
+#qaDialog #qaCompose #wnChooseOffer>summary:focus-visible{outline:2px solid #ffdf8c;outline-offset:2px}
+:root body #qaDialog #qaCompose#qaCompose #wnChooseOffer>summary:active{border-color:#ffdf8c!important}
+</style><style>
+@media(forced-colors:none){
+:root[data-wn-theme][data-wn-r-finish] main.wrap #home #lists > .listcard[data-open][data-recipe=true]{
+background:linear-gradient(125deg,#603630,#382225 70%,#291c1e)!important;border-color:#cf8977!important;color:#fff6ed!important}
+:root main.wrap #home #lists > .listcard[data-recipe=true] small{color:#ffe2d7!important}
+}
+#lists .listcard[data-recipe=true] strong::before{content:"";display:inline-block;width:1.13em;height:1.13em;vertical-align:-.19em;margin-inline-end:.38em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffcfaf' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 14a4.6 4.6 0 0 1 1-9 5.8 5.8 0 0 1 10 0 4.6 4.6 0 0 1 1 9v7H6zM6 17h12M10 14l-1-3M14 14l1-3'/%3E%3C/svg%3E")}
+</style></head>
 <body>
 <style>
 html[data-entry] main.wrap :is(#home,#detail,#appBrand,#wnRDashboard,#mainNavigation),html:not([data-entry]) #wnEntry,#wnEntry [hidden]{display:none!important}
@@ -5129,7 +5191,17 @@ const wnTemplateText=a=>a[language==='es'?1:0];
 const wnKind=()=>getList()?.template||'';
 const wnSpec=()=>wnTemplates[wnKind()]||null;
 const wnMoney=c=>new Intl.NumberFormat(language==='es'?'es-US':'en-US',{style:'currency',currency:'USD'}).format(c/100);
+function wnRecipeCard(list){return Array.isArray(list?.recipeOrder)}
 function wnRemainingLabel(list){
+  if(wnRecipeCard(list)){
+    const ids=new Set(list.recipeOrder);
+    let ingredients=0,other=0;
+    for(const item of list.items)if(!item.done){if(ids.has(item.id))ingredients++;else other++}
+    const labels=[];
+    if(ingredients||!other)labels.push(ingredients+' '+wnLang(ingredients===1?'ingredient to get':'ingredients to get',ingredients===1?'ingrediente por comprar':'ingredientes por comprar'));
+    if(other)labels.push(other+' '+wnLang(other===1?'item to get':'items to get',other===1?'artículo por comprar':'artículos por comprar'));
+    return labels.join(' · ');
+  }
   const n=list.items.filter(i=>!i.done).length;
   if(list.template==='bills')return n+' '+wnLang(n===1?'bill unpaid':'bills unpaid',n===1?'factura sin pagar':'facturas sin pagar');
   if(list.template&&!['groceries','dinner'].includes(list.template))return n+' '+wnLang(n===1?'task left':'tasks left',n===1?'tarea pendiente':'tareas pendientes');
@@ -5827,8 +5899,8 @@ function renderPriceMemory() {
   $('priceMemoryHint').textContent =
     priceMemoryEnabled
       ? budgetText(
-          `${count} saved prices · ~ means remembered estimate`,
-          `${count} precios guardados · ~ indica precio estimado`
+          `${count} saved ${count===1?'price':'prices'} · ~ means remembered estimate`,
+          `${count} ${count===1?'precio guardado':'precios guardados'} · ~ indica precio estimado`
         )
       : budgetText(
           'Remember prices for future shopping trips.',
@@ -6807,7 +6879,7 @@ function render(){
 
   wnDeviceShow.hidden=!(wnManagedAccount&&deviceLinks.length);
   wnDeviceShow.textContent=wnLang('Show lists saved on this device','Mostrar listas guardadas en este dispositivo');
-  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small class="wn-list-age">${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" ${wnRecipeCard(x)?'data-recipe="true"':''} data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small class="wn-list-age">${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
 renderLastCall(current ? list : null);
 $('detail').classList.toggle('wn-list-waiting',!!current&&!list);
 
@@ -6885,7 +6957,7 @@ ${!done ? `
 </div></div>
 
     `).join('')
-    : `<div class="empty${done ? '' : ' wn-clear-art'}">${list.template==='bills'?wnLang(done?'No paid bills':'No unpaid bills',done?'No hay facturas pagadas':'No hay facturas pendientes'):list.template?wnLang(done?'Nothing completed':'Nothing remaining',done?'Nada completado':'Nada pendiente'):done ? t('nothingChecked') : t('clearList')}</div>`;
+    : `<div class="empty${done ? '' : ' wn-clear-art'}">${!done&&!list.items.length?(list.template==='bills'?wnLang('Add your first bill above.','Añade tu primera factura arriba.'):wnLang('Add your first item above.','Añade tu primer artículo arriba.')):list.template==='bills'?wnLang(done?'No paid bills':'No unpaid bills',done?'No hay facturas pagadas':'No hay facturas pendientes'):list.template?wnLang(done?'Nothing completed':'Nothing remaining',done?'Nada completado':'Nada pendiente'):done ? t('nothingChecked') : t('clearList')}</div>`;
 }
 
 
@@ -8181,9 +8253,9 @@ function renderSpendingInsights(list) {
   $('insightsNote').textContent =
     budgetText(
 
-      `${actualTrips} of ${trips.length} trips have confirmed totals. ${estimatedTrips} have complete estimates. Actual and estimated spending are separate, not additive. History is limited to retained trips.`,
+      `${actualTrips} of ${trips.length} ${trips.length===1?'trip':'trips'} ${actualTrips===1?'has a confirmed total':'have confirmed totals'}. ${estimatedTrips} ${estimatedTrips===1?'has a complete estimate':'have complete estimates'}. Actual and estimated spending are separate, not additive. History is limited to retained trips.`,
 
-      `${actualTrips} de ${trips.length} viajes tienen totales confirmados. ${estimatedTrips} tienen estimaciones completas. Los gastos reales y estimados no se suman. Historial limitado a viajes guardados.`
+      `${actualTrips} de ${trips.length} ${trips.length===1?'viaje':'viajes'} ${actualTrips===1?'tiene un total confirmado':'tienen totales confirmados'}. ${estimatedTrips} ${estimatedTrips===1?'tiene una estimación completa':'tienen estimaciones completas'}. Los gastos reales y estimados no se suman. Historial limitado a viajes guardados.`
 
     );
 }
@@ -12241,7 +12313,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   }
   naNotifyButton.addEventListener('click',()=>{
     if(noteDialog.open)return;
-    profileDialog.close();noteClearDialog();naNotificationView('settings');noteDialog.showModal();if(typeof updatePushPanel==='function')updatePushPanel();notePrefs.open=!!activeIdentity;
+    noteClearDialog();naNotificationView('settings');noteDialog.showModal();if(typeof updatePushPanel==='function')updatePushPanel();notePrefs.open=!!activeIdentity;
     if(activeIdentity)noteLoadPrefs();
   });
   noteDialog.addEventListener('close',()=>{if(!noteDialog.open)naNotificationView('inbox');});
@@ -12324,39 +12396,133 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   async function qaLoadChoices(e,kind,offset){const people=kind==='people';const r=await identityRequest(people?'people/list':'shared-circles/list',people?{category:'connected',offset}:{offset});if(!qaCurrent(e)||qaDirection!=='new'||!qaCategory)return;const host=qaEl(people?'qaPeople':'qaCircles');if(offset===0)host.replaceChildren();for(const item of r.items||[]){const id=people?item.connectionId:item.id;const b=qaButton(people?'@'+item.person.username:item.name,()=>{if(qaBusy)return;if(people){if(qaSelected.has(id))qaSelected.delete(id);else if(qaSelected.size<20)qaSelected.add(id);else qaStatus(naT('Choose up to 20 people.'));}else{if(qaGroups.has(id))qaGroups.delete(id);else if(qaGroups.size<5)qaGroups.add(id);else qaStatus(language==='es'?'Elige hasta 5 grupos.':'Choose up to 5 groups.');}qaRenderChoices();},'outline qa-choice');b.dataset.id=id;if(people){b.dataset.username=item.person.username;const badge=qaNode('span',undefined,'qa-person-emblem');badge.setAttribute('aria-hidden','true');paintEmblem(badge,item.person,item.person.displayName||item.person.username);const label=qaNode('span','@'+item.person.username,'qa-person-label');b.replaceChildren(badge,label);}if(people)host.append(b);else wnInlineCircleChoice(host,b,item);}if(people)qaPeopleOffset=r.nextOffset;else qaCircleOffset=r.nextOffset;qaEl(people?'qaMorePeople':'qaMoreCircles').hidden=r.nextOffset==null;qaFilter();qaRenderChoices();}
   let qaPaged=false,qaRows=[],qaView='home',qaDetailId=null,qaTimer=null;
   const qaDestinations={groceries:'Grocery store',food_drinks:'Restaurant, coffee shop, etc.',shopping:'Store or shopping center',errands:'Store or destination',other:'Store or destination'};
-  function qaEffectiveMessage(){const custom=qaEl('qaMessage').value.trim();if(!qaEl('qaCustomWrap').hidden&&custom)return custom;const place=qaEl('qaDestination').value.trim();if(place&&qaCategory){const messages={groceries:(language==='es'?`Voy a ${place}. ¿Quieres que te traiga algo?`:`I'm heading to ${place}. Can I pick anything up for you?`),food_drinks:(language==='es'?`Voy a ${place}. ¿Te gustaría que te trajera algo?`:`I'm heading to ${place}. Would you like me to bring you something?`),shopping:(language==='es'?`Voy a ${place}. ¿Quieres que te traiga algo?`:`I'm going to ${place}. Let me know if I can pick something up for you.`),errands:(language==='es'?`Voy a pasar por ${place}. Avísame si puedo hacer algo por ti.`:`I'm stopping by ${place}. Let me know if I can do anything for you.`),other:(language==='es'?`Voy a ${place}. ¿Hay algo que pueda hacer por ti?`:`I'm heading to ${place}. Is there anything I can help you with?`)};return messages[qaCategory]||'';}return naT(qaCats.find(c=>c[0]===qaCategory)?.[2]||'');}
+  function qaEffectiveMessage(){const custom=qaEl('qaMessage').value.trim();if(!qaEl('qaCustomWrap').hidden)return custom;const place=qaEl('qaDestination').value.trim();if(place&&qaCategory){const messages={groceries:(language==='es'?`Voy a ${place}. ¿Quieres que te traiga algo?`:`I'm heading to ${place}. Can I pick anything up for you?`),food_drinks:(language==='es'?`Voy a ${place}. ¿Te gustaría que te trajera algo?`:`I'm heading to ${place}. Would you like me to bring you something?`),shopping:(language==='es'?`Voy a ${place}. ¿Quieres que te traiga algo?`:`I'm going to ${place}. Let me know if I can pick something up for you.`),errands:(language==='es'?`Voy a pasar por ${place}. Avísame si puedo hacer algo por ti.`:`I'm stopping by ${place}. Let me know if I can do anything for you.`),other:(language==='es'?`Voy a ${place}. ¿Hay algo que pueda hacer por ti?`:`I'm heading to ${place}. Is there anything I can help you with?`)};return messages[qaCategory]||'';}return naT(qaCats.find(c=>c[0]===qaCategory)?.[2]||'');}
   function qaSetCustom(open){qaEl('qaCustomWrap').hidden=!open;qaEl('qaEditMessage').setAttribute('aria-expanded',String(open));qaEl('qaEditLabel').textContent=open?naT('Use suggested message'):naT('Edit');qaPreview();if(open)qaEl('qaMessage').focus();}
   let qaCountFlight=null;
-  function qaDisplayCount(n,partial=false){const badge=qaEl('qaRequestCount');badge.hidden=!n;badge.textContent=n>99?'99+':n?String(n)+(partial?'+':''):'';qaEl('qaActivity').setAttribute('aria-label',n?`Offer activity, ${partial?'at least ':''}${n} awaiting your response`:naT('Offer activity'));}
+  function qaDisplayCount(n,partial=false){const badge=qaEl('qaRequestCount');badge.hidden=!n;badge.textContent=n>99?'99+':n?String(n)+(partial?'+':''):'';qaEl('qaActivity').setAttribute('aria-label',n&&language==='es'?`Actividad de ofertas, ${partial?'al menos ':''}${n} sin responder`:n?`Offer activity, ${partial?'at least ':''}${n} awaiting your response`:naT('Offer activity'));}
   async function qaUpdateCount(){const e=qaEpoch;if(qaView!=='home'||!qaCurrent(e)||document.hidden||qaCountFlight!==null)return;const token={};qaCountFlight=token;try{let offset=0;const pending=new Set();let partial=false;for(let page=0;page<5;page++){const r=await identityRequest('quick-ask/list',{direction:'received',offset});if(!qaCurrent(e)||qaView!=='home'||qaCountFlight!==token)return;for(const item of r.items||[]){if(item.status==='open'&&item.response==='pending'&&!(item.category==='other'&&String(item.message).startsWith('[Quick Request] ')))pending.add(item.recipientId);}partial=r.nextOffset!=null;if(!partial)break;offset=r.nextOffset;if(pending.size>99)break;}if(qaCurrent(e)&&qaView==='home'&&qaCountFlight===token)qaDisplayCount(pending.size,partial);}catch(err){if(qaCurrent(e)&&qaCountFlight===token)qaDisplayCount(0);}finally{if(qaCountFlight===token)qaCountFlight=null;}}
-  function qaPreview(){qaEl('qaPreview').textContent=qaEffectiveMessage();qaControls();}
-  // Temporary drafts are confined to the current signed-in tab. Never restore recipients.
+  function qaPreview(){
+    const visible=qaEl('sigText'),value=qaEl('qaCustomWrap').hidden?qaEffectiveMessage():qaEl('qaMessage').value;
+    if(visible&&visible.value!==value)visible.value=value;
+qaEl('qaPreview').textContent=qaEffectiveMessage();qaControls();}
+  // Per-tab drafts. The shared session marker changes on login, sign-out and recovery.
+  const draftStore='wn-composer-v4',draftLife=30*60*1000;
   const offerDrafts=new Map();
-  let askDraft='';
-  function offerDraftKey(){
-    return JSON.stringify([qaOwner,qaCircleContext?.id||null,qaCategory]);
+  let askDraft='',askAt=0,draftOwner=null,draftMarker=null,draftStored=true,expiryJob;
+  function draftNotice(kind,show,restored=false){
+    const ask=kind==='ask',host=ask?document.querySelector('#wnQuickAskApproved .wnqa'):qaEl('wnTimerSendRow');
+    if(!host)return;
+    const id='wnDraft-'+kind;
+    let row=qaEl(id);
+    if(!row){
+      row=wnEl('div',null,'wnDraft');row.id=id;
+      const discard=wnButton('',()=>{
+        if(!draftOwner||draftOwner!==activeIdentity?.id||(ask?qaEl('wnQRClose').disabled:qaBusy))return;
+        if(!confirm(wnLang('Discard this draft?','¿Descartar este borrador?')))return;
+        if(ask){
+          const field=document.querySelector('#wnQuickAskApproved textarea');
+          field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));
+          qaEl('wnQRText').value='';
+        }else{
+          offerDrafts.delete(offerDraftKey());
+          qaEl('qaMessage').value=qaEl('qaDestination').value='';
+          qaSetCustom(false);wnPFPlacePaint();wnReplySelect.value='15';wnTimerPaint();
+          draftNotice('offer',false);saveDrafts();
+        }
+      });
+      row.append(wnEl('small'),discard);
+      if(ask)host.after(row);else host.before(row);
+    }
+    row.hidden=!show;
+    row.firstChild.textContent=(!ask&&qaCircleContext)?wnLang('Group draft · 30 min, lost on reload','Grupo · 30 min, se pierde al recargar'):!draftStored?wnLang('Draft only in memory. Reload will clear it.','Solo en memoria. Se borrará al recargar.'):
+      restored?wnLang('Draft restored. Check who it’s for.','Borrador recuperado. Revisa el destinatario.'):
+      wnLang('Draft · 30 min in this tab','Borrador · 30 min en esta pestaña');
+    row.lastChild.textContent=wnLang('Discard','Descartar');
+    if(!ask&&show&&qaEl('qaDestination').value.trim()&&!qaEl('qaCustomWrap').hidden&&qaEl('qaMessage').value.trim()){
+      row.firstChild.textContent+=' '+wnLang('Only your message is sent. Include the place in it.','Solo se envía tu mensaje. Incluye el lugar.');
+    }
   }
+  function forgetDrafts(){
+    clearTimeout(expiryJob);offerDrafts.clear();askDraft='';askAt=0;draftOwner=draftMarker=null;
+    try{sessionStorage.removeItem(draftStore)}catch{}
+    for(const row of document.querySelectorAll('.wnDraft'))row.hidden=true;
+  }
+  function setDraftOwner(owner){
+    if(!owner){forgetDrafts();return}
+    offerDrafts.clear();askDraft='';askAt=0;draftOwner=owner;
+    draftStored=false;draftMarker=null;
+    try{
+      draftMarker=localStorage.getItem('wn-session-refresh-v2')||'initial';
+      const data=JSON.parse(sessionStorage.getItem(draftStore)||'null');
+      if(data?.owner===owner&&data.marker===draftMarker){
+        if(typeof data.ask==='string'&&Number.isFinite(data.at)){askDraft=data.ask;askAt=data.at}
+        for(const [key,d] of data.offers||[]){
+          if(typeof key==='string'&&typeof d?.place==='string'&&typeof d.message==='string'&&Number.isFinite(d.at))offerDrafts.set(key,d);
+        }
+      }
+    }catch{}
+    expireDrafts();
+  }
+  function saveDrafts(){
+    clearTimeout(expiryJob);
+    if(!draftOwner||draftOwner!==activeIdentity?.id)return;
+    const times=[...offerDrafts.values()].map(d=>d.at);
+    if(askAt)times.push(askAt);
+    if(times.length)expiryJob=setTimeout(expireDrafts,Math.max(10,Math.min(...times)+draftLife-Date.now()+10));
+    try{
+      if(!draftMarker||draftMarker!==(localStorage.getItem('wn-session-refresh-v2')||'initial'))throw Error();
+      const offers=[...offerDrafts].filter(([,d])=>!d.group);
+      sessionStorage.removeItem(draftStore);
+      if(offers.length||askAt)sessionStorage.setItem(draftStore,JSON.stringify({owner:draftOwner,marker:draftMarker,ask:askDraft,at:askAt,offers}));
+      draftStored=true;
+    }catch{draftStored=false}
+  }
+  function expireDrafts(){
+    const now=Date.now(),old=at=>now-at>=draftLife||at>now+60000;
+    if(askAt&&old(askAt)){
+      askDraft='';askAt=0;draftNotice('ask',false);
+      const field=document.querySelector('#wnQuickAskApproved textarea');
+      if(field){field.value='';field.dispatchEvent(new Event('input',{bubbles:true}))}
+      const text=qaEl('wnQRText');if(text)text.value='';
+    }
+    for(const [key,d] of offerDrafts)if(old(d.at)){
+      offerDrafts.delete(key);
+      if(qaDialog.open&&qaCategory&&key===offerDraftKey()){
+        qaEl('qaDestination').value=qaEl('qaMessage').value='';
+        wnReplySelect.value='15';wnTimerPaint();qaSetCustom(false);wnPFPlacePaint();draftNotice('offer',false);
+        qaStatus(wnLang('Draft expired after 30 minutes.','El borrador caducó tras 30 minutos.'));
+      }
+    }
+    saveDrafts();
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&draftOwner)expireDrafts()});
+  function offerDraftKey(){return JSON.stringify([qaOwner,qaCircleContext?.id||null,qaCategory])}
   function rememberOffer(){
     if(!qaDialog.open||!qaOwner||qaOwner!==activeIdentity?.id||!qaCategory)return;
     const key=offerDraftKey(),place=qaEl('qaDestination').value;
     const message=qaEl('qaCustomWrap').hidden?'':qaEl('qaMessage').value;
-    if(message.trim()||place.trim())offerDrafts.set(key,{message,place});
+    if(message.trim()||place.trim())offerDrafts.set(key,{message,place,minutes:wnReplySelect.value,at:Date.now(),group:!!qaCircleContext});
     else offerDrafts.delete(key);
+    saveDrafts();draftNotice('offer',offerDrafts.has(key));
   }
   function restoreOffer(){
+    expireDrafts();
     const draft=offerDrafts.get(offerDraftKey());
+    draftNotice('offer',false);
     if(!draft||!qaOwner||qaOwner!==activeIdentity?.id)return;
-    qaEl('qaDestination').value=draft.place;
+    qaEl('qaDestination').value=draft.place;wnPFPlacePaint();
+    wnReplySelect.value=wnTimerValues.includes(draft.minutes)?draft.minutes:'15';wnTimerPaint();
     if(draft.message){
       qaEl('qaMessage').value=draft.message;
       qaEl('qaCustomWrap').hidden=false;
       qaEl('qaEditMessage').setAttribute('aria-expanded','true');
       qaEl('qaEditLabel').textContent=naT('Use suggested message');
     }
+    draftNotice('offer',true,true);
   }
   qaEl('qaMessage').addEventListener('input',rememberOffer);
   qaEl('qaDestination').addEventListener('input',rememberOffer);
-  function qaResetDraft(){document.getElementById("wnReplyMinutes").value="";wnTimerPaint();qaCategory=null;qaSelected.clear();qaGroups.clear();if(qaCircleContext?.id)qaGroups.add(qaCircleContext.id);qaEl('qaMessage').value='';qaEl('qaDestination').value='';wnPFSetPlace(false);qaEl('qaCustomWrap').hidden=true;qaEl('qaEditMessage').setAttribute('aria-expanded','false');qaEl('qaEditLabel').textContent=naT('Edit');qaEl('qaSearch').value='';qaEl('qaPeople').replaceChildren();qaEl('qaCircles').replaceChildren();qaEl('qaMorePeople').hidden=true;qaEl('qaMoreCircles').hidden=true;}
+  function qaResetDraft(){document.getElementById("wnReplyMinutes").value="15";wnTimerPaint();qaCategory=null;qaSelected.clear();qaGroups.clear();if(qaCircleContext?.id)qaGroups.add(qaCircleContext.id);qaEl('qaMessage').value='';qaEl('qaDestination').value='';wnPFSetPlace(false);qaEl('qaCustomWrap').hidden=true;qaEl('qaEditMessage').setAttribute('aria-expanded','false');qaEl('qaEditLabel').textContent=naT('Edit');qaEl('qaSearch').value='';qaEl('qaPeople').replaceChildren();qaEl('qaCircles').replaceChildren();qaEl('qaMorePeople').hidden=true;qaEl('qaMoreCircles').hidden=true;}
   function qaShow(view){if(circlesDialog.open&&view!==qaView)circlesDialog.close();qaView=view;if(view==='compose')wnQARefreshRecents();
     qaEl('qaCircleLanding').hidden=!qaCircleContext;
     qaEl('qaCircleLanding').textContent=qaCircleContext?(language==='es'?'Para ':'Asking ')+qaCircleContext.name:'';
@@ -12379,7 +12545,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   setInterval(()=>{if(!document.hidden)document.querySelectorAll('.wn95-countdown').forEach(wn95Tick);},1000);
   function qaResult(item){const box=qaNode('div',undefined,item.response==='yes'?'qa-result':'');box.append(qaNode('small',qaResponse(item),'muted'));const timer=wn95Countdown(item);if(timer)box.append(timer);
     if(item.status==='open'&&Number.isFinite(Date.parse(item.expiresAt)))box.append(qaNode('small',wnLang('Ends ','Termina ')+new Date(item.expiresAt).toLocaleString(language,{weekday:'short',hour:'numeric',minute:'2-digit'}),'muted'));if(item.responseText)box.append(wnTr.node(qaNode('p',undefined,'qa-message'),item.responseText));if(qaState(item))box.append(qaNode('p',qaState(item),'muted qa-caption'));return box;}
-  function qaCloseAsk(item,decision){const label=decision==='completed'?naT('Complete'):naT('Cancel');if(!confirm(language==='es'?(decision==='completed'?'¿Completar esta solicitud para los destinatarios de este envío?':'¿Cancelar esta solicitud para los destinatarios de este envío?'):label+' this offer for everyone who received it?'))return;qaRun(async e=>{await identityRequest('quick-ask/close',{askId:item.askId,decision});if(qaCurrent(e))await qaLoadHistory(e,0);});}
+  function qaCloseAsk(item,decision){const label=decision==='completed'?naT('Complete'):naT('Cancel');if(!confirm(language==='es'?(decision==='completed'?'¿Completar esta oferta para los destinatarios de este envío?':'¿Cancelar esta oferta para los destinatarios de este envío?'):label+' this offer for everyone who received it?'))return;qaRun(async e=>{await identityRequest('quick-ask/close',{askId:item.askId,decision});if(qaCurrent(e))await qaLoadHistory(e,0);});}
   function qaCard(item){const card=qaNode('article',undefined,'qa-request');const head=qaHead(item);card.append(head,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item));if(qaDirection==='sent'&&item.status==='open'){const menu=qaNode('details',undefined,'qa-menu');const summary=qaNode('summary','⋯');summary.setAttribute('aria-label',naT('Request options'));const cancel=qaButton(wnLang('Cancel offer','Cancelar oferta'),()=>qaCloseAsk(item,'canceled'));cancel.dataset.qaMutation='1';menu.append(summary,cancel);head.append(menu);const actions=qaNode('div',undefined,'qa-actions');const done=qaButton(naT('Mark complete'),()=>qaCloseAsk(item,'completed'),'primary');done.dataset.qaMutation='1';if(item.response!=='no'){actions.append(done);card.append(actions);}}if(qaDirection==='received'&&item.status==='open'&&item.response==='pending'){const open=qaButton(naT('Open request'),()=>qaOpenDetail(item),'primary full');card.append(open);}return card;}
   function qaRenderHistory(){const host=qaEl('qaHistoryItems');const expanded=new Set([...host.querySelectorAll('details.qa-archive[open]')].map(x=>x.dataset.id));host.replaceChildren();if(!qaRows.length){host.append(qaNode('p',qaDirection==='received'?naT('No requests yet.'):naT('Nothing sent yet.'),'muted'));return;}const active=qaRows.filter(qaActive),earlier=qaRows.filter(x=>!qaActive(x));if(active.length){host.append(qaNode('p',naT('Active'),'qa-group'));for(const item of active)host.append(qaCard(item));}if(earlier.length){host.append(qaNode('p',naT('Earlier'),'qa-group'));for(const item of earlier){const detail=qaNode('details',undefined,'qa-request qa-archive');detail.dataset.id=item.recipientId;detail.open=expanded.has(item.recipientId);const sum=qaNode('summary');sum.append(qaNode('strong',qaLabel(item.category)),qaNode('p','@'+item.username+' · '+(qaState(item)||qaResponse(item)),'muted qa-caption'));detail.append(sum,wnTr.message(qaNode('p',undefined,'qa-message'),item.message),qaResult(item),qaNode('small',qaTime(item),'muted'));host.append(detail);}}qaControls();}
   async function qaLoadHistory(e,offset){const direction=qaDirection;const r=await identityRequest('quick-ask/list',{direction,offset});if(!qaCurrent(e)||qaDirection!==direction)return;wn95SyncClock(r);qaPaged=!!offset;const offers=r.items.filter(x=>!(x.category==='other'&&String(x.message).startsWith('[Quick Request] ')));const next=offset?[...qaRows,...offers.filter(x=>!qaRows.some(y=>y.recipientId===x.recipientId))]:offers;const changed=JSON.stringify(next)!==JSON.stringify(qaRows);qaRows=next;qaOffset=r.nextOffset;qaEl('qaMoreHistory').hidden=qaOffset==null;if(qaView==='history'&&(changed||!qaEl('qaHistoryItems').children.length))qaRenderHistory();}
@@ -12393,8 +12559,9 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
   qaEl('qaActivity').onclick=()=>qaSwitch('received');qaEl('qaBack').onclick=()=>{if(qaBusy)return;if(qaView==='detail'){qaDetailId=null;qaEl('qaDetail').replaceChildren();qaShow('history');qaRun(e=>qaLoadHistory(e,0));}else qaSwitch('new');};
   qaEl('qaSend').onclick=()=>qaRun(async e=>{const recipientName=qaSelected.size===1&&!qaGroups.size?qaEl('qaPeople').querySelector('[aria-pressed=true]')?.dataset.username:null,wnSentPlace=qaEl('qaDestination').value,wnSentCategory=qaCategory,wnSentOwner=qaOwner;
     const key=offerDraftKey(),draft=offerDrafts.get(key);
+    if(draft&&Date.now()-draft.at>=draftLife){expireDrafts();return}
     const result=await identityRequest('quick-ask/send-connected',{category:qaCategory,message:qaEffectiveMessage(),connectionIds:[...qaSelected],circleIds:[...qaGroups],replyMinutes:Number(document.getElementById("wnReplyMinutes").value)||null});
-    if(draft&&draft===offerDrafts.get(key))offerDrafts.delete(key);
+    if(draft&&draft===offerDrafts.get(key)){offerDrafts.delete(key);saveDrafts();draftNotice('offer',false);}
     if(!qaCurrent(e))return;
     wnQARemember(wnSentOwner,wnSentCategory,wnSentPlace);qaResetDraft();qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus(recipientName?wnLang('Sent to @','Enviada a @')+recipientName:language==='es'?'Enviada a '+result.recipientCount+(result.recipientCount===1?' persona.':' personas.'):'Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));if(result.batchCount>1)qaStatus(qaEl('qaStatus').textContent+(language==='es'?' Los envíos se gestionan por separado.':' Manage each recipient batch separately in Sent.'));wnMotion(qaEl('qaStatus'),[{opacity:.75,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],220);await qaLoadHistory(e,0);});
   qaEl('qaClose').onclick=()=>qaDialog.close();qaDialog.addEventListener('cancel',e=>e.preventDefault());qaDialog.addEventListener('close',()=>{qaEpoch++;qaBusy=false;qaOwner=null;qaCircleContext=null;qaCountFlight=null;qaDisplayCount(0);clearInterval(qaTimer);qaTimer=null;qaRows=[];qaDetailId=null;qaResetDraft();qaEl('qaDetail').replaceChildren();qaEl('qaHistoryItems').replaceChildren();qaStatus('');});
@@ -12424,6 +12591,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
     }catch{/* An unsupported phone must never prevent sign-out. */}
   }
   function signalSession(){
+    forgetDrafts();
     try{localStorage.setItem(sessionSignal,crypto.randomUUID());}
     catch{peerChannel?.postMessage('refresh');}
   }
@@ -12564,7 +12732,7 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
     window.wnListActor = activeIdentity ? '@'+activeIdentity.username : 'Guest';
     if(pushAccountChanged){
       contactDrafts.clear();
-      offerDrafts.clear();askDraft='';
+      setDraftOwner(activeIdentity?.id);
       window.wuts?.clearDrafts?.();
       const field=document.querySelector('#wnQuickAskApproved textarea');
       if(field)field.value='';
@@ -13307,9 +13475,15 @@ profileDialog.addEventListener('close', () => {
         row.style.setProperty('--wn-list-hue',String(bills?37:[269,191][regularColor++%2]));
         wnLists.append(row);
       }
-      const count=rows.filter(row=>selected.has(row.dataset.open)).length;wnListCount.textContent=`${rows.length} ${rows.length===1?'list':'lists'} · ${count} ${count===1?'favorite':'favorites'}`;
+      const count=rows.filter(row=>selected.has(row.dataset.open)).length;wnListCount.textContent=language==='es'?`${rows.length} ${rows.length===1?'lista':'listas'} · ${count} ${count===1?'favorito':'favoritos'}`:`${rows.length} ${rows.length===1?'list':'lists'} · ${count} ${count===1?'favorite':'favorites'}`;
     }finally{wnFaveObserver.observe(wnLists,{childList:true});}
   }
+  new MutationObserver(()=>{
+    wnPreviewFavorites();wnTimerPaint();
+    if(activeIdentity&&!profileDialog.classList.contains('na-emblem-editing')&&!identityBusy)wnAuthHeading.textContent=wnLang('My Profile','Mi perfil');
+    if(qaDialog.open&&qaCategory)draftNotice('offer',offerDrafts.has(offerDraftKey()));
+    if(askAt)draftNotice('ask',true);
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   wnFaveObserver=new MutationObserver(wnPreviewFavorites);wnPreviewFavorites();
   wnLists.addEventListener('keydown',e=>{if(e.target.closest('.wn-fav'))e.stopPropagation();},true);
   wnLists.addEventListener('click',e=>{const star=e.target.closest('.wn-fav');if(!star)return;e.stopImmediatePropagation();e.preventDefault();const row=star.closest('[data-open]');if(!row)return;const selected=wnReadFavorites(),id=row.dataset.open;if(selected.has(id))selected.delete(id);else selected.add(id);try{localStorage.setItem(wnFavKey(),JSON.stringify([...selected]));}catch{return;}wnPreviewFavorites();star.focus();},true);
@@ -13581,13 +13755,13 @@ profileDialog.addEventListener('close', () => {
   new MutationObserver(wnBDSync).observe(qaDialog,{attributes:true,attributeFilter:['open']});
   wnBDSync();
 
-  const wnReplySelect=document.createElement('input');wnReplySelect.type='hidden';wnReplySelect.id='wnReplyMinutes';wnReplySelect.value='';
+  const wnReplySelect=document.createElement('input');wnReplySelect.type='hidden';wnReplySelect.id='wnReplyMinutes';wnReplySelect.value='15';
   const wnTimerButton=document.createElement('button');wnTimerButton.type='button';wnTimerButton.id='wnTimerCycle';wnTimerButton.className='outline';wnTimerButton.dataset.qaMutation='true';
   const wnTimerIcon=qaIcon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/>');wnTimerIcon.style.cssText='width:22px;height:22px;flex:none';
   const wnTimerText=document.createElement('span');wnTimerButton.append(wnTimerIcon,wnTimerText);
-  const wnTimerValues=['','5','15','30'];
-  function wnTimerPaint(){const v=wnReplySelect.value;wnTimerText.textContent=v?v+' min':(language==='es'?'Temporizador':'Timer');wnTimerButton.setAttribute('aria-label',language==='es'?'Temporizador: '+(v?v+' minutos':'plazo predeterminado')+'. Pulsa para cambiar.':'Timer: '+(v?v+' minutes':'default window')+'. Tap to change.');wnTimerButton.classList.toggle('qa-selected',!!v);}
-  wnTimerButton.addEventListener('click',()=>{if(qaBusy)return;wnReplySelect.value=wnTimerValues[(wnTimerValues.indexOf(wnReplySelect.value)+1)%4];wnTimerPaint();});
+  const wnTimerValues=['15','30','5'];
+  function wnTimerPaint(){for(const b of document.querySelectorAll('#sigTimer button'))b.setAttribute('aria-pressed',String(b.dataset.minutes===wnReplySelect.value));const v=wnReplySelect.value;wnTimerText.textContent=v?v+' min':(language==='es'?'Temporizador':'Timer');wnTimerButton.setAttribute('aria-label',language==='es'?'Temporizador: '+(v?v+' minutos':'plazo predeterminado')+'. Pulsa para cambiar.':'Timer: '+(v?v+' minutes':'default window')+'. Tap to change.');wnTimerButton.classList.toggle('qa-selected',!!v);}
+  wnTimerButton.addEventListener('click',()=>{if(qaBusy)return;wnReplySelect.value=wnTimerValues[(wnTimerValues.indexOf(wnReplySelect.value)+1)%wnTimerValues.length];wnTimerPaint();rememberOffer();});
   const wnTimerRow=document.createElement('div');wnTimerRow.id='wnTimerSendRow';const wnSend=qaEl('qaSend');wnSend.before(wnTimerRow);wnTimerRow.append(wnReplySelect,wnTimerButton,wnSend);
   const wnTimerStyle=document.createElement('style');wnTimerStyle.textContent='#wnTimerSendRow{display:flex;gap:8px;align-items:stretch;margin-top:10px}#wnTimerSendRow #qaSend{flex:1;width:auto;min-width:0;margin:0}#wnTimerCycle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:76px;padding:6px 10px;font-size:12px;border-radius:18px}#wnTimerCycle.qa-selected{border:2px solid var(--app-accent)}#navCircles,#peopleDialog #openCircles{display:none!important}';document.head.append(wnTimerStyle);
   new MutationObserver(wnTimerPaint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});wnTimerPaint();
@@ -13712,6 +13886,24 @@ profileDialog.addEventListener('close', () => {
   Object.assign(naSpanish,{'Edit':'Editar','Destination':'Destino','Edit destination':'Editar destino'});
   function wnPFSetPlace(open,focus=false){wnPlace.hidden=false;wnPFPlaceToggle.hidden=true;wnPFPlaceToggle.setAttribute('aria-expanded','true');wnPFPlacePaint();if(focus)wnDestination.focus();}
   function wnPFPlacePaint(){const key=wnDestination.value.trim()?'Edit destination':'Add destination';wnPFPlaceText.dataset.naStatic=key;wnPFPlaceText.textContent=naT(key);wnPFTray.setAttribute('aria-label',naT('My People'));}
+  const sigHeading=wnLocalized('label','Message','Mensaje');
+  sigHeading.id='sigHeading';sigHeading.htmlFor='sigText';
+  const sigText=wnEl('textarea');sigText.id='sigText';sigText.rows=3;sigText.maxLength=500;sigText.dataset.qaMutation='1';
+  wnMessageCard.before(sigHeading);wnMessageCard.append(sigText);
+  const sigTimer=wnEl('div');sigTimer.id='sigTimer';sigTimer.setAttribute('role','group');
+  const sigTitle=wnLocalized('span','Offer expires in','La oferta vence en');sigTitle.id='sigTitle';sigTimer.setAttribute('aria-labelledby','sigTitle');
+  sigTitle.prepend(qaIcon('<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'));sigTimer.append(sigTitle);
+  for(const v of ['5','15','30']){
+    const b=wnButton(v+' min',()=>{if(!qaBusy){wnReplySelect.value=v;wnTimerPaint();rememberOffer()}});
+    b.dataset.minutes=v;b.dataset.qaMutation='1';sigTimer.append(b);
+  }
+  wnTimerButton.after(sigTimer);wnTimerPaint();
+  sigText.oninput=()=>{
+    qaEl('qaCustomWrap').hidden=false;
+    qaEl('qaMessage').value=sigText.value;
+    qaPreview();rememberOffer();
+  };
+  new MutationObserver(()=>{if(qaDialog.open&&qaCategory)qaPreview()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   wnPFPlaceToggle.addEventListener('click',()=>{if(!qaBusy)wnPFSetPlace(wnPlace.hidden,true);});
   wnDestination.addEventListener('input',wnPFPlacePaint);
   new MutationObserver(wnPFPlacePaint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -13854,21 +14046,25 @@ profileDialog.addEventListener('close', () => {
     async function qrHistory(direction,guard){qrDirection=direction;const rows=(await fetchPages('quick-ask/list',{direction},guard)).filter(isReq);const host=id('wnQRHistory');host.replaceChildren(line('h3',direction==='received'?'Received requests':'Sent requests'));if(!rows.length)host.append(line('p','No requests yet.'));for(const x of rows.slice(0,100)){const card=document.createElement('article');card.className='wn-qr-card';const details=document.createElement('details');const summary=document.createElement('summary');summary.append(wnTr.node(line('strong',''),requestBody(x)),line('span','@'+x.username));details.append(summary);card.append(details);details.append(line('p',naT(x.status==='open'?(x.response==='yes'?'Accepted':x.response==='no'?'Declined':'Waiting for response'):x.status)));if(x.responseText)details.append(wnTr.node(line('p',''),x.responseText));if(direction==='received'&&x.status==='open'&&x.response==='pending'){for(const [decision,label] of [['yes','I’ve got you.'],['no','Not this time.']])details.append(makeButton(label,()=>void qrRun(async g=>{await identityRequest('quick-ask/respond',{recipientId:x.recipientId,decision,responseText:decision==='yes'?'I can help!':''});g();qrStatus('Response sent.');await qrHistory(direction,g);})));}if(direction==='sent'&&x.status==='open'){for(const [decision,label] of [['completed','Mark complete'],['canceled','Cancel request']])details.append(makeButton(label,()=>{if(!window.confirm(label+' for everyone in this recipient batch?'))return;void qrRun(async g=>{await identityRequest('quick-ask/close',{askId:x.askId||x.id,decision});g();qrStatus('Request '+decision+'.');await qrHistory(direction,g);});}));}host.append(card);}if(rows.length>100)host.append(line('p','More entries are available in existing message history.'));}
     qr.addEventListener('input',event=>{
       if(qr.open&&qrOwner&&qrOwner===activeIdentity?.id&&event.target.matches('#wnQuickAskApproved textarea')){
-        askDraft=event.target.value;
+        if(restoringAsk)return;
+        askDraft=event.target.value;askAt=askDraft.trim()?Date.now():0;saveDrafts();draftNotice('ask',!!askAt);
       }
     });
+    let restoringAsk=false;
     function restoreAsk(){
       const field=qr.querySelector('#wnQuickAskApproved textarea');
       if(!field||!qrOwner||qrOwner!==activeIdentity?.id)return;
+      expireDrafts();restoringAsk=true;try{
       field.value=askDraft;
       field.dispatchEvent(new Event('input',{bubbles:true}));
+      }finally{restoringAsk=false}draftNotice('ask',!!askAt,true);
     }
     function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');if(!history)restoreAsk();id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
     id('wnQRClose').onclick=()=>{if(!qrWorking)qr.close();};qr.addEventListener('cancel',e=>{if(qrWorking)e.preventDefault();});qr.addEventListener('close',()=>{if(qr.open)return;qrEpoch++;delete qr.dataset.loadingRecipients;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();qrOwner=null;id('wnQRText').value='';id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRHistory').replaceChildren();qrStatus('');});
     id('wnQRDone').onclick=()=>{if(!qrWorking)qr.close();};
     id('wnQRText').addEventListener('input',()=>{if(!qrWorking)qrStatus('');qrControls();});
     id('wnQRBack').onclick=()=>void qrRun(async g=>{qrShow('compose');qrStatus('');if(!qrTargets.size){for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();}});
-    id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');askDraft='';id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
+    id('wnQRForm').onsubmit=e=>{e.preventDefault();if(qrWorking||qrView!=='compose')return;if(askAt&&Date.now()-askAt>=draftLife){expireDrafts();return}const message=id('wnQRText').value.trim();const groups=[...qrSelectedGroups].map(k=>qrTargets.get(k));const people=[...qrSelected].map(k=>qrTargets.get(k));if(!message||(!groups.length&&!people.length)||people.some(t=>!t||t.group)||groups.some(t=>!t||!t.group)||people.length>20||groups.length>5)return;void qrRun(async g=>{g();const result=await identityRequest('quick-ask/send-connected',{category:'other',message:REQ+bounded(message,500-REQ.length),connectionIds:people.map(t=>t.target),circleIds:groups.map(t=>t.target),replyMinutes:null});g();if(!Number.isInteger(result.recipientCount)||result.recipientCount<1)throw Error('Send not verified. Check Sent before retrying.');askDraft='';askAt=0;saveDrafts();draftNotice('ask',false);id('wnQRText').value='';qrSelected.clear();qrSelectedGroups.clear();qrStatus('');id('wnQRCount').textContent=((es()?'Enviado a ':'Sent to ')+(people.length===1&&!groups.length?people[0].label:result.recipientCount+(result.recipientCount===1?wnLang(' person',' persona'):wnLang(' people',' personas'))))+(result.batchCount>1?(es()?' · Gestiona cada envío por separado.':' · Manage each batch separately in Sent.'):'');qrShow('success');id('wnQRSuccessTitle').focus();});};
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
     const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Ask</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
     const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" src="assets/get-started-character.png" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make every day easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
@@ -14764,7 +14960,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     });pSave.className='primary full';
     personal.append(pTop,pPreview,pNote,rewardHeading,rewardGrid,pGrid,pStatus,pSave);document.body.append(personal);
     wnRPersonalOpen=()=>{if(!activeIdentity||identityBusy||!profileDialog.open||personal.open)return;pOwner=activeIdentity.id;populateEarned();pDraft=wnStage2ReadPersonal();pStatus.textContent='';pRender();naTranslateStatic();personal.showModal();pClose.focus();};
-    personal.addEventListener('close',()=>{pOwner=null;pDraft=null;if(profileDialog.open&&!profileDialog.classList.contains('na-emblem-editing'))by('identityLargeEmblem').focus({preventScroll:true});});profileDialog.addEventListener('close',()=>{if(personal.open)personal.close();});
+    personal.addEventListener('close',()=>{pOwner=null;pDraft=null;if(!wnDialog.open&&profileDialog.open&&!profileDialog.classList.contains('na-emblem-editing'))by('identityLargeEmblem').focus({preventScroll:true});});profileDialog.addEventListener('close',()=>{if(personal.open)personal.close();});
     // Refinement 1A.2: reuse existing controls and their handlers, one category at a time.
     Object.assign(naSpanish,{'New response':'Nueva respuesta','Request completed':'Solicitud completada','My Style':'Mi estilo','Buttons':'Botones','Font':'Fuente','Text Color':'Color del texto','My Emblems':'Mis emblemas','Emblem Studio':'Estudio de emblemas','People':'Personas','Groups':'Grupos','selected':'seleccionados','Send Offer':'Enviar oferta'});
     wnAppearanceOpen.querySelector('[data-na-static="Appearance"]').dataset.naStatic='My Style';
@@ -14789,7 +14985,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     }
     for(const entry of stylePages){
       const [en,es,key,section]=entry;if(section)section.querySelector('.wn-app-section-title').remove();
-      const tile=button(en,es,()=>{if(en==='My Gestures'){openGallery();return;}if(en==='My Emblems'){if(activeIdentity&&!identityBusy&&profileDialog.open){wnDialog.close();wnRPersonalOpen?.();}}else if(en==='Emblem Studio'){naTranslateStatic();studio.showModal();}else stylePage(entry);});
+      const tile=button(en,es,()=>{if(en==='My Gestures'){openGallery();return;}if(en==='My Emblems'){if(activeIdentity&&!identityBusy&&profileDialog.open){wnRPersonalOpen?.();}}else if(en==='Emblem Studio'){naTranslateStatic();studio.showModal();}else stylePage(entry);});
       const copy=en==='Font'?label(make('span'),'Font & size','Letra y tamaño'):label(make('span'),en,es);delete tile.dataset.naStatic;
       let mark;if(en==='Font'){mark=make('span','wn-ref-font-mark');mark.textContent='Aa';mark.setAttribute('aria-hidden','true');}else if(en==='Buttons'){mark=make('span','wn-ref-button-mark');mark.setAttribute('aria-hidden','true');}else mark=image(key);
       tile.replaceChildren(mark,copy);styleGrid.append(tile);styleTiles.set(entry,tile);
@@ -15200,7 +15396,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
       const request=++version;
       try{
         await navigator.clipboard.writeText(text);
-        if(d.open&&request===version)feedback.textContent=wnLang('Copied. Paste into your email app.','Se copió. Pega el texto en tu correo.');
+        if(d.open&&request===version)feedback.textContent=wnLang('Copied. Paste into your email app and send.','Copiado. Pega el texto en tu correo y envíalo.');
       }catch{
         if(!d.open||request!==version)return;
         fallback.value=text;fallback.hidden=false;
@@ -15235,6 +15431,20 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     address.append(supportAddress.slice(0,at),wnEl('wbr'),supportAddress.slice(at));
     recipient.append(wnEl('span',wnLang('To','Para')),address);
     body.append(fallback);
+    const copyAddress=wnButton(wnLang('Copy address','Copiar dirección'),async()=>{
+      const request=++version;
+      try{
+        await navigator.clipboard.writeText(supportAddress);
+        if(d.open&&version===request)feedback.textContent=wnLang('Address copied.','Dirección copiada.');
+      }catch{
+        if(!d.open||version!==request)return;
+        fallback.hidden=false;fallback.value=supportAddress;fallback.focus();fallback.select();
+        feedback.textContent=wnLang('Select and copy the address.','Selecciona y copia la dirección.');
+      }
+    },'wn-discard');
+    copyAddress.style.cssText='min-height:44px;text-decoration:underline;flex:none;width:auto';
+    recipient.style.flexWrap='wrap';
+    recipient.append(copyAddress);
     actions.append(link,copy,feedback);
     d.append(top,recipient,body,actions);
 
@@ -15657,7 +15867,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     door.lastElementChild.onclick=()=>{
       if(!key()||frame)return;
       owner=key();frame=document.createElement('iframe');frame.title='WutBounce?';
-      frame.name=owner;frame.src='/assets/wutbounce/index.html?v=launch1';modal.append(frame);modal.showModal()
+      frame.name=owner;frame.src='/assets/wutbounce/index.html?v=gold4';modal.append(frame);modal.showModal()
     };
     const names=['Copper','Sterling','Prism','Pearl','Ember','Glacier','Jade','Nova','Phantom','Midas','Eclipse','Celestial Dragon','Solar Sterling','Parallax'];
     const milestones=[5,15,30,50,75,100,150,200,300,500,1000,5000];
@@ -16993,8 +17203,8 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
   else mount();
 })();
 </script>
-<script src="assets/quick-pair/quick.js?v=launch1"></script>
-<script src="assets/quick-pair/integration.js?v=launch1"></script>
+<script src="assets/quick-pair/quick.js?v=gold4"></script>
+<script src="assets/quick-pair/integration.js?v=gold4"></script>
 <style id="wnLaunchStyles">
 #receiptPanel [hidden],#wnCamera [hidden]{display:none!important}
 #receiptPanel .receipt-actions{gap:9px;margin-top:12px}

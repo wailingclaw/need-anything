@@ -72,7 +72,7 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
 
   const es=document.documentElement.lang.startsWith('es')
   const view=mountQuickAsk(body,{
-    labels:{choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Request'),
+    labels:{choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Quick Ask'),
       remove:t('Remove'),sent:t('Sent'),...(es?{to:'Para',add:'Añadir personas o grupos',sending:'Enviando…',
       failed:'No se confirmó el envío. Revisa Enviados antes de volver a intentarlo.',pickError:'No se pudieron abrir los destinatarios.'}:
       {failed:'Send unconfirmed. Check Sent before trying again.'})},
@@ -86,7 +86,7 @@ function mountQuick(root, mode, handlers, assets = 'art/', options = {}) {
   function relabel(){
     const es=document.documentElement.lang.startsWith('es')
     root.querySelector('h1').textContent=t('Quick Ask')
-    view.relabel({choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Request'),
+    view.relabel({choose:t('Choose people or groups'),question:t('What do you need?'),send:t('Send Quick Ask'),
       remove:t('Remove'),sent:t('Sent'),to:es?'Para':'To',add:es?'Añadir personas o grupos':'Add people or groups',
       sending:es?'Enviando…':'Sending…',failed:es?'Revisa Enviados antes de volver a intentarlo.':'Check Sent before trying again.',
       pickError:es?'No se pudieron abrir los destinatarios.':'Could not open recipients.'})
@@ -100,7 +100,7 @@ function mountQuickAsk(slot, options) {
   if (typeof pick !== 'function' || typeof send !== 'function' || slot.children.length)
     throw new Error('Quick Ask requires an empty slot and picker and send callbacks.');
   const t = {to:'To', choose:'Choose people or groups', add:'Add people or groups',
-    remove:'Remove', question:'What do you need?', send:'Send Request',
+    remove:'Remove', question:'What do you need?', send:'Send Quick Ask',
     sending:'Sending…', sent:'Request sent', failed:'Could not send. Your draft is saved here.',
     pickError:'Could not open recipients. Try again.', ...labels};
   const root = document.createElement('div');

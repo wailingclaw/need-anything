@@ -124,7 +124,7 @@ header #stats{font-weight:700;font-size:4.35cqw;display:flex;align-items:center;
 #game #wall i{box-shadow:inset 0 0 2px white,inset 0 -3px 4px #0008,inset 1px 1px 1px white,0 3px 4px #000b;border-color:color-mix(in srgb,var(--shine) 62%,transparent)}
 #hint{padding-inline:5%;background:radial-gradient(ellipse,#000b,transparent 75%)}
 </style>
-<main id="game"><header><button id="pause" aria-label="Pause or view rewards">Ⅱ</button><span id="stats"></span><button id="lives" aria-label="Companions and lives"></button></header><div id="gate" hidden></div><div id="wall"></div><canvas width="800" height="1440"></canvas><div id="bar"></div><div id="hint"><b>Tap to launch</b>Slide anywhere to move the paddle</div><div id="note" aria-live="polite"></div><section hidden id="panel"></section></main>
+<main id="game"><header><button id="pause" aria-label="Pause or view rewards">Ⅱ</button><span id="stats"></span><button id="lives" aria-label="Gestures and lives"></button></header><div id="gate" hidden></div><div id="wall"></div><canvas width="800" height="1440"></canvas><div id="bar"></div><div id="hint"><b>Tap to launch</b>Slide anywhere to move the paddle</div><div id="note" aria-live="polite"></div><section hidden id="panel"></section></main>
 <script>
 const ctx=document.querySelector('canvas').getContext('2d'),limits=[5,15,30,50,75,100,150,200,300,500,1000],names=['Copper','Sterling','Prism','Pearl','Ember','Glacier','Jade','Nova','Phantom','Midas','Eclipse'],finishes=['Precious metals','Holographic','Mother of pearl','Mercury','Gemstones','Black opal','Golden galaxy'],colors=['#9566ef','#527efb','#24baca','#fa917f','#d45ac8','#8865de']
 ctx.scale(2,2)
@@ -271,7 +271,7 @@ function customize(){
 back('My collection',menu)
 let next=limits.find(n=>n>total)
 panel.insertAdjacentHTML('beforeend','<div class="progress"><div style="width:'+(next?total/next*100:100)+'%"></div></div><small>'+(next?(next-total)+((next-total)===1?' brick':' bricks')+' to '+names[limits.indexOf(next)]:'All milestones reached')+'</small>')
-row(portrait(equip,true),'Companions',names[equip]||'Original',collection)
+row(portrait(equip,true),'Gestures',names[equip]||'Original',collection)
 gear.forEach(([label,...opts],j)=>row(sample(j,styles[j]),label,opts[styles[j]],()=>picker(j)))}
 function row(art,label,value,action){
 btn('',action);panel.lastChild.className='row'
@@ -393,7 +393,7 @@ if(state==='ready'&&!entryFlight)orb({x,y:601})
 for(let f of dust){f.l-=dt;f.x+=f.u*dt;f.y+=f.v*dt;ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.l*20);f.v+=(world===1||world===3?-180:160)*dt;ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(0,-f.l*17);ctx.lineTo(f.l*9,f.l*10);ctx.lineTo(-f.l*8,0);ctx.fill();ctx.restore()}dust=dust.filter(f=>f.l>0)}
 requestAnimationFrame(frame)}
 function reveal(i){
-panel.scrollTop=0;panel.hidden=false;panel.innerHTML='<h2>'+(i===10?'LEGENDARY UNLOCKED':'Companion')+'</h2>'+portrait(i)+'<h1>'+ (names[i]||'Original')+'</h1><small>'+(i>=12?'Hidden challenge':(limits[i]||0)+' lifetime bricks')+'</small>'
+panel.scrollTop=0;panel.hidden=false;panel.innerHTML='<h2>'+(i===10?'LEGENDARY UNLOCKED':'Gesture')+'</h2>'+portrait(i)+'<h1>'+ (names[i]||'Original')+'</h1><small>'+(i>=12?'Hidden challenge':(limits[i]||0)+' lifetime bricks')+'</small>'
 btn(equip===i?'Equipped ✓':'Equip emblem',()=>{equip=i;styles[3]=0;save();hud();menu()});btn(state==='over'?'Back':'Resume',state==='over'?menu:resume)}
 function menu(){
 panel.classList.toggle('returning',returned && state==='paused');
@@ -410,7 +410,7 @@ row(portrait(equip,true),'My collection',total+(total===1?' brick':' bricks')+''
 if(!end&&started){btn('New game',()=>{panel.innerHTML='<h2>Replace this game?</h2><p>Your lifetime rewards stay yours.</p>';btn('Keep playing',resume);btn('Start over',()=>{reset();save()})});panel.lastChild.className='link'}}
 function btn(t,f){let b=document.createElement('button');b.textContent=t;b.onclick=f;panel.append(b)}
 function collection(){
-back('Companions',customize)
+back('Gestures',customize)
 ;[-1,...names.keys()].forEach(i=>{
 const account=window.parent===window?{}:window.parent.wbAccountRewards?.()||{};
 let open=i<0||limits[i]<=Math.max(total,account.total||0)||i>=12&&(secret||account.secret)
