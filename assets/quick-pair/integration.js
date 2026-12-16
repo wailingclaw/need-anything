@@ -56,7 +56,19 @@
     dialog.setAttribute('aria-labelledby','wnToHeading')
     dialog.querySelector('h2').id='wnToHeading'
     const rows=offerRows||availableRecipients()
-    if(!rows.length){const empty=document.createElement('p');empty.className='wnqp-empty';empty.textContent=document.documentElement.lang.startsWith('es')?'Aún no hay personas ni grupos disponibles.':'No people or groups are available yet.';list.append(empty)}
+
+    const emptyPicker=rows.length===0,es=document.documentElement.lang.startsWith('es')
+    dialog.querySelector('.wnqp-search').hidden=emptyPicker
+    done.hidden=emptyPicker
+    dialog.querySelector('.wnqp-actions').style.gridTemplateColumns=emptyPicker?'1fr':''
+    if(emptyPicker){
+      const empty=document.createElement('p');empty.className='wnqp-empty'
+      empty.textContent=es?'Conéctate con alguien para empezar. Vuelve a tu borrador cuando acepte.':'Connect with someone first. Return to your draft once they accept.'
+      const find=document.createElement('button')
+      find.type='button';find.className='full wnFirstContact';find.textContent=es?'Buscar a alguien':'Find a person'
+      find.onclick=()=>{dialog.close('find');window.wnFindContact(true)}
+      list.append(empty,find)
+    }
     for(const kind of ['person','group']){
       const matching=rows.filter(item=>item.kind===kind)
       if(!matching.length)continue
@@ -110,7 +122,7 @@
       }
       const observer=new MutationObserver(check)
       observer.observe(by('wnQuickRequest'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']})
-      const timer=setTimeout(()=>done(new Error('Send was not confirmed. Check Sent before retrying.')),30000)
+      const timer=setTimeout(()=>done(new Error(document.documentElement.lang.startsWith('es')?'Envío sin confirmar. Revisa Mis solicitudes.':'Send unconfirmed. Check My Asks.')),30000)
       check()
     })
   }
@@ -118,7 +130,7 @@
   async function sendThroughExisting({recipients,message}){
     const wanted=new Set(recipients.map(item=>item.id))
     const controls=[...by('wnQRPeople').querySelectorAll('button[data-qr-key]'),...by('wnQRGroups').querySelectorAll('button[data-qr-key]')]
-    if(!wanted.size||[...wanted].some(id=>!controls.some(c=>c.dataset.qrKey===id)))throw Error('Choose recipients again')
+    if(!wanted.size||[...wanted].some(id=>!controls.some(c=>c.dataset.qrKey===id)))throw Error(document.documentElement.lang.startsWith('es')?'Vuelve a elegir a quién enviar la solicitud.':'Choose people or groups again.')
     for(const control of controls){
       const selected=control.getAttribute('aria-pressed')==='true'
       if(selected!==wanted.has(control.dataset.qrKey))control.click()

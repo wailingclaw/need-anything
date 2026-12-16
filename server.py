@@ -1010,7 +1010,25 @@ def wn_cleanup_batch():
         ) UPDATE public.wn_photo_cleanup q SET retry_at=now()+interval '5 minutes'
         FROM due WHERE q.list_id=due.list_id AND q.photo_id=due.photo_id
         RETURNING q.list_id,q.photo_id""").fetchall()
-    if not jobs:return 0
+        if not jobs:return 0
+        # A referenced ID must never be purged, even if an old queue entry
+        # survived. Keep its lease so a concurrent final unlink cannot be lost.
+        rows=db.execute('SELECT id,data FROM public.lists WHERE id=ANY(%s::text[])',
+                        (list({j['list_id'] for j in jobs}),)).fetchall()
+        protected=set()
+        unreadable=set()
+        for row in rows:
+            try:
+                data=json.loads(row['data']) if isinstance(row['data'],str) else row['data']
+                if not isinstance(data['items'],list):raise ValueError('List items unavailable')
+                protected.update((row['id'],item.get('photo')) for item in data['items'])
+            except (KeyError,ValueError,TypeError,AttributeError):
+                unreadable.add(row['id'])
+                logging.warning('Photo cleanup deferred for unreadable list')
+    count=len(jobs)
+    jobs=[j for j in jobs if j['list_id'] not in unreadable
+          and (j['list_id'],j['photo_id']) not in protected]
+    if not jobs:return count
     paths=[photo_path(j['list_id'],j['photo_id']) for j in jobs]
     result=storage_request('DELETE',f'object/{PHOTO_BUCKET}',json={'prefixes':paths})
     if not 200<=result.status_code<300:raise RuntimeError('Photo deletion not confirmed')
@@ -1018,7 +1036,7 @@ def wn_cleanup_batch():
         db.execute("""DELETE FROM public.wn_photo_cleanup q USING unnest(%s::text[],%s::text[]) AS done(lid,pid)
                       WHERE q.list_id=done.lid AND q.photo_id=done.pid""",
                    ([j['list_id'] for j in jobs],[j['photo_id'] for j in jobs]))
-    return len(jobs)
+    return count
 
 
 def wn_cleanup_worker():
@@ -1095,6 +1113,8 @@ def delete_identity(raw_token, password, expected_owner):
             return 'unauthorized'
 
         wn_remove_private_lists(db,identity['id'])
+        for access in db.execute('SELECT list_id FROM public.wn_list_access WHERE account_id=%s ORDER BY list_id',(identity['id'],)).fetchall():
+            wn_drop_trip_member(db,access['list_id'],identity['id'])
         db.execute(
             '''
             DELETE FROM public.identities
@@ -1608,7 +1628,8 @@ def send_push(
     kind,
     trip_id,
     message_es=None,
-    target_member_id=None
+    target_member_id=None,
+    source_member_id=None
 ):
     private = os.environ.get('VAPID_PRIVATE_KEY', '')
     email = os.environ.get('VAPID_CONTACT_EMAIL', '')
@@ -1643,8 +1664,13 @@ def send_push(
                 logging.warning('Mismatched push endpoint skipped')
                 continue
 
+            if target_member_id and subscription.get('memberId')!=target_member_id:
+                continue
             with connect() as db:
                 allowed,managed=wn_push_access(db,list_id,subscription)
+                if allowed and kind=='changes':
+                    if not managed or not subscription.get('listActivity',True):continue
+                    if not wn_claim_trip_alert(db,list_id,trip_id,source_member_id,target_member_id,row['endpoint']):continue
             if not allowed:continue
             subscription.pop('wnSession',None)
             recipient_member_id = subscription.pop('memberId', '')
@@ -1690,17 +1716,56 @@ def send_push(
         except Exception:
             logging.exception('Push delivery error')
 
-# One alert for the first material edit after a full day without item changes.
+# An addition on the current shopper's trip should not wait for the idle-list digest.
+def wn_claim_trip_alert(db,lid,trip,actor,shopper,endpoint):
+    if not shopper or not actor or actor==shopper or wutsnew.muted(db,shopper,actor,lid):return False
+    # Recheck both participants, active shopper and current device before claiming a burst.
+    return bool(db.execute('''INSERT INTO public.wn_list_activity_push(list_id,endpoint,pending,last_sent)
+        SELECT l.id,s.endpoint,0,now() FROM public.lists l
+          JOIN public.subscriptions s ON s.list_id=l.id AND s.endpoint=%s
+          JOIN public.wn_list_access a ON a.list_id=l.id AND a.account_id=%s
+          WHERE l.id=%s AND l.data::jsonb->'shopping'->>'id'=%s AND l.data::jsonb->'shopping'->>'memberId'=%s
+          AND s.subscription::jsonb->>'memberId'=%s AND COALESCE(s.subscription::jsonb->>'listActivity','true')='true'
+          AND NOT EXISTS(SELECT FROM public.identity_blocks WHERE
+            (blocker_id=%s AND blocked_id=%s) OR (blocker_id=%s AND blocked_id=%s))
+        ON CONFLICT(list_id,endpoint) DO UPDATE SET pending=0,last_sent=now(),last_at=now()
+          WHERE wn_list_activity_push.last_sent IS NULL OR wn_list_activity_push.last_sent<now()-interval '30 seconds'
+        RETURNING endpoint''',(endpoint,actor,lid,trip,shopper,shopper,actor,shopper,shopper,actor)).fetchone())
+
+def wn_trip_inbox(db,owner,events):
+    # Only annotate the newest visible unread batch for each person and list.
+    recent={}
+    for row in events:
+        if row['kind']=='changes' and not row['readAt']:
+            recent.setdefault((row['listId'],row['actor']['id']),row)
+    if not recent:return
+    for row in db.execute('''SELECT l.id,l.data::jsonb->'shopping'->>'id' AS trip,
+              l.data::jsonb->'items' AS items,l.data::jsonb->'events' AS events
+          FROM public.lists l JOIN public.wn_list_access a ON a.list_id=l.id
+          WHERE a.account_id=%s AND l.id=ANY(%s::text[])
+            AND l.data::jsonb->'shopping'->>'memberId'=%s''',
+          (owner,list({k[0] for k in recent}),str(owner))).fetchall():
+        remaining={item['id'] for item in row['items'] if item.get('addedDuring')==row['trip'] and not item.get('done')}
+        for e in reversed(row['events'] or []):
+            if e.get('type')!='add' or not e.get('addedItem'):continue
+            x=recent.pop((row['id'],e.get('memberId')),None)
+            if x and e['addedItem'] in remaining:
+                # Restrict the addition to the current five-minute batch. A later
+                # edit or checking an item off must not announce an older add.
+                if abs(datetime.fromisoformat(x['createdAt']).timestamp()-e['at'])<=300:
+                    x['shopAddition']=e['id']
+
+# One routine alert for the first material edit after 30 minutes without item changes.
 WN_LIST_ACTIVITY_IDLE_SECONDS = 30 * 60
 
-def wn95_queue_activity(db,lid,member_id,endpoint):
+def wn95_queue_activity(db,lid,member_id,endpoint,immediate=''):
     db.execute("""INSERT INTO public.wn_list_activity_push(list_id,endpoint,pending)
         SELECT list_id,endpoint,1 FROM public.subscriptions WHERE list_id=%s AND endpoint<>%s
-        AND COALESCE(subscription::jsonb->>'memberId','')<>%s
+        AND COALESCE(subscription::jsonb->>'memberId','') NOT IN (%s,%s)
         AND COALESCE(subscription::jsonb->>'memberId','')<>''
         AND COALESCE(subscription::jsonb->>'listActivity','true')='true'
         ON CONFLICT(list_id,endpoint) DO UPDATE SET pending=LEAST(1000,CASE WHEN wn_list_activity_push.pending=0 OR wn_list_activity_push.last_at<now()-interval '30 minutes' THEN 1 ELSE wn_list_activity_push.pending+1 END),
-        first_at=CASE WHEN wn_list_activity_push.pending=0 OR wn_list_activity_push.last_at<now()-interval '30 minutes' THEN now() ELSE wn_list_activity_push.first_at END,last_at=now()""",(lid,endpoint,member_id))
+        first_at=CASE WHEN wn_list_activity_push.pending=0 OR wn_list_activity_push.last_at<now()-interval '30 minutes' THEN now() ELSE wn_list_activity_push.first_at END,last_at=now()""",(lid,endpoint,member_id,immediate))
 
 def wn95_activity_batch():
     with connect() as db:
@@ -1811,10 +1876,33 @@ def photo_path(lid, photo_id):
     return f'{lid}/{photo_id}.jpg'
 
 
-def upload_photo(lid, content):
-    photo_id = token()
+def wn_retire_photo(db, lid, photo_id, items):
+    # Commit the cleanup job with the edit that removed the last reference.
+    if not photo_id or any(item.get('photo') == photo_id for item in items):
+        return
+    db.execute('''INSERT INTO public.wn_photo_cleanup(list_id,photo_id)
+                  VALUES (%s,%s) ON CONFLICT DO NOTHING''',(lid,photo_id))
 
-    storage_request(
+
+def upload_photo(db, lid, content):
+    photo_id = token()
+    # Register an orphan BEFORE writing storage. This connection is released
+    # before upload. No bytes leave the server if the reservation fails.
+    with connect() as reserve:
+        job=reserve.execute('''INSERT INTO public.wn_photo_cleanup(list_id,photo_id,retry_at)
+            VALUES (%s,%s,now()+interval '15 minutes') ON CONFLICT DO NOTHING
+            RETURNING retry_at::text AS lease''',(lid,photo_id)).fetchone()
+
+    # Deleting it inside the list transaction holds a row lock throughout the
+    # upload. SKIP LOCKED skips it even if storage is slow. A rollback restores
+    # the job. Only a successful list commit makes its removal permanent.
+    if not job or not db.execute('''DELETE FROM public.wn_photo_cleanup
+            WHERE list_id=%s AND photo_id=%s AND retry_at=%s::timestamptz
+              AND retry_at>clock_timestamp() RETURNING photo_id''',
+            (lid,photo_id,job['lease'])).fetchone():
+        raise RuntimeError('Could not reserve photo storage')
+
+    uploaded = storage_request(
         'POST',
         f'object/{PHOTO_BUCKET}/{photo_path(lid, photo_id)}',
         data=content,
@@ -1824,24 +1912,9 @@ def upload_photo(lid, content):
         }
     )
 
+    if not 200<=uploaded.status_code<300:
+        raise RuntimeError('Photo upload not confirmed')
     return photo_id
-
-
-def delete_photo(lid, photo_id):
-    if not photo_id:
-        return
-
-    try:
-        storage_request(
-            'DELETE',
-            f'object/{PHOTO_BUCKET}',
-            json={
-                'prefixes': [photo_path(lid, photo_id)]
-            }
-        )
-
-    except Exception:
-        logging.warning('Photo cleanup failed')
 
 
 # Protected HTTP server
@@ -1993,23 +2066,219 @@ def wn_pickup_owner(category, message, sender, recipient):
     return recipient if category=='other' and message.startswith('[Quick Request] ') else sender
 
 
+def wn_pickup_event(rid, shopper, revision):
+    # Existing v1 confirmations are event one. Correction never erases history.
+    import uuid
+    key=wn_pickup_key(rid,shopper)
+    return key if revision==1 else str(uuid.uuid5(uuid.UUID(key),str(revision)))
+
+
+def wn_pickup_snapshot(revision):
+    return {'pickupRevision':revision,'pickupConfirmed':bool(revision%2),'pickupCorrected':bool(revision and revision%2==0)}
+
+
+def wn_pickup_versions(db, shoppers):
+    if not shoppers: return {}
+    result={k:0 for k in shoppers}
+    for msg in db.execute("""SELECT pair_id, author, client_id FROM public.wn_thread_messages
+         WHERE pair_id=ANY(%s::uuid[]) AND substr(client_id::text,15,1)='5' ORDER BY pair_id,id""",
+         (list(shoppers),)).fetchall():
+        rid=str(msg['pair_id'])
+        shopper=shoppers[rid]
+        if str(msg['author'])==str(shopper) and str(msg['client_id'])==wn_pickup_event(rid,shopper,result[rid]+1):
+            result[rid]+=1
+    return result
+
+
+def wn_replacement_decision(action, previous, shopper, revision, name, es=False):
+    # The requester's decision is tied to precisely the offer they saw.
+    old=(previous or {}).get('status')
+    if type(revision) is not int or revision!=(previous or {}).get('revision',0):return None
+    if old=='withdrawn':return None
+    if action in ('approved','declined'):
+        if shopper or old!='pending':return None
+        name=previous['name']
+    elif not shopper:return None
+    elif action=='pending':
+        if old=='pending' or not isinstance(name,str):return None
+        name=name.strip()
+        if not 1<=len(name)<=100 or not name.isprintable():return None
+    elif action=='withdrawn':name=''
+    elif action=='unavailable' and old!='unavailable':name=''
+    elif action=='original' and old in ('pending','declined','unavailable'):name=''
+    else:return None
+    en,spanish={
+        'pending':('Suggested replacement: ','Sustitución propuesta: '),
+        'withdrawn':('I can’t pick this up after all.','Al final no podré recogerlo.'),
+        'unavailable':('I couldn’t find it.','No lo encontré.'),
+        'approved':('Replacement approved: ','Sustitución aceptada: '),
+        'declined':('Replacement declined: ','Sustitución rechazada: '),
+        'original':('I found the original item.','Encontré el artículo original.')
+    }[action]
+    return {'status':action,'name':name,'revision':revision+1}, (spanish if es else en)+name
+
+
+def wn_replacement_key(rid, revision, status):
+    # Ordinary messages cannot use a reserved v5 ID, regardless of their text.
+    import uuid
+    return str(uuid.uuid5(uuid.NAMESPACE_URL,'wn:choice:v1:'+str(rid)+':'+str(revision)+':'+status))
+
+
+def wn_replacement_states(db, shoppers):
+    if not shoppers:return {}
+    states={}
+    for row in db.execute("""SELECT pair_id,author,client_id,body FROM public.wn_thread_messages
+                 WHERE pair_id=ANY(%s::uuid[]) AND substr(client_id::text,15,1)='5' ORDER BY pair_id,id""",
+                 (list(shoppers),)).fetchall():
+        rid=str(row['pair_id'])
+        rev=states.get(rid,{}).get('revision',0)+1
+        mine=str(row['author'])==str(shoppers[rid])
+        for status in (('pending','unavailable','original','withdrawn') if mine else ('approved','declined')):
+            if str(row['client_id'])!=wn_replacement_key(rid,rev,status):continue
+            name=row['body'].partition(': ')[2] if status in ('pending','approved','declined') else ''
+            states[rid]={'status':status,'name':name,'revision':rev}
+            break
+    return states
+
+
 def wn_pickup_states(db, items, rows):
     if not items: return
-    by_id={str(r['recipient_row']):r for r in rows}
-    expected={}
+    if not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']: return
+    shoppers={str(r['recipient_row']):wn_pickup_owner(r['category'],r['message'],r['sender_id'],r['recipient_id']) for r in rows if r['response']=='yes'}
+    versions=wn_pickup_versions(db,shoppers)
+    replacements=wn_replacement_states(db,shoppers)
     for item in items:
-        if item['response']!='yes': continue
-        rid=item['recipientId']
-        row=by_id[rid]
-        shopper=wn_pickup_owner(row['category'],row['message'],row['sender_id'],row['recipient_id'])
-        expected[rid]=(str(shopper),wn_pickup_key(rid,shopper))
-    if not expected or not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']: return
-    found=db.execute("""SELECT pair_id,author,client_id FROM public.wn_thread_messages
-        WHERE pair_id=ANY(%s::uuid[]) AND client_id::text=ANY(%s::text[])""",
-        (list(expected),[x[1] for x in expected.values()])).fetchall()
-    confirmed={str(r['pair_id']) for r in found if expected.get(str(r['pair_id']))==(str(r['author']),str(r['client_id']))}
-    for item in items:
-        if item['recipientId'] in confirmed: item['pickupConfirmed']=True
+        item['replacement']=replacements.get(item['recipientId'])
+        item.update(wn_pickup_snapshot(versions.get(item['recipientId'],0)))
+
+
+def wn_trip_proof(marker):
+    # Retain no conversation or person identifiers in the checkout snapshot.
+    import hashlib
+    return hashlib.sha256(('wn:trip:v1:'+marker).encode()).hexdigest()
+
+
+def wn_trip_product(item):
+    product = {'id':item['id'], 'name':item['name'], 'qty':item.get('qty','')}
+    if item.get('wnPickup'):
+        product['pickupProof'] = wn_trip_proof(item['wnPickup'])
+    return product
+
+
+def wn_correct_history(obj,proof):
+    # The same list item may have been purchased again. Never match by item ID alone.
+    changed = False
+    for trip in [obj.get('lastTrip'), *(obj.get('tripHistory') or [])]:
+        if not trip or not trip.get('itemCountAccurate'): continue
+        products = trip.get('collectedProducts') or []
+        product = next((p for p in products if p.get('pickupProof')==proof),None)
+        if not product: continue
+        products.remove(product)
+        trip['collectedItemIds'] = [p['id'] for p in products]
+        trip['itemsCollected'] = len(products)
+        trip['itemsRemaining'] = trip.get('itemsRemaining',0)+1
+        trip['pickupCorrections'] = trip.get('pickupCorrections',0)+1
+        changed = True
+    return changed
+
+
+def wn_request_mark(rid, actor):
+    # Resolve a newly added item across the shopper's devices without sharing
+    # a conversation id, recipient or message in the list.
+    import hashlib
+    return hashlib.sha256(('wn:request:v1:'+str(rid)+':'+str(actor)).encode()).hexdigest()
+
+
+def wn_review_item(item,link,requested,approved):
+    # Compare with the row under the same transaction lock as the checkmark.
+    if not item or item.get('wnPickup') or not isinstance(link,dict):return False
+    if item.get('done') is not link.get('wasChecked'):return False
+    if item.get('name')!=link.get('seenName') or (item.get('qty') or '')!=link.get('seenQty'):return False
+    def key(s):return ' '.join((s or '').lower().split())
+    if not key(requested) or not key(item.get('name')):return False
+    if key(item['name'])==key(approved or requested):return True
+    if not approved or key(item['name'])!=key(requested) or link.get('renameTo')!=approved:return False
+    # The shopper explicitly agreed to use the approved name. Never rewrite a
+    # different edit or carry an old product photo into the replacement.
+    if item.get('photo'):return False
+    item['name']=approved
+    return True
+
+
+def wn_pending_link(db,rid,actor):
+    mark=wn_request_mark(rid,actor)
+    rows=db.execute('''SELECT l.id,l.data FROM lists l JOIN public.wn_list_access a ON a.list_id=l.id
+        WHERE a.account_id=%s AND strpos(l.data::text,%s)>0''',(actor,mark)).fetchall()
+    for row in rows:
+        obj=json.loads(row['data'])
+        item=next((x for x in obj['items'] if x.get('wnRequested')==mark),None)
+        if item:return dict(list=row['id'],item=item['id'],name=obj.get('name'),seenName=item['name'],
+                            seenQty=item.get('qty') or '',wasChecked=bool(item.get('done')))
+
+
+def wn_sync_pickup_item(db,actor,rid,revision,link,requested='',approved=None):
+    # No conversation IDs, names or messages go into a shared list. A marker
+    # identifies only the checkout being corrected, even from another device.
+    correcting=bool(revision%2)
+    marker=wn_pickup_event(rid,actor,revision if correcting else revision+1)
+    if correcting:
+        proof=wn_trip_proof(marker)
+        row=db.execute("""SELECT l.id,l.data FROM lists l
+            JOIN public.wn_list_access a ON a.list_id=l.id
+            WHERE a.account_id=%s AND (strpos(l.data::text,%s)>0 OR strpos(l.data::text,%s)>0)
+            FOR UPDATE OF l""",(actor,marker,proof)).fetchone()
+        if row:
+            lid=row['id']
+            obj=json.loads(row['data'])
+            item=next((x for x in obj['items'] if x.get('wnPickup')==marker),None)
+            if not wn_correct_history(obj,proof) and not item:return None
+        elif not isinstance(link,dict) or not link.get('legacy') or revision!=1:
+            return None
+        else:
+            # Legacy v1 receipts were linked only on the device.
+            row=None
+    else:
+        row=None
+        pending=wn_pending_link(db,rid,actor)
+        if pending and (not isinstance(link,dict) or any(link.get(k)!=pending[k] for k in ('list','item'))):return False
+    if not row:
+        if not link:return None
+        if not isinstance(link,dict) or not isinstance(link.get('list'),str): raise ValueError('Invalid item')
+        lid=link['list']
+        row=db.execute("""SELECT l.data FROM lists l JOIN public.wn_list_access a ON a.list_id=l.id
+            WHERE a.account_id=%s AND l.id=%s FOR UPDATE OF l""",(actor,lid)).fetchone()
+        if not row:return None if correcting else False
+        obj=json.loads(row['data'])
+        item=next((x for x in obj['items'] if x['id']==link.get('item')),None)
+        if not item or item.get('wnPickup') or obj.get('template')=='bills':return None if correcting else False
+        if not item.get('done') and correcting:return None
+        if not correcting:
+            if item.get('wnRequested') and item['wnRequested']!=wn_request_mark(rid,actor):return False
+            if not wn_review_item(item,link,requested,approved):return False
+    if not db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,actor)).fetchone():
+        return None if correcting else False
+    now=time.time()
+    if not item:
+        # A deleted or repurchased item is no longer linked. Only update its old trip.
+        db.execute('UPDATE lists SET data=%s,updated=%s WHERE id=%s',(json.dumps(obj),now,lid))
+        return dict(id=lid,item=None,version=now,marker=None)
+    shop=obj.get('shopping')
+    if shop:shop['checkoutVersion']=token()
+    if correcting:
+        item.pop('wnPickup',None)
+        item.pop('pendingCart',None)
+        item['done']=False
+        if shop and 'previouslyDone' in shop:shop['previouslyDone']=[i for i in shop['previouslyDone'] if i!=item['id']]
+    else:
+        item['wnPickup']=marker
+        if not item.get('done') and not shop and link.get('cartCheck') is True:item['pendingCart']=True
+        item['done']=True
+    user=db.execute('SELECT username FROM public.identities WHERE id=%s',(actor,)).fetchone()
+    obj['events']=(obj.get('events',[])+[dict(id=token(),type='check',memberId=str(actor),by='@'+user['username'],at=now)])[-100:]
+    obj['lastItemEditAt']=now
+    db.execute('UPDATE lists SET data=%s,updated=%s WHERE id=%s',(json.dumps(obj),now,lid))
+    wutsnew.record(db,lid,actor,'changes',(shop or {}).get('id'))
+    return dict(id=lid,item=item['id'],version=now,marker=item.get('wnPickup'),itemName=item['name'])
 
 
 def wn_thread(db, actor, token, data):
@@ -2021,7 +2290,7 @@ def wn_thread(db, actor, token, data):
     pair = {row['sender_id'],row['recipient_id']}
     if not qa_lock_accounts(db,pair,token,actor):
         return unavailable
-    r = db.execute("""SELECT r.*,a.category AS topic,a.message AS prompt,a.shared_circle_id,a.status='open' AND a.expires_at>clock_timestamp() AS active
+    r = db.execute("""SELECT r.*,a.category AS topic,a.message AS prompt,a.shared_circle_id,CASE WHEN a.status='open' AND a.expires_at<=clock_timestamp() THEN 'expired' ELSE a.status END AS offer_state,a.status='open' AND a.expires_at>clock_timestamp() AS active
         FROM public.identity_quick_ask_recipients r JOIN public.identity_quick_asks a ON a.id=r.ask_id
         WHERE r.id=%s AND a.sender_id=r.sender_id FOR UPDATE OF a,r""",(rid,)).fetchone()
     peer = next(iter(pair-{actor}))
@@ -2033,37 +2302,85 @@ def wn_thread(db, actor, token, data):
             return unavailable
     if not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']:
         return 503, {'error':'Thread storage is not configured'}
+    shopper=wn_pickup_owner(r['topic'],r['prompt'],r['sender_id'],r['recipient_id'])
+    revision=wn_pickup_versions(db,{rid:shopper})[rid]
+    replacement=wn_replacement_states(db,{rid:shopper}).get(rid)
+    if data.get('preview') is True:
+        requested=r['prompt'][16:] if r['topic']=='other' and r['prompt'].startswith('[Quick Request] ') else r.get('response_text')
+        return 200,dict(wn_pickup_snapshot(revision),replacement=replacement,offerStatus=r['offer_state'],
+                        requested=requested,linked=wn_pending_link(db,rid,actor) if actor==shopper else None,
+                        active=bool(r['active'] and r['status']=='yes'))
+    can_discuss = r['active'] and r['status']=='pending' and shopper==r['recipient_id']
     if 'body' in data:
-        if not r['active'] or r['status']!='yes':
-            return 409, {'error':'Conversation closed'}
         client=qa_uuid(data.get('clientId'))
         body=qa_text(data['body'],1000)
-        shopper=wn_pickup_owner(r['topic'],r['prompt'],r['sender_id'],r['recipient_id'])
-        reserved=wn_pickup_key(rid,shopper)
         pickup=data.get('pickup') is True
-        if pickup and (actor!=shopper or body not in ('Picked up ✓','Recogido ✓')):
-            return 403, {'error':'Pickup unavailable'}
-        if not pickup and client==reserved:
+        correcting=data.get('correctPickup') is True
+        if not pickup and client[14]=='5':
             return 409, {'error':'Choose another message ID'}
-        key=reserved if pickup else client
-        if pickup and db.execute('SELECT 1 FROM public.wn_thread_messages WHERE pair_id=%s AND author=%s AND client_id=%s',(rid,actor,key)).fetchone():
-            return 200, {'pickupConfirmed':True,'confirmedClientId':client}
+        if r['status']!='yes' and (pickup or not can_discuss):
+            return 409, {'error':'Conversation closed'}
+        if pickup:
+            if actor!=shopper:return 403, {'error':'Pickup unavailable'}
+            previous=data.get('pickupRevision',0)
+            if type(previous) is not int or previous<0 or bool(previous%2)!=correcting:
+                return 409, {'error':'Refresh pickup'}
+            if previous+1==revision:
+                return 200,dict(wn_pickup_snapshot(revision),confirmedClientId=client)
+            if previous!=revision:
+                return 409, {'error':'Refresh pickup'}
+            if not correcting and replacement and (
+                    replacement['status'] not in ('approved','original') or
+                    data.get('replacementRevision')!=replacement['revision']):
+                return 409,{'error':'Check the replacement before confirming pickup'}
+            key=wn_pickup_event(rid,shopper,revision+1)
+            spanish=data.get('language')=='es' or body=='Recogido ✓'
+            body=(('Corrección: aún no lo recogí.' if spanish else 'Correction: I haven’t picked it up.') if correcting
+                else ('Recogido ✓' if spanish else 'Picked up ✓'))
+        elif 'replacementAction' in data:
+            if r['status']!='yes' or revision%2 or data.get('pickupRevision')!=revision:
+                return 409,{'error':'Check pickup status'}
+            action=data['replacementAction']
+            if action=='withdrawn' and shopper!=r['recipient_id']:
+                return 409,{'error':'This is not an accepted request'}
+            decision=wn_replacement_decision(action,replacement,actor==shopper,
+                         data.get('replacementRevision'),data.get('replacementName'),data.get('language')=='es')
+            if not decision:return 409,{'error':'Check the current suggestion'}
+            replacement,body=decision
+            key=wn_replacement_key(rid,replacement['revision'],action)
+        else:key=client
+        if not r['active'] and not (pickup and correcting):
+            return 409, {'error':'Conversation closed'}
         sent=db.execute("""INSERT INTO public.wn_thread_messages(pair_id,author,client_id,body)
             VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",(rid,actor,key,body)).fetchone()
         if not sent and not db.execute("""SELECT 1 FROM public.wn_thread_messages
             WHERE pair_id=%s AND author=%s AND client_id=%s AND body=%s""",(rid,actor,key,body)).fetchone():
             return 409, {'error':'Message not confirmed'}
         if sent:
+            if pickup:
+                requested=r['prompt'][16:] if r['topic']=='other' and r['prompt'].startswith('[Quick Request] ') else r.get('response_text')
+                approved=replacement['name'] if replacement and replacement['status']=='approved' else None
+                change=wn_sync_pickup_item(db,actor,rid,revision,data.get('pickupLink'),requested,approved)
+                if change is False:
+                    db.rollback()
+                    return 409, {'error':'Refresh pickup'}
             db.execute("""UPDATE public.identity_notifications n SET read_at=NULL,created_at=clock_timestamp(),dismissed_at=NULL
                 WHERE n.recipient_id=%s AND n.actor_id=%s AND n.quick_ask_recipient_id=%s
                 AND COALESCE((SELECT quick_ask_responses FROM public.identity_notification_preferences WHERE identity_id=n.recipient_id),true)""",(peer,actor,rid))
         if pickup:
             # Sending from an activity card must not mark the conversation read.
-            return 200, {'pickupConfirmed':True,'confirmedClientId':client}
+            return 200, dict(wn_pickup_snapshot(revision+1),confirmedClientId=client,changedItem=change if sent else None,replacement=replacement)
     db.execute("UPDATE public.wn_thread_messages SET read_at=now() WHERE pair_id=%s AND author=%s AND read_at IS NULL",(rid,peer))
     db.execute("UPDATE public.identity_notifications SET read_at=now() WHERE quick_ask_recipient_id=%s AND recipient_id=%s AND read_at IS NULL",(rid,actor))
-    messages=db.execute("SELECT id,body,author=%s AS mine FROM public.wn_thread_messages WHERE pair_id=%s ORDER BY id",(actor,rid)).fetchall()
-    return 200, {'messages':messages,'confirmedClientId':key if 'body' in data else None,'active':r['active'] and r['status']=='yes','pending':r['active'] and r['status']=='pending' and r['recipient_id']==actor}
+    messages=db.execute("SELECT id,body,author=%s AS mine,client_id FROM public.wn_thread_messages WHERE pair_id=%s ORDER BY id",(actor,rid)).fetchall()
+    counter=0
+    for m in messages:
+        key_id=str(m.pop('client_id'))
+        if m['mine']==(actor==shopper) and key_id==wn_pickup_event(rid,shopper,counter+1):
+            counter+=1
+            m['pickupEvent']='confirm' if counter%2 else 'correct'
+    state=r['offer_state']
+    return 200, {**wn_pickup_snapshot(revision),'response':r['status'],'responseText':r.get('response_text'),'offerStatus':state,'messages':messages,'canDiscuss':can_discuss,'replacement':replacement,'confirmedClientId':client if 'body' in data else None,'active':r['active'] and r['status']=='yes','pending':r['active'] and r['status']=='pending' and r['recipient_id']==actor}
 
 
 def wn_submission(owner, action, data):
@@ -2074,6 +2391,10 @@ def wn_submission(owner, action, data):
         raise ValueError('Invalid submission')
     if action=='recipe':
         fields=[data.get('name'),data.get('recipeItems')]
+    elif action=='create':
+        # Only starter lists use the selected language to generate their contents.
+        fields=[data.get('name'),data.get('template',''),data.get('starter',False),
+                data.get('language') if data.get('starter') else None]
     elif action=='add':
         fields=[data.get(k) for k in ('id','name','qty','category','amountCents','dueDate','image')]
     else:
@@ -2349,14 +2670,109 @@ def wn_access(db, handler, lid, row, key, write=False):
     return True,actor,managed
 
 
+def wn_trip_guard(shop, member, data):
+    if not shop or not member or not shop.get('id') or data.get('tripId')!=shop['id']:
+        return 409, {'error':'Trip changed'}
+    if shop.get('memberId')!=member:
+        return 403, {'error':'Shopper only'}
+    if data.get('checkoutVersion')!=shop.get('checkoutVersion'):
+        return 409, {'error':'Shopping list changed'}
+
+def wn_checkout_review(shop, members, data):
+    # The acknowledgement only covers this trip, this set of responses and these edits.
+    responses=shop.get('lastCallResponses') or {}
+    others=set(members)-{shop['memberId']}
+    adding={m for m in others if responses.get(m,{}).get('response')=='adding'}
+    waiting={m for m in others if shop.get('lastCall') and m not in responses}
+    if not adding and not waiting:return
+    snapshot=json.dumps([shop['id'],shop.get('checkoutVersion'),sorted(adding),sorted(waiting)])
+    key=hashlib.sha256(snapshot.encode()).hexdigest()
+    if data.get('review')!=key:
+        return {'error':'Last Call pending','adding':len(adding),'waiting':len(waiting),'review':key}
+
+def wn_drop_trip_member(db,lid,account):
+    # Caller holds the list lock. Losing access must not leave an unfinishable trip.
+    row=db.execute('SELECT data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
+    if not row:return
+    obj=json.loads(row['data'])
+    shop=obj.get('shopping')
+    if not shop:return
+    if shop.get('memberId')==str(account):
+        # Abandon the session, preserving items. Never record completion or award credit.
+        obj['shopping']=None
+    elif (shop.get('lastCallResponses') or {}).pop(str(account),None):
+        shop['checkoutVersion']=token()
+    else:return
+    db.execute('UPDATE public.lists SET data=%s,updated=%s WHERE id=%s',(json.dumps(obj),time.time(),lid))
+
 def wn_remove_access(db,lid,account):
     # Caller holds the list row lock. Invalidate old links and invitations too.
+    wn_drop_trip_member(db,lid,account)
     db.execute('DELETE FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,account))
     db.execute('DELETE FROM public.list_members WHERE list_id=%s AND member_id=%s',(lid,str(account)))
     db.execute("DELETE FROM public.wn_list_activity_push q USING public.subscriptions s WHERE q.list_id=s.list_id AND q.endpoint=s.endpoint AND s.list_id=%s AND s.subscription::jsonb->>'memberId'=%s",(lid,str(account)))
     db.execute("DELETE FROM public.subscriptions WHERE list_id=%s AND subscription::jsonb->>'memberId'=%s",(lid,str(account)))
     db.execute('DELETE FROM public.identity_list_invitations WHERE list_id=%s AND (recipient_id=%s OR sender_id=%s)',(lid,account,account))
     db.execute('DELETE FROM public.wn_list_join_tokens WHERE list_id=%s',(lid,))
+
+
+def wn_sharing_review(db, actor, target, connected):
+    # Both identities are already locked in ID order. Only show memberships
+    # visible to this viewer. A third party's private groups are never queried.
+    common=""" FROM public.lists l
+        JOIN public.wn_managed_lists m ON m.list_id=l.id
+        JOIN public.wn_list_access a ON a.list_id=l.id AND a.account_id=%s
+        JOIN public.wn_list_access b ON b.list_id=l.id AND b.account_id=%s
+        ORDER BY l.id"""
+    db.execute('SELECT l.id'+common+' FOR UPDATE OF l',(actor,target)).fetchall()
+    entries=[]
+    for row in db.execute('SELECT l.id,l.data,m.owner_id'+common,(actor,target)).fetchall():
+        obj=json.loads(row['data'])
+        shop=obj.get('shopping') or {}
+        mine=row['owner_id']==actor
+        closing=shop.get('memberId')==str(target if mine else actor)
+        entries.append(dict(kind='list',id=row['id'],name=obj.get('name') or '',
+            role='mine' if mine else 'theirs' if row['owner_id']==target else 'other',
+            closing=closing,trip=shop.get('id') if closing else None))
+    if connected and os.environ.get('SHARED_CIRCLES_ENABLED','false').lower()=='true':
+        # The member directory exposes shared groups only to connected people.
+        # Include a group only if both people still have accepted access.
+        rows=db.execute("""WITH members AS (
+            SELECT m.circle_id,m.member_id,m.id FROM public.identity_shared_circle_members m
+            JOIN public.identity_connections k ON k.id=m.connection_id AND k.status='accepted'
+            WHERE m.status='accepted' AND m.member_id IN (%s,%s)
+            AND ((k.requester_id=m.owner_id AND k.recipient_id=m.member_id)
+                OR (k.recipient_id=m.owner_id AND k.requester_id=m.member_id))
+            AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b
+              WHERE (b.blocker_id=m.owner_id AND b.blocked_id=m.member_id)
+                 OR (b.blocker_id=m.member_id AND b.blocked_id=m.owner_id)))
+            SELECT c.id,c.owner_id,c.name,a.id AS mine,b.id AS theirs
+            FROM public.identity_shared_circles c
+            LEFT JOIN members a ON a.circle_id=c.id AND a.member_id=%s
+            LEFT JOIN members b ON b.circle_id=c.id AND b.member_id=%s
+            WHERE (c.owner_id=%s OR a.id IS NOT NULL) AND (c.owner_id=%s OR b.id IS NOT NULL)
+            ORDER BY c.id FOR UPDATE OF c""",(actor,target,actor,target,actor,target)).fetchall()
+        for group in rows:
+            role='mine' if group['owner_id']==actor else 'theirs' if group['owner_id']==target else 'other'
+            entries.append(dict(kind='group',id=str(group['id']),name=group['name'],role=role,
+                membership=str(group['theirs'] if role=='mine' else group['mine'])))
+    signature=json.dumps([str(actor),str(target),entries],sort_keys=True)
+    return entries,hashlib.sha256(signature.encode()).hexdigest()
+
+
+def wn_stop_sharing(db, actor, target, entries):
+    # Do not trust client-supplied IDs or roles. Remove only the target on
+    # lists that the blocker owns. Everywhere else the blocker leaves.
+    for entry in entries:
+        member=target if entry['role']=='mine' else actor
+        if entry['kind']=='list':
+            wn_remove_access(db,entry['id'],member)
+        else:
+            removed=db.execute("""DELETE FROM public.identity_shared_circle_members
+                WHERE id=CAST(%s AS uuid) AND circle_id=CAST(%s AS uuid)
+                AND member_id=%s AND status='accepted' RETURNING id""",
+                (entry['membership'],entry['id'],member)).fetchone()
+            if removed is None:raise ValueError('Shared group changed')
 
 
 def wn_managed_link(row, managed, actor):
@@ -2400,16 +2816,30 @@ def wn_managed_api(handler, action):
                 WHERE a.account_id=%s ORDER BY l.updated DESC''',(aid,)).fetchall()
             return handler.reply(200,{'accountId':str(aid),'links':[wn_managed_link(r,r,aid) for r in rows]})
         if not identity_rate_allowed('managed-list:'+action+':'+str(aid),30,60):return handler.reply(429,{'error':'Please try again later'})
+        if action=='join':
+            # Serialize new memberships with a block and stop sharing review.
+            if not db.execute('SELECT id FROM public.identities WHERE id=%s FOR UPDATE',(aid,)).fetchone():
+                return handler.reply(401,{'error':'Sign in to use shared lists'})
         lid=data.get('id')
         if not isinstance(lid,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',lid):return handler.reply(400,{'error':'Invalid list'})
         row=db.execute('SELECT id,secret,data FROM public.lists WHERE id=%s FOR UPDATE',(lid,)).fetchone()
         managed=wn_managed(db,lid) if row else None
         if not managed:return handler.reply(404,{'error':'List unavailable'})
-        if action=='join':
+        if action in ('join','preview-invite'):
             invite=data.get('invite')
             if not isinstance(invite,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',invite):return handler.reply(400,{'error':'Invalid link'})
             if managed['owner_id'] is None:return handler.reply(404,{'error':'Invitation unavailable'})
             if db.execute('SELECT 1 FROM public.identity_blocks WHERE (blocker_id=%s AND blocked_id=%s) OR (blocker_id=%s AND blocked_id=%s)',(aid,managed['owner_id'],managed['owner_id'],aid)).fetchone():return handler.reply(404,{'error':'Invitation unavailable'})
+            # A separate read-only endpoint keeps a preview from joining on an older server.
+            if action=='preview-invite':
+                member=db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,aid)).fetchone()
+                if member:
+                    return handler.reply(200,{'accountId':str(aid),'link':wn_managed_link(row,managed,aid)})
+                if not db.execute('SELECT 1 FROM public.wn_list_join_tokens WHERE list_id=%s AND token_hash=%s AND expires_at>now()',(lid,identity_secret_hash(invite))).fetchone():
+                    return handler.reply(404,{'error':'Invitation expired or already used'})
+                owner=db.execute('SELECT username FROM public.identities WHERE id=%s',(managed['owner_id'],)).fetchone()
+                if not owner:return handler.reply(404,{'error':'Invitation unavailable'})
+                return handler.reply(200,{'accountId':str(aid),'ownerName':owner['username'],'name':json.loads(row['data']).get('name','Shared list')})
             used=db.execute('DELETE FROM public.wn_list_join_tokens WHERE list_id=%s AND token_hash=%s AND expires_at>now() RETURNING list_id',(lid,identity_secret_hash(invite))).fetchone()
             if not used:return handler.reply(404,{'error':'Invitation expired or already used'})
             db.execute('INSERT INTO public.wn_list_access(list_id,account_id) VALUES(%s,%s) ON CONFLICT DO NOTHING',(lid,aid))
@@ -2420,6 +2850,11 @@ def wn_managed_api(handler, action):
             invite=token()
             db.execute("INSERT INTO public.wn_list_join_tokens(token_hash,list_id,expires_at) VALUES(%s,%s,now()+interval '24 hours')",(identity_secret_hash(invite),lid))
             return handler.reply(200,{'invite':invite})
+        if action=='revoke':
+            if data.get('cancelLinks') is not True:
+                return handler.reply(400,{'error':'Confirmation required'})
+            rows=db.execute('DELETE FROM public.wn_list_join_tokens WHERE list_id=%s RETURNING list_id',(lid,)).fetchall()
+            return handler.reply(200,{'ok':True,'count':len(rows)})
         if action=='remove':
             target=data.get('memberId')
             if not isinstance(target,str) or not re.fullmatch(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',target) or target.lower()==str(aid):return handler.reply(400,{'error':'Invalid member'})
@@ -2817,6 +3252,7 @@ class Handler(SimpleHTTPRequestHandler):
             '/assets/artwork/e883ca614ef92eb0f8ff1f8a.webp',
             '/assets/artwork/eead91d9b484d96c71426551.webp',
             '/assets/artwork/f0c8d8002e4b8fb344d96c53.webp',
+            '/assets/artwork/f376911130206847ed4ac869.png',
             '/assets/artwork/f405f3e1be9d307237c03af1.png',
             '/assets/artwork/fb3ad17764ee701d281e0bad.webp',
             '/assets/artwork/fc1cfef02d02f66ef1879df4.webp',
@@ -2948,7 +3384,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if u.path == "/api/identity/recipe/preview":
                     return wn_recipe_api(self)
 
-                if u.path in tuple('/api/identity/managed-lists/'+a for a in ('catalog','join','share','remove','delete')):
+                if u.path in tuple('/api/identity/managed-lists/'+a for a in ('catalog','join','preview-invite','share','revoke','remove','delete')):
                     return wn_managed_api(self,u.path.rsplit('/',1)[-1])
 
                 # People - Private Username Search
@@ -3484,6 +3920,8 @@ class Handler(SimpleHTTPRequestHandler):
                     data = self.read_identity_json()
                     connection_id = data.get('connectionId')
 
+                    if data.get('accountId',str(viewer['id']))!=str(viewer['id']):
+                        return self.reply(409,{'error':'Account changed'})
                     if not isinstance(connection_id, str) or not re.fullmatch(
                         r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
                         connection_id
@@ -3600,6 +4038,8 @@ class Handler(SimpleHTTPRequestHandler):
                 # People - Block and Unblock
 
                 if u.path in (
+                    '/api/identity/people/block-preview',
+                    '/api/identity/people/block-checked',
                     '/api/identity/people/block',
                     '/api/identity/people/unblock'
                 ):
@@ -3645,9 +4085,11 @@ class Handler(SimpleHTTPRequestHandler):
                             'error': 'Invalid person'
                         })
 
-                    blocking = (
-                        u.path == '/api/identity/people/block'
-                    )
+                    blocking = u.path!='/api/identity/people/unblock'
+                    checking = u.path in ('/api/identity/people/block-preview','/api/identity/people/block-checked')
+                    if checking and data.get('accountId')!=str(viewer['id']):
+                        return self.reply(409,{'error':'Account changed'})
+                    left=[]
 
                     with connect() as db:
                         locked = db.execute(
@@ -3733,6 +4175,24 @@ class Handler(SimpleHTTPRequestHandler):
                                     'error': 'Person unavailable'
                                 })
 
+                            if checking:
+                                connected=db.execute("""SELECT 1 FROM public.identity_connections
+                                    WHERE status='accepted' AND ((requester_id=%s AND recipient_id=%s)
+                                      OR (requester_id=%s AND recipient_id=%s))""",
+                                    (viewer['id'],target_id,target_id,viewer['id'])).fetchone()
+                                entries,review=wn_sharing_review(db,viewer['id'],target_id,
+                                    bool(connected and not own_block and not reverse_block))
+                                if u.path.endswith('/block-preview'):
+                                    items=[{k:v for k,v in e.items() if k in ('name','kind','role','closing')} for e in entries]
+                                    return self.reply(200,{'items':items,'review':review})
+                                if data.get('review')!=review:
+                                    return self.reply(409,{'error':'Sharing changed'})
+                                if data.get('choice') not in ('only','stop'):
+                                    return self.reply(400,{'error':'Choose a sharing option'})
+                                if data['choice']=='stop':
+                                    wn_stop_sharing(db,viewer['id'],target_id,entries)
+                                    left=[e['id'] for e in entries if e['kind']=='list' and e['role']!='mine']
+
                             db.execute(
                                 """
                                 INSERT INTO public.identity_blocks
@@ -3782,6 +4242,7 @@ class Handler(SimpleHTTPRequestHandler):
 
                     return self.reply(200, {
                         'personId': person_id,
+                        'left':left,
                         'status': (
                             'blocked' if blocking
                             else 'unblocked'
@@ -4434,14 +4895,21 @@ class Handler(SimpleHTTPRequestHandler):
                                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))
                                     AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))
                                 ), ranked AS (
-                                  SELECT v.*,a.message,a.expires_at,a.status AS offer_status,r.status AS decision,r.response_text,inv.list_id AS joined_list,
+                                  SELECT v.*,a.message,a.category,a.sender_id,r.recipient_id AS recipient_for_pickup,a.expires_at,a.status AS offer_status,r.status AS decision,r.response_text,inv.list_id AS joined_list,
+                                    COALESCE(a.shared_circle_id,v.circle_id) AS source_circle,n.recipient_id AS viewer_id,
                                     row_number() OVER (PARTITION BY coalesce(v.quick_ask_recipient_id,v.id) ORDER BY v.created_at DESC,v.id DESC) AS pos
                                   FROM visible v JOIN public.identity_notifications n ON n.id=v.id
                                   LEFT JOIN public.identity_list_invitations inv ON inv.id=v.list_invitation_id AND v.kind='list_accepted'
                                   LEFT JOIN public.identity_quick_ask_recipients r ON r.id=v.quick_ask_recipient_id
                                   LEFT JOIN public.identity_quick_asks a ON a.id=r.ask_id
                                 ), filtered AS (SELECT ranked.* FROM ranked JOIN public.identity_notifications nn ON nn.id=ranked.id WHERE pos=1 AND nn.dismissed_at IS NULL), page AS (
-                                  SELECT * FROM filtered ORDER BY created_at DESC, id DESC LIMIT 51 OFFSET %s
+                                  SELECT f.*,EXISTS(
+                                    SELECT 1 FROM public.identity_shared_circles c
+                                    WHERE c.id=f.source_circle AND ((c.owner_id=f.viewer_id AND c.owner_muted)
+                                      OR EXISTS(SELECT 1 FROM public.identity_shared_circle_members m
+                                        WHERE m.circle_id=c.id AND m.member_id=f.viewer_id AND m.status='accepted' AND m.muted))
+                                  ) AS banner_muted
+                                  FROM filtered f ORDER BY created_at DESC, id DESC LIMIT 51 OFFSET %s
                                 )
                                 SELECT (SELECT count(*) FROM filtered WHERE read_at IS NULL) AS unread_count,
                                   (SELECT jsonb_build_object(
@@ -4458,11 +4926,22 @@ class Handler(SimpleHTTPRequestHandler):
                             items = []
                             pairs=[v['quick_ask_recipient_id'] for v in rows['items'][:50] if v['quick_ask_recipient_id']]
                             latest={}
+                            revisions={}
+                            replacements={}
                             if pairs and db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']:
-                                latest={str(m['pair_id']):m['body'] for m in db.execute("""SELECT DISTINCT ON (pair_id) pair_id,body
+                                shopping_actors={r['quick_ask_recipient_id']:wn_pickup_owner(r['category'],r['message'],r['sender_id'],r['recipient_for_pickup']) for r in rows['items'][:50] if r['quick_ask_recipient_id'] and r['decision']=='yes'}
+                                revisions=wn_pickup_versions(db,shopping_actors)
+                                replacements=wn_replacement_states(db,shopping_actors)
+                                latest={str(m['pair_id']):m for m in db.execute("""SELECT DISTINCT ON (pair_id) pair_id,body,author,client_id
                                     FROM public.wn_thread_messages WHERE pair_id=ANY(%s::uuid[]) ORDER BY pair_id,id DESC""",(pairs,)).fetchall()}
                             for row in rows['items'][:50]:
                                 person = dict(row, id=row['actor_id'])
+                                rid = row['quick_ask_recipient_id']
+                                last = latest.get(rid) or {}
+                                revision = revisions.get(rid,0)
+                                # Use the structured event ID, never a phrase typed into a conversation.
+                                is_pickup = bool(revision and last and str(last['author'])==str(row['actor_id'])
+                                    and str(last['client_id'])==wn_pickup_event(rid,row['actor_id'],revision))
                                 items.append({
                                     'id': str(row['id']), 'kind': row['kind'],
                                     'connectionId': str(row['connection_id']) if row['connection_id'] is not None else None,
@@ -4471,7 +4950,11 @@ class Handler(SimpleHTTPRequestHandler):
                                     'quickAskRecipientId': row['quick_ask_recipient_id'],
                                     'listId':row['joined_list'],
                                     'message':row['message'],'response':row['decision'],'responseText':row['response_text'],
-                                    'latest':latest.get(row['quick_ask_recipient_id']),'offerStatus':row['offer_status'],'expiresAt':row['expires_at'],
+                                    **wn_pickup_snapshot(revisions.get(row['quick_ask_recipient_id'],0)),
+                                    'replacement':replacements.get(rid),
+                                    'latest':last.get('body'),'latestMine':bool(last and str(last['author'])==str(owner)),
+                                    'bannerMuted':row['banner_muted'],'latestPickup':is_pickup,
+                                    'offerStatus':row['offer_status'],'expiresAt':row['expires_at'],
                                     'actor': public_identity(person),
                                     'createdAt': row['created_at'], 'readAt': row['read_at']
                                 })
@@ -4480,6 +4963,7 @@ class Handler(SimpleHTTPRequestHandler):
                                       'nextOffset': offset + 50 if len(rows['items']) > 50 else None}
                             if offset==0 and wutsnew.ready(db):
                                 extra=wutsnew.activity(db,owner,public_identity)
+                                wn_trip_inbox(db,owner,extra)
                                 result['unreadCount']+=sum(not x['readAt'] for x in extra)
                                 items.extend(extra)
                         elif action in ('read','dismiss'):
@@ -5215,84 +5699,74 @@ class Handler(SimpleHTTPRequestHandler):
                 new_photo = None
                 old_photo = None
 
-                try:
-                    with LOCK, connect() as db:
-                        row = db.execute(
-                            'SELECT secret, data FROM lists '
-                            'WHERE id=%s FOR UPDATE',
-                            (lid,)
-                        ).fetchone()
+                with LOCK, connect() as db:
+                    row = db.execute(
+                        'SELECT secret, data FROM lists '
+                        'WHERE id=%s FOR UPDATE',
+                        (lid,)
+                    ).fetchone()
 
-                        allowed,actor,managed=wn_access(db,self,lid,row,key,True)
-                        if not allowed:return self.reply(404,{'error':'Invalid invitation'})
-                        if actor:
-                            data['memberId']=str(actor['id']);data['person']='@'+actor['username']
+                    allowed,actor,managed=wn_access(db,self,lid,row,key,True)
+                    if not allowed:return self.reply(404,{'error':'Invalid invitation'})
+                    if actor:
+                        data['memberId']=str(actor['id']);data['person']='@'+actor['username']
 
-                        obj = json.loads(row['data'])
+                    obj = json.loads(row['data'])
 
-                        item = next(
-                            (
-                                x for x in obj['items']
-                                if x['id'] == item_id
-                            ),
-                            None
-                        )
+                    item = next(
+                        (
+                            x for x in obj['items']
+                            if x['id'] == item_id
+                        ),
+                        None
+                    )
 
-                        if not item:
-                            return self.reply(404, {
-                                'error': 'Item not found'
-                            })
-
-                        old_photo = item.get('photo')
-
-                        if encoded is not None:
-                            photo_count = sum(
-                                bool(x.get('photo'))
-                                for x in obj['items']
-                            )
-
-                            if not old_photo and photo_count >= 50:
-                                return self.reply(400, {
-                                    'error': 'List photo limit reached'
-                                })
-
-                            content = prepare_photo(encoded)
-
-                            new_photo = upload_photo(
-                                lid, content
-                            )
-
-                        item['photo'] = new_photo
-
-                        now = time.time()
-
-                        obj['events'].append({
-                            'id': token(),
-                            'type': 'photo',
-                            'by': str(
-                                data.get('person', 'Someone')
-                            )[:40],
-                            'memberId': str(
-                                data.get('memberId', '')
-                            )[:100],
-                            'at': now
+                    if not item:
+                        return self.reply(404, {
+                            'error': 'Item not found'
                         })
 
-                        obj['events'] = obj['events'][-100:]
+                    old_photo = item.get('photo')
 
-                        db.execute(
-                            'UPDATE lists SET data=%s, '
-                            'updated=%s WHERE id=%s',
-                            (json.dumps(obj), now, lid)
+                    if encoded is not None:
+                        photo_count = sum(
+                            bool(x.get('photo'))
+                            for x in obj['items']
                         )
 
-                except Exception:
-                    if new_photo:
-                        delete_photo(lid, new_photo)
-                    raise
+                        if not old_photo and photo_count >= 50:
+                            return self.reply(400, {
+                                'error': 'List photo limit reached'
+                            })
 
-                if old_photo:
-                    delete_photo(lid, old_photo)
+                        content = prepare_photo(encoded)
+
+                        new_photo = upload_photo(db, lid, content)
+
+                    item['photo'] = new_photo
+                    wn_retire_photo(db,lid,old_photo,obj['items'])
+
+                    now = time.time()
+
+                    obj['events'].append({
+                        'id': token(),
+                        'type': 'photo',
+                        'by': str(
+                            data.get('person', 'Someone')
+                        )[:40],
+                        'memberId': str(
+                            data.get('memberId', '')
+                        )[:100],
+                        'at': now
+                    })
+
+                    obj['events'] = obj['events'][-100:]
+
+                    db.execute(
+                        'UPDATE lists SET data=%s, '
+                        'updated=%s WHERE id=%s',
+                        (json.dumps(obj), now, lid)
+                    )
 
                 return self.reply(200, {
                     'list': obj,
@@ -5395,16 +5869,16 @@ class Handler(SimpleHTTPRequestHandler):
                     if recipe_items is not None:
                         obj['items']=recipe_items
                         obj['recipeOrder']=[row['id'] for row in recipe_items]
-                        try:seed=wn_submission(actor['id'],'recipe',data)
-                        except ValueError:return self.reply(400,{'error':'Invalid recipe request'})
-                        if seed:
-                            lid=obj['id']=seed[:32]
-                            prior=db.execute('''SELECT l.secret,l.data FROM lists l
-                                JOIN public.wn_managed_lists m ON m.list_id=l.id
-                                WHERE l.id=%s AND m.owner_id=%s FOR SHARE OF l,m''',(lid,actor['id'])).fetchone()
-                            if prior:
-                                return self.reply(200,{'id':lid,'key':prior['secret'],'managed':True,'owner':True,
-                                    'accountId':str(actor['id']),'list':json.loads(prior['data']),'alreadySaved':True})
+                    try:seed=wn_submission(actor['id'],'recipe' if recipe_items is not None else 'create',data)
+                    except ValueError:return self.reply(400,{'error':'Invalid list request'})
+                    if seed:
+                        lid=obj['id']=seed[:32]
+                        prior=db.execute('''SELECT l.secret,l.data FROM lists l
+                            JOIN public.wn_managed_lists m ON m.list_id=l.id
+                            WHERE l.id=%s AND m.owner_id=%s FOR SHARE OF l,m''',(lid,actor['id'])).fetchone()
+                        if prior:
+                            return self.reply(200,{'id':lid,'key':prior['secret'],'managed':True,'owner':True,
+                                'accountId':str(actor['id']),'list':json.loads(prior['data']),'alreadySaved':True})
                     db.execute(
                         'INSERT INTO lists (id, secret, data, updated) VALUES (%s,%s,%s,%s)',
                         (lid, key, json.dumps(obj), time.time())
@@ -5548,8 +6022,19 @@ class Handler(SimpleHTTPRequestHandler):
                     obj = json.loads(row['data'])
                     items = obj['items']
                     shop = obj['shopping']
-                    if action in ('done','lastCall') and 'tripId' in data and (not shop or shop['id']!=data['tripId']):
-                        return self.reply(409, {'error':'Trip changed'})
+                    if action=='start' and not member_id:
+                        return self.reply(400,{'error':'Member ID required'})
+                    if action in ('done','lastCall','resumeShopping'):
+                        blocked=wn_trip_guard(shop,member_id,data)
+                        if blocked:return self.reply(*blocked)
+                    # Older device-link lists have no managed membership. Bind new trips
+                    # to the signed-in starter too, without exposing an account ID there.
+                    if not managed and action in ('start','done','lastCall','resumeShopping'):
+                        active=self.current_identity(db) if self.valid_identity_request() else None
+                        if not active or self.headers.get('X-WutNeed-Account')!=str(active['id']):
+                            return self.reply(403,{'error':'Shopper only'})
+                        if action!='start' and shop.get('shopperTag') and shop['shopperTag']!=hashlib.sha256((shop['id']+str(active['id'])).encode()).hexdigest():
+                            return self.reply(403,{'error':'Shopper only'})
                     now = time.time()
                     kind = obj.get('template', '')
                     if kind == 'bills' and action in ('start', 'lastCall', 'lastCallResponse', 'done'):
@@ -5598,9 +6083,7 @@ class Handler(SimpleHTTPRequestHandler):
 
                             content = prepare_photo(encoded)
 
-                            added_photo = upload_photo(
-                                lid, content
-                            )
+                            added_photo = upload_photo(db, lid, content)
 
                         new_item = {
                             'id': token(),
@@ -5610,6 +6093,16 @@ class Handler(SimpleHTTPRequestHandler):
                             'addedDuring': shop['id'] if shop else None
                         }
 
+                        if data.get('pickupFor') is not None:
+                            if not actor or not managed:return self.reply(403,{'error':'Sign in to link the item'})
+                            try:request_row=qa_uuid(data['pickupFor'])
+                            except ValueError:return self.reply(400,{'error':'Invalid item link'})
+                            # Serialize simultaneous adds from two devices for this shopper.
+                            tag=wn_request_mark(request_row,actor['id'])
+                            db.execute('SELECT pg_advisory_xact_lock(%s::bigint)',(int(tag[:15],16),))
+                            if wn_pending_link(db,request_row,actor['id']):
+                                return self.reply(409,{'error':'Already on a list'})
+                            new_item['wnRequested']=tag
                         new_item.update(fields)
                         if added_photo:
                             new_item['photo'] = added_photo
@@ -5645,6 +6138,8 @@ class Handler(SimpleHTTPRequestHandler):
                             fields = wn_template_fields(kind, merged)
                         except ValueError:
                             return self.reply(400, {'error': 'Invalid item details'})
+                        if item.get('wnPickup') and (merged['name']!=item['name'] or merged['qty']!=(item.get('qty') or '')):
+                            return self.reply(409,{'error':'Undo pickup before changing the purchased item.'})
                         item.update(name=merged['name'], qty=merged['qty'])
                         for field in ('category', 'amountCents', 'dueDate'):
                             item.pop(field, None)
@@ -5674,6 +6169,11 @@ class Handler(SimpleHTTPRequestHandler):
                         if not item:
                             return self.reply(404, {'error': 'Item not found'})
 
+                        if item.get('wnPickup') and not data.get('done'):
+                            if data.get('separateFromPickup')!=item['wnPickup']:
+                                return self.reply(409,{'error':'Pickup linked'})
+                            item.pop('wnPickup')
+                            item.pop('wnRequested',None)
                         was_done = bool(item.get('done'))
                         item['done'] = bool(data.get('done'))
                         # A repeated check must never reopen a completed purchase.
@@ -5738,6 +6238,9 @@ class Handler(SimpleHTTPRequestHandler):
                                 if item.get('done') and not item.get('pendingCart')
                             ]
                         }
+                        if not managed:
+                            trip=obj['shopping']
+                            trip['shopperTag']=hashlib.sha256((trip['id']+str(active['id'])).encode()).hexdigest()
                         obj['events'].append({
                             'id': token(),
                             'type': 'start',
@@ -5753,7 +6256,8 @@ class Handler(SimpleHTTPRequestHandler):
 
                         shop['lastCall'] = True
                         shop['lastCallAt'] = now
-                        shop['lastCallResponses'] = {}
+                        shop.setdefault('lastCallResponses', {})
+                        shop['checkoutVersion']=token()
                         obj['events'].append({
                             'id': token(),
                             'type': 'lastCall',
@@ -5761,7 +6265,7 @@ class Handler(SimpleHTTPRequestHandler):
                             'at': now
                         })
                     elif action == 'lastCallResponse':
-                        if not shop or not shop.get('lastCall'):
+                        if not shop or (not shop.get('lastCall') and not data.get('participantChoice')):
                             return self.reply(409, {
                                 'error': 'No active Last Call'
                             })
@@ -5781,7 +6285,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 'error': 'Shopper cannot respond to own Last Call'
                             })
 
-                        member = db.execute(
+                        member = {'name':person} if actor else db.execute(
                             'SELECT name FROM list_members '
                             'WHERE list_id=%s AND member_id=%s',
                             (lid, member_id)
@@ -5805,13 +6309,19 @@ class Handler(SimpleHTTPRequestHandler):
 
                         previous = responses.get(member_id, {})
 
-                        if previous.get('response') == response:
+                        finished=response=='good' and data.get('finishedAdding') is True
+                        expected=data.get('answerAt')
+                        if 'answerAt' in data and expected!=previous.get('at'):
+                            return self.reply(409,{'error':'Trip changed'})
+                        if previous.get('response')==response and bool(previous.get('finishedAdding'))==finished:
                             return self.reply(200, {
                                 'list': obj,
                                 'version': now
                             })
 
+                        shop['checkoutVersion']=token()
                         responses[member_id] = {
+                            'finishedAdding':finished,
                             'name': member['name'],
                             'response': response,
                             'at': now
@@ -5820,6 +6330,11 @@ class Handler(SimpleHTTPRequestHandler):
                         if not shop:
                             return self.reply(409, {'error': 'No active shopping trip'})
 
+                        if shop.get('lastCall') or shop.get('lastCallResponses'):
+                            sql=('SELECT account_id::text AS member_id FROM public.wn_list_access WHERE list_id=%s'
+                                 if managed else 'SELECT member_id FROM public.list_members WHERE list_id=%s')
+                            pending=wn_checkout_review(shop,(r['member_id'] for r in db.execute(sql,(lid,)).fetchall()),data)
+                            if pending:return self.reply(409,pending)
                         started_at = shop.get('startedAt')
 
                         # Calculate shopping duration
@@ -5836,11 +6351,7 @@ class Handler(SimpleHTTPRequestHandler):
                         )
 
                         collected_products = [
-                            {
-                                'id': item['id'],
-                                'name': item['name'],
-                                'qty': item.get('qty', '')
-                            }
+                            wn_trip_product(item)
                             for item in items
                             if item.get('done')
                             and item['id'] not in previously_done
@@ -5943,34 +6454,40 @@ class Handler(SimpleHTTPRequestHandler):
                     last_item_edit = obj.get('lastItemEditAt', row['updated'])
                     if not isinstance(last_item_edit, (int, float)) or not 0 <= last_item_edit <= now:
                         last_item_edit = now
+                    immediate=''
                     if changed_items:
                         obj['lastItemEditAt'] = now
+                        if shop:
+                            shop['checkoutVersion']=token()
+                            if action=='add' and member_id and member_id!=shop.get('memberId'):
+                                if actor and managed and shop.get('memberId'):
+                                    immediate=shop['memberId']
+                                    obj['events'][-1]['addedItem']=new_item['id']
+                                replies=shop.get('lastCallResponses') or {}
+                                if member_id in replies or (actor and shop.get('lastCall')):
+                                    shop.setdefault('lastCallResponses',{})[member_id]={
+                                        'name':person,'response':'adding','finishedAdding':False,'at':now
+                                    }
 
-                    try:
-                        db.execute(
-                            'UPDATE lists SET data=%s, updated=%s WHERE id=%s',
-                            (json.dumps(obj), now, lid)
-                        )
+                    wn_retire_photo(db,lid,removed_photo,obj['items'])
+                    db.execute(
+                        'UPDATE lists SET data=%s, updated=%s WHERE id=%s',
+                        (json.dumps(obj), now, lid)
+                    )
 
-                        if actor and managed and (changed_items or action in ('start','lastCall','done')):
-                            wutsnew.record(db,lid,actor['id'],action if action in ('start','lastCall','done') else 'changes',(obj.get('shopping') or {}).get('id'))
-                        if actor and managed and action=='done':
-                            db.execute('''UPDATE public.identities SET gesture_trips=least(10,gesture_trips+1)
-                                WHERE id=%s AND gesture_trips<10 AND EXISTS (
-                                  SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id<>%s)''',
-                                (actor['id'],lid,actor['id']))
-                        if changed_items and member_id and now - last_item_edit >= WN_LIST_ACTIVITY_IDLE_SECONDS:
-                            wn95_queue_activity(db,lid,member_id,str(data.get('senderEndpoint','')))
-                        if added_photo:
-                            db.commit()
-
-                    except Exception:
-                        if added_photo:
-                            delete_photo(lid, added_photo)
-
-                        raise
-                if removed_photo:
-                    delete_photo(lid, removed_photo)
+                    if actor and managed and (changed_items or action in ('start','lastCall','done')):
+                        wutsnew.record(db,lid,actor['id'],action if action in ('start','lastCall','done') else 'changes',(obj.get('shopping') or {}).get('id'))
+                    if actor and managed and action=='done':
+                        db.execute('''UPDATE public.identities SET gesture_trips=least(10,gesture_trips+1)
+                            WHERE id=%s AND gesture_trips<10 AND EXISTS (
+                              SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id<>%s)''',
+                            (actor['id'],lid,actor['id']))
+                    if changed_items and member_id and now - last_item_edit >= WN_LIST_ACTIVITY_IDLE_SECONDS:
+                        wn95_queue_activity(db,lid,member_id,str(data.get('senderEndpoint','')),immediate)
+                if immediate:
+                    PUSH_POOL.submit(send_push,lid,str(data.get('senderEndpoint','')),
+                                     'You have a new notification.','changes',shop['id'],
+                                     'Tienes una nueva notificación.',immediate,member_id)
                 if action in ('start', 'lastCall','done'):
                     message = (
                         f'{person} is shopping! Need anything?'
@@ -5994,19 +6511,21 @@ class Handler(SimpleHTTPRequestHandler):
                         message_es
                     )
 
-                if action == 'lastCallResponse':
+                if action == 'lastCallResponse' and shop.get('lastCall'):
                     shopper_id = shop.get('memberId')
 
                     if shopper_id:
                         responder = responses[member_id]['name']
 
                         message = (
+                            f'{responder} is done adding.' if finished else
                             f"{responder}: I'm good, thank you!"
                             if response == 'good'
                             else f'{responder} is adding something!'
                         )
 
                         message_es = (
+                            f'{responder} terminó de agregar artículos.' if finished else
                             f'{responder}: ¡No necesito nada más, gracias!'
                             if response == 'good'
                             else f'¡{responder} está agregando algo!'

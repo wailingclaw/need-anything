@@ -124,19 +124,30 @@ header #stats{font-weight:700;font-size:4.35cqw;display:flex;align-items:center;
 #game #wall i{box-shadow:inset 0 0 2px white,inset 0 -3px 4px #0008,inset 1px 1px 1px white,0 3px 4px #000b;border-color:color-mix(in srgb,var(--shine) 62%,transparent)}
 #hint{padding-inline:5%;background:radial-gradient(ellipse,#000b,transparent 75%)}
 </style>
-<main id="game"><header><button id="pause" aria-label="Pause or view rewards">Ⅱ</button><span id="stats"></span><button id="lives" aria-label="Gestures and lives"></button></header><div id="gate" hidden></div><div id="wall"></div><canvas width="800" height="1440"></canvas><div id="bar"></div><div id="hint"><b>Tap to launch</b>Slide anywhere to move the paddle</div><div id="note" aria-live="polite"></div><section hidden id="panel"></section></main>
+<main id="game"><header><button id="pause" aria-label="Pause or view rewards">Ⅱ</button><span id="stats"></span><button id="lives" aria-label="Gestures and lives"></button></header><div id="gate" hidden></div><div id="wall"></div><canvas width="800" height="1440"></canvas><div id="bar"></div><div id="hint"></div><div id="note" aria-live="polite"></div><section hidden id="panel"></section></main>
 <script>
+// Use WutNeed's selected language, including when resuming a saved game.
+const wbSpanish=(()=>{
+ try{return parent===window ? localStorage.getItem('need-anything-language')==='es' : /^es(?:-|$)/i.test(parent.document.documentElement.lang)}
+ catch{return false}
+})();
+document.documentElement.lang=wbSpanish?'es':'en';
+const wb=(en,es)=>wbSpanish?es:en;
+const brickCount=n=>n+(n===1?wb(' brick',' ladrillo'):wb(' bricks',' ladrillos'));
+const lifetime=n=>wb(n+(n===1?' lifetime brick':' lifetime bricks'),brickCount(n)+' en total');
+const lifeCount=n=>n+(n===1?wb(' life',' vida'):wb(' lives',' vidas'));
+pause.setAttribute('aria-label',wb('Pause or view rewards','Pausar o ver recompensas'));
 const ctx=document.querySelector('canvas').getContext('2d'),limits=[5,15,30,50,75,100,150,200,300,500,1000],names=['Copper','Sterling','Prism','Pearl','Ember','Glacier','Jade','Nova','Phantom','Midas','Eclipse'],finishes=['Precious metals','Holographic','Mother of pearl','Mercury','Gemstones','Black opal','Golden galaxy'],colors=['#9566ef','#527efb','#24baca','#fa917f','#d45ac8','#8865de']
 ctx.scale(2,2)
 let score,level,left,x,w,balls,bricks,dust,state,prior,slow,wide,earned,clock=0,until=0,key=0
 let best=0,equip=-1,total=0,local=true
 const storageKey=window.name.startsWith('wn-bounce-v4:')?window.name:'wn-bounce-standalone';
 limits.push(5000);names.push('Celestial Dragon')
-const symbols=['●●','❄','↔','♥','ϟ','∪','✴','◈','◌','♛'],effects=['Multiball','Slow · 7s','Wide · 10s','Extra life','Boost · 5s','Catch · 2s','Blast','Rainbow','Phantom · 5s','Double · 10s'],modes=['Chill','Classic','Chaos']
+const symbols=['●●','❄','↔','♥','ϟ','∪','✴','◈','◌','♛'],effects=wbSpanish?["Multibola", "Cámara lenta · 7 s", "Paleta ancha · 10 s", "Vida extra", "Impulso · 5 s", "Atrapar · 2 s", "Explosión", "Arcoíris", "Fantasma · 5 s", "Doble · 10 s"]:['Multiball','Slow · 7s','Wide · 10s','Extra life','Boost · 5s','Catch · 2s','Blast','Rainbow','Phantom · 5s','Double · 10s'],modes=wbSpanish?["Relajado", "Clásico", "Caos"]:['Chill','Classic','Chaos']
 let mode=1,boost=0,ghost=0,double=0,magnet=false,rain=false,styles=[0,0,0,0],lastSave=0,returned=false,started=false,secret=false
 const pace=document.createElement('button');pace.id='pace';pace.hidden=true
-const worlds=['Origin','The Abyss','Frostfall','Ember','Eden','Celestia','The Vault'];
-const tips=['Slide anywhere to move the paddle','Follow the current · Keep all lives for Lumen','Watch the ice shift','Trigger three blasts for Reign','One seed may regrow','Gravity bends your shots','Break the guardian crystal three times'];
+const worlds=wbSpanish?["Origen", "El abismo", "Helada", "Brasa", "Edén", "Celestia", "La bóveda"]:['Origin','The Abyss','Frostfall','Ember','Eden','Celestia','The Vault'];
+const tips=wbSpanish?["Desliza el dedo para mover la paleta", "Sigue la corriente · Conserva todas tus vidas para conseguir a Lumen", "Observa cómo se mueve el hielo", "Provoca tres explosiones para conseguir a Reign", "Una semilla puede volver a brotar", "La gravedad curva tus tiros", "Golpea tres veces el cristal guardián"]:['Slide anywhere to move the paddle','Follow the current · Keep all lives for Lumen','Watch the ice shift','Trigger three blasts for Reign','One seed may regrow','Gravity bends your shots','Break the guardian crystal three times'];
 const palette=[
  ['#97929b','#c87067','#ba87e0','#b56837','#aba8b5','#cf8983'],
  ['#0db8ca','#6952cc','#237af2','#18c7b7','#8349d9','#149cb7'],
@@ -159,7 +170,7 @@ function styleBoard(){
  game.style.setProperty('--scene',scene(world));
  game.style.setProperty('--p1',['#ab6dff','#43f9f7','#9acfff','#ed4f08','#50f0b7','#945ef5','#ffa935'][world]);
  game.style.setProperty('--p2',['#9df5fb','#1584ae','#e0ffff','#ffc231','#0f946a','#df9aff','#fff7ee'][world]);
- hint.innerHTML='<b>Tap to launch</b>'+tips[world];
+ hint.innerHTML='<b>'+wb('Tap to launch','Toca para lanzar')+'</b>'+tips[world];
  gate.hidden=!stage.portal;
  for(const q of bricks){
   q.base=q.a;
@@ -175,7 +186,7 @@ function styleBoard(){
 }
 function complete(){
  world=stage.portal?stage.destination:(world===6?0:(world+1)%6);
- level++;newStage();rain=false;board();ready();say(worlds[world]+' · Board '+level);save()
+ level++;newStage();rain=false;board();ready();say(worlds[world]+wb(' · Board ',' · Nivel ')+level);save()
 }
 function bump(){if(navigator.vibrate)try{navigator.vibrate(7)}catch{}}
 function music(){
@@ -205,8 +216,8 @@ window.wbAck=q=>{
 };
 async function begin(){
  if(opening||state!=='ready')return;
- if(started||!parent.wbLink){launch();if(!proof||proof.expired)say('Local run · New game to sync');return}
- opening=true;say('Starting…');
+ if(started||!parent.wbLink){launch();if(!proof||proof.expired)say(wb('Local run · New game to sync','Partida local · Inicia otra para sincronizar'));return}
+ opening=true;say(wb('Starting…','Iniciando…'));
  try{
    await parent.wbFlush();
    if(JSON.parse(localStorage.getItem(storageKey)||'{}').proof?.inputs&&!proof?.expired)throw Error();
@@ -214,26 +225,26 @@ async function begin(){
    seed=r.seed;proof={token:r.token,position:0,inputs:''};
    note.textContent='';
    if(state==='ready')launch()
- }catch{say('Reconnect to start · tap again')}
+ }catch{say(wb('Reconnect to start · tap again','Vuelve a conectarte y toca de nuevo para empezar'))}
  finally{opening=false}
 }
 async function leaderboard(share){
  const paused=state;
  panel.replaceChildren();
- const title=document.createElement('h2');title.textContent='My People';panel.append(title);
- const note=document.createElement('p');note.textContent='Loading…';panel.append(note);
- btn('Back',menu);
+ const title=document.createElement('h2');title.textContent=wb('My People','Mis contactos');panel.append(title);
+ const note=document.createElement('p');note.textContent=wb('Loading…','Cargando…');panel.append(note);
+ btn(wb('Back','Volver'),menu);
  try{
   const r=await parent.wbLink({action:'rank',...(typeof share==='boolean'?{share}:{})},storageKey);
   if(!note.isConnected||state!==paused)return;
-  note.textContent='Your verified best · '+r.best;
+  note.textContent=wb('Your verified best · ','Tu récord verificado · ')+r.best;
   for(const person of r.rows){
    const row=document.createElement('p');row.textContent='@'+person.username+'  ·  '+person.score;panel.append(row)
   }
   const info=document.createElement('small');
-  info.textContent='Only connected people who opt in can see your username and best score.';panel.append(info);
-  btn(r.share?'Stop sharing':'Share my best score',()=>leaderboard(!r.share))
- }catch{note.textContent='Reconnect to load scores.'}
+  info.textContent=wb('Only connected people who opt in can see your username and best score.','Solo tus contactos que participen podrán ver tu nombre de usuario y tu mejor puntuación.');panel.append(info);
+  btn(r.share?wb('Stop sharing','Dejar de compartir'):wb('Share my best score','Compartir mi mejor puntuación'),()=>leaderboard(!r.share))
+ }catch{note.textContent=wb('Reconnect to load scores.','Vuelve a conectarte para ver las puntuaciones.')}
 }
 function save(){
 try{
@@ -252,25 +263,25 @@ move(x);hint.hidden=prior!=='ready';started=returned=true;state='paused';menu()
 function choose(n){mode=n;hud();save()}
 pace.onclick=()=>choose((mode+1)%3)
 function settings(){
-if(parent.wbLink)btn('My People · Scores',()=>leaderboard());
-btn(sound?'Ambient music · On':'Ambient music · Off',()=>{sound=!sound;save();menu()})
+if(parent.wbLink)btn(wb('My People · Scores','Mis contactos · Puntuaciones'),()=>leaderboard());
+btn(sound?wb('Ambient music · On','Música ambiental · Activada'):wb('Ambient music · Off','Música ambiental · Desactivada'),()=>{sound=!sound;save();menu()})
 
 panel.insertAdjacentHTML('beforeend','<div class="speed">'+modes.map((m,n)=>'<button aria-pressed="'+(n===mode)+'" onclick="choose('+n+');menu()">'+m+'</button>').join('')+'</div>')
 
-btn('Brick guide',()=>{panel.scrollTop=0;panel.innerHTML='<h1>Power bricks</h1><div id="guide">'+effects.map((v,i)=>'<div><b>'+symbols[i]+'</b>'+v+'</div>').join('')+'</div><p>Move the paddle to aim a caught ball. The crown doubles collection progress. Rainbow changes the finish.</p>';btn('Back',menu)});panel.lastChild.className='link'
+btn(wb('Brick guide','Guía de ladrillos'),()=>{panel.scrollTop=0;panel.innerHTML='<h1>'+wb('Power bricks','Ladrillos especiales')+'</h1><div id="guide">'+effects.map((v,i)=>'<div><b>'+symbols[i]+'</b>'+v+'</div>').join('')+'</div><p>'+wb('Move the paddle to aim a caught ball. The crown doubles collection progress. Rainbow changes the finish.','Mueve la paleta para apuntar con la bola atrapada. La corona duplica el progreso de tu colección. El arcoíris cambia el acabado de los ladrillos.')+'</p>';btn(wb('Back','Volver'),menu)});panel.lastChild.className='link'
 }
-const gear=[['Paddle','Prism','Gold','Ice'],['Ball','Gold','Galaxy','Lava'],['Trail','Amber','Stardust','Fire'],['Emblem','Companion','Crystal','Royal']]
+const gear=wbSpanish?[["Paleta", "Prisma", "Oro", "Hielo"], ["Bola", "Oro", "Galaxia", "Lava"], ["Estela", "Ámbar", "Polvo de estrellas", "Fuego"], ["Emblema", "Compañero", "Cristal", "Real"]]:[['Paddle','Prism','Gold','Ice'],['Ball','Gold','Galaxy','Lava'],['Trail','Amber','Stardust','Fire'],['Emblem','Companion','Crystal','Royal']]
 function sample(j,n){
 if(j===3)return n?'<span class="gem">'+(n===1?'✧':'♛')+'</span>':portrait(equip,true)
 return '<span class="sample s'+j+' v'+n+'"></span>'}
 function back(title,fn){
 panel.scrollTop=0;panel.innerHTML=''
-btn('‹ Back',fn);panel.lastChild.className='back'
-panel.insertAdjacentHTML('beforeend','<h1>'+title+'</h1><small>'+total+(total===1?' lifetime brick':' lifetime bricks')+'</small>')}
+btn(wb('‹ Back','‹ Volver'),fn);panel.lastChild.className='back'
+panel.insertAdjacentHTML('beforeend','<h1>'+title+'</h1><small>'+lifetime(total)+'</small>')}
 function customize(){
-back('My collection',menu)
+back(wb('My collection','Mi colección'),menu)
 let next=limits.find(n=>n>total)
-panel.insertAdjacentHTML('beforeend','<div class="progress"><div style="width:'+(next?total/next*100:100)+'%"></div></div><small>'+(next?(next-total)+((next-total)===1?' brick':' bricks')+' to '+names[limits.indexOf(next)]:'All milestones reached')+'</small>')
+panel.insertAdjacentHTML('beforeend','<div class="progress"><div style="width:'+(next?total/next*100:100)+'%"></div></div><small>'+(next?brickCount(next-total)+wb(' to ',' para desbloquear a ')+names[limits.indexOf(next)]:wb('All milestones reached','Has alcanzado todas las metas'))+'</small>')
 row(portrait(equip,true),'Gestures',names[equip]||'Original',collection)
 gear.forEach(([label,...opts],j)=>row(sample(j,styles[j]),label,opts[styles[j]],()=>picker(j)))}
 function row(art,label,value,action){
@@ -279,7 +290,7 @@ panel.lastChild.innerHTML='<span class="art">'+art+'</span><b>'+label+'</b><smal
 function picker(j){
 let [label,...opts]=gear[j];back(label,customize)
 opts.forEach((v,n)=>{let cost=n?[10,20,40,60][j]*(n===2?5:1):0
-row(sample(j,n),v,total<cost?cost+(cost===1?' brick':' bricks')+'':styles[j]===n?'✓ Equipped':'Equip',()=>{styles[j]=n;save();hud();picker(j)})
+row(sample(j,n),v,total<cost?brickCount(cost)+'':styles[j]===n?wb('✓ Equipped','✓ En uso'):wb('Equip','Usar'),()=>{styles[j]=n;save();hud();picker(j)})
 panel.lastChild.disabled=total<cost})}
 
 
@@ -295,9 +306,9 @@ let [a,b,w,h]=box
 if(!mini&&file==="trio")return '<span class="portrait '+(i===10?"legend":"")+'" style="height:'+(56*h/w)+'cqw;background:url(trio.png) '+(100*a/(W-w))+'% '+(100*b/(H-h))+'% / '+(100*W/w)+'% auto"></span>'; if(mini){a+=w*.19;b+=h*(i===10?.08:.01);w*=.62;h*=.49}
 let z=Math.max(1/w,(mini?1:64/56)/h)
 return '<span class="portrait '+(mini?'mini ':'')+(i===10?'legend':'')+'"><img alt="'+(names[i]||'Original')+'" src="'+file+'.png" style="width:'+W*z*100+'%;height:'+H*z*(mini?100:87.5)+'%;left:'+(50-(a+w/2)*z*100)+'%;top:'+(50-(b+h/2)*z*(mini?100:87.5))+'%"></span>'}
-function hud(){pace.textContent=modes[mode]+' ⇄';bar.style.filter=['','sepia(1) saturate(4)','hue-rotate(-55deg) saturate(.65)'][styles[0]];stats.innerHTML=worlds[world]+' <small>'+'Board '+level+' · '+score+(score===1?' brick':' bricks')+'</small>';
+function hud(){pace.textContent=modes[mode]+' ⇄';bar.style.filter=['','sepia(1) saturate(4)','hue-rotate(-55deg) saturate(.65)'][styles[0]];stats.innerHTML=worlds[world]+' <small>'+wb('Board ','Nivel ')+level+' · '+brickCount(score)+'</small>';
 lives.innerHTML='<span class="life"></span>'.repeat(Math.min(5,left))+(left>5?' +'+(left-5):'');
-lives.setAttribute('aria-label',left+' lives')}
+lives.setAttribute('aria-label',wb(left===1?'1 life':left+' lives','Gestures · '+lifeCount(left)))}
 
 function say(t){note.textContent=t;until=state==="ready"?performance.now()/1000+2:clock+2}
 function move(n){x=Math.max(w/2,Math.min(400-w/2,n));bar.style.width=w/4+'%';bar.style.left=(x-w/2)/4+'%';bar.style.setProperty('--slide',x/4+'%')}
@@ -322,11 +333,11 @@ function launch(){if(state!=='ready')return;entryFlight?.cancel();started=true;w
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function hit(q,p){
 let t=q.t
-if(q.core&&++stage.damage<3){q.d.textContent='♛ '+(3-stage.damage);say('Guardian · '+(3-stage.damage)+' hits left');bump();return}
-if(q.fragment){stage.fragment=false;say('Diamond fragment')}
+if(q.core&&++stage.damage<3){q.d.textContent='♛ '+(3-stage.damage);say(wb('Guardian · '+(3-stage.damage)+(stage.damage===2?' hit left':' hits left'),'Guardián · '+(stage.damage===2?'Falta un golpe':'Faltan dos golpes')));bump();return}
+if(q.fragment){stage.fragment=false;say(wb('Diamond fragment','Fragmento de diamante'))}
 if(t===6)stage.blasts++
 if(world===4&&t===-1&&!q.fragment&&!stage.regrown&&bricks.length>6){
- stage.regrown=true;q.d.textContent='✧';say('Seed regrown');bump();return
+ stage.regrown=true;q.d.textContent='✧';say(wb('Seed regrown','La semilla volvió a brotar'));bump();return
 }
 
 bricks.splice(bricks.indexOf(q),1);q.d.remove();score++
@@ -339,9 +350,9 @@ if(!reduced.matches){
   setTimeout(()=>silhouette.remove(),500);
  }
 }
-if(t===0&&balls.length<5){balls.push({...p,u:-p.u});say('Multiball')}
-if(t===1){slow=tick+840;say('Slow motion')}
-if(t===2){wide=tick+1200;say('Wide paddle')}
+if(t===0&&balls.length<5){balls.push({...p,u:-p.u});say(effects[0])}
+if(t===1){slow=tick+840;say(wb('Slow motion','Cámara lenta'))}
+if(t===2){wide=tick+1200;say(wb('Wide paddle','Paleta ancha'))}
 if(t===3)left=Math.min(5,left+1)
 if(t===4)boost=tick+600
 if(t===5)magnet=true
@@ -351,7 +362,7 @@ if(t===9)double=tick+1200
 if(t>=0)say(effects[t])
 if(t===6)for(let z of [...bricks])if(bricks.includes(z)&&Math.abs(z.a-q.a)<=64&&Math.abs(z.b-q.b)<=34)hit(z,p)
 
-best=Math.max(score,best);let previous=total;total+=double>tick?2:1;limits.forEach((n,i)=>{if(previous<n&&total>=n){earned.push(i);say(names[i]+' unlocked')}});hud()
+best=Math.max(score,best);let previous=total;total+=double>tick?2:1;limits.forEach((n,i)=>{if(previous<n&&total>=n){earned.push(i);say(wb(names[i]+' unlocked','Desbloqueaste a '+names[i]))}});hud()
 bump()}
 function step(dt){if(state==="paused"||state==="over")return;
 if(state!=='play'){if(performance.now()>until*1000)note.textContent='';move(x+key*430*dt);return}tick++;clock=tick/120;if(clock>until)note.textContent=''
@@ -367,7 +378,7 @@ if(world===5||world===1){
 let ox=p.x,oy=p.y;p.x+=p.u*s;p.y+=p.v*s
 if(p.x<8||p.x>392){bump();p.u*=-1;p.x=Math.max(8,Math.min(392,p.x))}
 if(p.y<85){bump();p.y=85;p.v=Math.abs(p.v)}
-if(p.v>0&&oy<=604&&p.y>=604&&Math.abs(p.x-x)<w/2+6){bump();bar.style.setProperty('--contact',Math.max(0,Math.min(100,50+(p.x-x)/w*100))+'%');bar.classList.remove('hit');void bar.offsetWidth;bar.classList.add('hit');p.y=604;p.u=Math.max(-.86,Math.min(.86,(p.x-x)*1.6/w));if(Math.abs(p.u)<.08)p.u=.08;p.v=-Math.sqrt(1-p.u*p.u);if(magnet){magnet=false;p.caught=tick+240;say('Caught · aim with paddle')}}
+if(p.v>0&&oy<=604&&p.y>=604&&Math.abs(p.x-x)<w/2+6){bump();bar.style.setProperty('--contact',Math.max(0,Math.min(100,50+(p.x-x)/w*100))+'%');bar.classList.remove('hit');void bar.offsetWidth;bar.classList.add('hit');p.y=604;p.u=Math.max(-.86,Math.min(.86,(p.x-x)*1.6/w));if(Math.abs(p.u)<.08)p.u=.08;p.v=-Math.sqrt(1-p.u*p.u);if(magnet){magnet=false;p.caught=tick+240;say(wb('Caught · aim with paddle','Bola atrapada · Apunta con la paleta'))}}
 for(let q of bricks)if(p.x>q.a-8&&p.x<q.a+66&&p.y>q.b-8&&p.y<q.b+36){
 if(ghost<=tick){if(ox<=q.a-8||ox>=q.a+66){p.u*=-1;p.x=ox}else{p.v*=-1;p.y=oy}}
 hit(q,p);break}
@@ -375,7 +386,7 @@ for(const field of ['x','y','u','v'])p[field]=Math.round(p[field]*1e8)/1e8; if(p
 }
 if(earned.includes(10)&&!shown){shown=true;prior='play';state='paused';music();reveal(10);return}
 if(!bricks.length){if(level===1&&left===5&&!secret){secret=true;earned.push(12,13)}complete();return}
-if(!balls.length){stage.losses++;if(--left){ready();say(left+' left')}else{hud();state='over';music();save();menu()}}
+if(!balls.length){stage.losses++;if(--left){ready();say(wb(left+' left',(left===1?'Te queda ':'Te quedan ')+lifeCount(left)))}else{hud();state='over';music();save();menu()}}
 }
 function orb(p){
 let g=ctx.createRadialGradient(p.x-3,p.y-4,0,p.x,p.y,8)
@@ -393,28 +404,28 @@ if(state==='ready'&&!entryFlight)orb({x,y:601})
 for(let f of dust){f.l-=dt;f.x+=f.u*dt;f.y+=f.v*dt;ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.l*20);f.v+=(world===1||world===3?-180:160)*dt;ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(0,-f.l*17);ctx.lineTo(f.l*9,f.l*10);ctx.lineTo(-f.l*8,0);ctx.fill();ctx.restore()}dust=dust.filter(f=>f.l>0)}
 requestAnimationFrame(frame)}
 function reveal(i){
-panel.scrollTop=0;panel.hidden=false;panel.innerHTML='<h2>'+(i===10?'LEGENDARY UNLOCKED':'Gesture')+'</h2>'+portrait(i)+'<h1>'+ (names[i]||'Original')+'</h1><small>'+(i>=12?'Hidden challenge':(limits[i]||0)+' lifetime bricks')+'</small>'
-btn(equip===i?'Equipped ✓':'Equip emblem',()=>{equip=i;styles[3]=0;save();hud();menu()});btn(state==='over'?'Back':'Resume',state==='over'?menu:resume)}
+panel.scrollTop=0;panel.hidden=false;panel.innerHTML='<h2>'+(i===10?wb('LEGENDARY UNLOCKED','GESTURE LEGENDARIO DESBLOQUEADO'):'Gesture')+'</h2>'+portrait(i)+'<h1>'+ (names[i]||'Original')+'</h1><small>'+(i>=12?wb('Hidden challenge','Desafío oculto'):lifetime(limits[i]||0))+'</small>'
+btn(equip===i?wb('Equipped ✓','En uso ✓'):wb('Equip emblem','Usar emblema'),()=>{equip=i;styles[3]=0;save();hud();menu()});btn(state==='over'?wb('Back','Volver'):wb('Resume','Continuar'),state==='over'?menu:resume)}
 function menu(){
 panel.classList.toggle('returning',returned && state==='paused');
 if(returned && state==='paused'){
  panel.hidden=false;panel.replaceChildren();
  ctx.clearRect(0,0,400,720);for(const ball of balls)orb(ball);if(prior==='ready')orb({x,y:601});
- btn('Continue playing',resume);panel.lastChild.className='primary';return
+ btn(wb('Continue playing','Seguir jugando'),resume);panel.lastChild.className='primary';return
 }
 panel.scrollTop=0;panel.hidden=false;let end=state==='over',i=end&&earned.length?earned.at(-1):equip
-panel.innerHTML='<div class="eyebrow">WutBounce?</div><h1>'+(end?'Score '+score:returned?'Welcome back':'Paused')+'</h1>'+(end&&earned.length?portrait(i):'')+(end&&earned.length?'Emblem unlocked<h2>'+earned.map(n=>names[n]).join(' · ')+'</h2>':'')+'<div class="numbers">'+[level,score,left,best].map((v,j)=>'<div><b>'+v+'</b><small>'+['Board','Bricks','Lives','Best'][j]+'</small></div>').join('')+'</div>'+(local?'':'<small>Session only</small>')
-if(end&&i>=0&&equip!==i)btn('Equip '+names[i],()=>{equip=i;styles[3]=0;save();hud();menu()})
-btn(end?'Play again':'Continue playing',end?reset:resume);panel.lastChild.className='primary'
-row(portrait(equip,true),'My collection',total+(total===1?' brick':' bricks')+'',customize);settings()
-if(!end&&started){btn('New game',()=>{panel.innerHTML='<h2>Replace this game?</h2><p>Your lifetime rewards stay yours.</p>';btn('Keep playing',resume);btn('Start over',()=>{reset();save()})});panel.lastChild.className='link'}}
+panel.innerHTML='<div class="eyebrow">WutBounce?</div><h1>'+(end?wb('Score ','Puntuación ')+score:returned?wb('Welcome back','¡Qué bueno verte!'):wb('Paused','En pausa'))+'</h1>'+(end&&earned.length?portrait(i):'')+(end&&earned.length?wb('Emblem unlocked',earned.length===1?'Emblema desbloqueado':'Emblemas desbloqueados')+'<h2>'+earned.map(n=>names[n]).join(' · ')+'</h2>':'')+'<div class="numbers">'+[level,score,left,best].map((v,j)=>'<div><b>'+v+'</b><small>'+(wbSpanish?['Nivel',v===1?'Ladrillo':'Ladrillos',v===1?'Vida':'Vidas','Récord']:['Board','Bricks','Lives','Best'])[j]+'</small></div>').join('')+'</div>'+(local?'':'<small>'+wb('Session only','Solo en esta sesión')+'</small>')
+if(end&&i>=0&&equip!==i)btn(wb('Equip ','Usar ')+names[i],()=>{equip=i;styles[3]=0;save();hud();menu()})
+btn(end?wb('Play again','Volver a jugar'):wb('Continue playing','Seguir jugando'),end?reset:resume);panel.lastChild.className='primary'
+row(portrait(equip,true),wb('My collection','Mi colección'),brickCount(total)+'',customize);settings()
+if(!end&&started){btn(wb('New game','Nueva partida'),()=>{panel.innerHTML='<h2>'+wb('Replace this game?','¿Reemplazar esta partida?')+'</h2><p>'+wb('Your lifetime rewards stay yours.','Conservarás todas tus recompensas.')+'</p>';btn(wb('Keep playing','Seguir jugando'),resume);btn(wb('Start over','Empezar de nuevo'),()=>{reset();save()})});panel.lastChild.className='link'}}
 function btn(t,f){let b=document.createElement('button');b.textContent=t;b.onclick=f;panel.append(b)}
 function collection(){
 back('Gestures',customize)
 ;[-1,...names.keys()].forEach(i=>{
 const account=window.parent===window?{}:window.parent.wbAccountRewards?.()||{};
 let open=i<0||limits[i]<=Math.max(total,account.total||0)||i>=12&&(secret||account.secret)
-row(open?portrait(i,true):'<span class="gem">◇</span>',i>=12&&!open?'Hidden challenge':names[i]||'Original',open?(equip===i?'✓ Equipped':'View'):i>=12?'Board 1 · 5 lives':limits[i]+(limits[i]===1?' brick':' bricks')+'',()=>reveal(i))
+row(open?portrait(i,true):'<span class="gem">◇</span>',i>=12&&!open?wb('Hidden challenge','Desafío oculto'):names[i]||'Original',open?(equip===i?wb('✓ Equipped','✓ En uso'):wb('View','Ver')):i>=12?wb('Board 1 · 5 lives','Nivel 1 · 5 vidas'):brickCount(limits[i])+'',()=>reveal(i))
 panel.lastChild.disabled=!open})}
 lives.onclick=()=>{hold();collection()}
 function resume(){panel.classList.remove('returning');returned=false;panel.hidden=true;state=prior;music();last=performance.now()}
