@@ -4,7 +4,7 @@
   const spanish = {
     'Quick Offers':'Ofertas rápidas','Quick Ask':'Pide algo','Thoughtfulness in motion.':'La consideración en movimiento.',
     'Groceries':'Supermercado','Food & Drinks':'Comida y bebidas','Shopping':'Compras','Errands':'Recados','Something Else':'Otra cosa',
-    'Choose people or groups':'Elige personas o grupos','What do you need?':'¿Qué necesitas?','Send Request':'Enviar solicitud',
+    'Choose people or groups':'Elige personas o grupos','What do you need?':'¿Qué necesitas?','Send Quick Ask':'Enviar solicitud',
     'People':'Personas','Groups':'Grupos','Cancel':'Cancelar','Done':'Listo','Send to':'Enviar a','Remove':'Quitar','Sent':'Enviado',
     'Search people and groups':'Buscar personas y grupos','Select the people or groups who should receive this request.':'Elige quién recibirá la solicitud.'
   }
@@ -107,6 +107,7 @@
   async function sendThroughExisting({recipients,message}){
     const wanted=new Set(recipients.map(item=>item.id))
     const controls=[...by('wnQRPeople').querySelectorAll('button[data-qr-key]'),...by('wnQRGroups').querySelectorAll('button[data-qr-key]')]
+    if(!wanted.size||[...wanted].some(id=>!controls.some(c=>c.dataset.qrKey===id)))throw Error('Choose recipients again')
     for(const control of controls){
       const selected=control.getAttribute('aria-pressed')==='true'
       if(selected!==wanted.has(control.dataset.qrKey))control.click()
