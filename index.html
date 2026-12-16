@@ -2826,6 +2826,42 @@ background:linear-gradient(125deg,#603630,#382225 70%,#291c1e)!important;border-
 :root main.wrap #home #lists > .listcard[data-recipe=true] small{color:#ffe2d7!important}
 }
 #lists .listcard[data-recipe=true] strong::before{content:"";display:inline-block;width:1.13em;height:1.13em;vertical-align:-.19em;margin-inline-end:.38em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffcfaf' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 14a4.6 4.6 0 0 1 1-9 5.8 5.8 0 0 1 10 0 4.6 4.6 0 0 1 1 9v7H6zM6 17h12M10 14l-1-3M14 14l1-3'/%3E%3C/svg%3E")}
+</style><style>
+:root body #backupDialog#backupDialog{width:min(430px,94vw);padding:clamp(16px,5vw,26px);border-radius:22px}
+#backupDialog :is(#bkStart,#bkReview)[hidden],#backupDialog p:empty{display:none!important}
+#backupDialog .stack,#backupDialog #bkReview{display:grid;gap:13px}
+#backupDialog #backupTitle{margin:0;font-size:calc(23px * var(--wn-type-scale,1));line-height:1.25}
+#backupDialog#backupDialog p,#backupDialog li{margin:0;font-size:calc(15px * var(--wn-type-scale,1));line-height:1.45}
+#backupDialog #bkLast{font-size:calc(13px * var(--wn-type-scale,1));text-align:center}
+#backupDialog #bkGuide summary{cursor:pointer;padding:11px 0;font-weight:600}
+#backupDialog#backupDialog button{min-height:48px;white-space:normal;padding:10px 14px;font-weight:650;border-radius:14px}
+#backupDialog #bkIncluded{margin:0;padding-inline-start:1.35em}
+#backupDialog #bkIncluded li{margin:4px 0}
+#backupDialog #backupStatus:not(:empty){border-inline-start:3px solid currentColor;padding-left:10px}
+:root[data-wn-theme=black] body #backupDialog#backupDialog .primary{background:linear-gradient(110deg,#edc574,#ffe7a9,#e9bf75)!important;color:#251906!important;border:1px solid #ffe2a5!important}
+</style><style>
+#backupDialog#backupDialog:has(#bkStart:not([hidden]))>.stack{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:14px 8px;align-items:center}
+#backupDialog #bkStart,#backupDialog #backupStatus{grid-column:1/-1}
+:root body #backupDialog#backupDialog:has(#bkStart:not([hidden])) #backupClose{grid-area:1/2;width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;font:26px/1 sans-serif}
+#backupDialog #bkStart{gap:10px}
+:root body #backupDialog#backupDialog #bkStart button{display:flex;align-items:center;gap:14px;min-height:64px;text-align:start;padding:12px 16px;font-size:calc(17px * var(--wn-type-scale,1))}
+#backupDialog #bkStart button::before{content:'';display:block;flex:none;width:25px;height:25px;background:currentColor;mask:var(--bkIcon) center/contain no-repeat}
+#backupExport{--bkIcon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4'/%3E%3C/svg%3E")}
+#backupImport{--bkIcon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2'/%3E%3C/svg%3E")}
+#backupDialog #bkStart button::after{content:'›';margin-left:auto;font-size:22px}
+#backupDialog #bkStart #backupDescription{font-size:14px;text-align:center;margin-top:4px}
+#backupDialog #bkGuide summary{text-align:center;list-style:none;font-size:14px;text-decoration:underline;text-underline-offset:4px;padding:10px 0;min-height:44px}
+#backupDialog #bkGuide summary::-webkit-details-marker{display:none}
+#backupDialog #bkLast{margin-top:10px}
+</style><style>
+#backupDialog #backupStatus:has(.bkCheck){display:flex;align-items:center;gap:9px;border:0;padding:0}
+#backupDialog .bkCheck{color:#72e8ae;font-size:22px;font-weight:700}
+#backupDialog #backupPrivacy{font-size:calc(15px * var(--wn-type-scale,1))}
+#backupDialog #backupPrivacy ul{list-style:none;padding:0;margin:7px 0 12px}
+#backupDialog #backupPrivacy li{display:flex;gap:8px;margin:5px 0}
+#backupDialog #backupPrivacy li:before{content:'✓';color:#83e3b7}
+#backupDialog #backupPrivacy p{margin-top:8px}
+#backupDialog #bkWarning:not(:empty){font-weight:650}
 </style></head>
 <body>
 <style>
@@ -3354,37 +3390,22 @@ html[data-entry="checking"] #wnEntry img{display:none}
       Backup & Restore
     </h2>
 
-    <strong id="backupSubtitle">
-      Your data. Your control.
-    </strong>
+    <div id="bkStart" class="stack">
 
-    <p id="backupDescription" class="muted">
-      Keep your personal shopping information safe
-      or transfer it to another device.
-    </p>
+      <button type="button" id="backupExport" class="outline"></button>
 
-    <button type="button"
-            id="backupExport"
-            class="primary">
-      ↓ Export My Data
-    </button>
-
-    <button type="button"
-            id="backupImport"
-            class="outline">
-      ↑ Restore My Data
-    </button>
-
-    <input type="file"
-           id="backupFile"
-           accept=".json,application/json"
-           class="hide">
-
-    <p id="backupPrivacy" class="muted">
-      Your backup contains private list access
-      information. Keep it somewhere safe.
-    </p>
-
+      <button type="button" id="backupImport" class="outline"></button>
+      <input type="file" id="backupFile" accept=".json,application/json" class="hide">
+      <p id="backupDescription"></p>
+      <details id="bkGuide"><summary id="bkGuideTitle"></summary><div id="backupPrivacy"></div><p id="bkLast"></p></details>
+    </div>
+    <div id="bkReview" hidden>
+      <p id="bkDate"></p>
+      <p id="bkWarning"></p>
+      <ul id="bkIncluded"></ul>
+      <p id="bkScope"></p>
+      <button type="button" id="bkApply" class="primary"></button>
+    </div>
     <p id="backupStatus" role="status"></p>
 
     <button type="button"
@@ -3723,7 +3744,7 @@ function t(key) {
 }
 function applyLanguage() {
   document.documentElement.lang = language;
-renderBackupLanguage();
+if($('backupDialog').open)renderBackupLanguage();
   $('languageSwitch').setAttribute(
     'aria-checked',
     String(language === 'es')
@@ -3834,6 +3855,13 @@ const wnPrivate = {
 let memberId=crypto.randomUUID(), deviceLinks=[], pendingDeviceLink=null;
 let state={person:'Guest',links:[]},current=null,lists={},lastEvents={},busy=false;
 function wnLoadPersonal(owner){
+  if(wnPrivate.owner!==owner&&$('backupDialog').open){bkReset();$('backupDialog').close()}
+  try{
+    if(owner&&sessionStorage.getItem('wn-restored-v5')===owner){
+      sessionStorage.removeItem('wn-restored-v5');
+      setTimeout(()=>{if(wnPrivate.owner===owner)toast(wnLang('Backup restored.','Copia restaurada.'))},400);
+    }
+  }catch{}
   wnPrivate.owner=owner;
   const prior=wnPrivate.read(KEY,{});
   deviceLinks=Array.isArray(prior.links)?prior.links.filter(l=>l&&!l.managed&&l.id&&l.key):[];
@@ -8694,42 +8722,77 @@ setInterval(() => {
 
 /* Backup & Restore */
 
-function renderBackupLanguage() {
-  const es = language === 'es';
-
-  $('openBackup').textContent =
-    es ? 'Copia de seguridad y restauración'
-       : 'Backup & Restore';
-
-  $('backupTitle').textContent =
-    $('openBackup').textContent;
-
-  $('backupSubtitle').textContent =
-    es ? 'Tus datos. Tu control.'
-       : 'Your data. Your control.';
-
-  $('backupDescription').textContent =
-    es
-      ? 'Protege tu información de compras o transfiérela a otro dispositivo.'
-      : 'Keep your personal shopping information safe or transfer it to another device.';
-
-  $('backupExport').textContent =
-    es ? '↓ Exportar mis datos'
-       : '↓ Export My Data';
-
-  $('backupImport').textContent =
-    es ? '↑ Restaurar mis datos'
-       : '↑ Restore My Data';
-
-  $('backupPrivacy').textContent =
-    es
-      ? 'La copia puede contener enlaces privados. Guárdala con cuidado. Solo esta cuenta puede restaurar una copia nueva en la app. Las fotos de recibos se quedan en este dispositivo.'
-      : 'This file can contain private list links. Keep it safe. Only this account can restore a new backup in the app. Receipt photos stay on this device.';
-
-  $('backupClose').textContent =
-    es ? 'Listo' : 'Done';
+let bkPending=null,bkTicket=0;
+function bkDateText(value){
+  if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))return '';
+  return new Date(value).toLocaleString(wnLang('en-US','es-US'),{dateStyle:'medium',timeStyle:'short'});
 }
-
+function bkLastRequest(){
+  let date='';
+  try{date=bkDateText(wnPrivate.getItem('lastBackupRequest'))}catch{}
+  $('bkLast').textContent=date?wnLang('Last download requested here · ','Última descarga solicitada aquí · ')+date:'';
+}
+function renderBackupLanguage(){
+  const title=wnLang('Backup & Restore','Copia de seguridad y restauración');
+  $('openBackup').textContent=title;
+  if(bkPending)return;
+  $('backupTitle').textContent=title;
+  $('backupDescription').textContent=wnLang('Keep your backup file private.','Guarda tu copia en privado.');
+  $('backupExport').textContent=wnLang('Save Backup','Guardar copia');
+  $('backupImport').textContent=wnLang('Restore Backup','Restaurar copia');
+  $('bkGuideTitle').textContent=wnLang('What’s in the file?','¿Qué incluye el archivo?');
+  const included=wnEl('ul');
+  for(const [en,es] of [
+    ['Saved items and prices','Artículos y precios guardados'],
+    ['Budgets and receipt totals','Presupuestos y totales de recibos'],
+    ['Preferences and private list links','Preferencias y enlaces privados']
+  ])included.append(wnEl('li',wnLang(en,es)));
+  $('backupPrivacy').replaceChildren(wnEl('strong',wnLang('May include','Puede incluir')),included,
+    wnEl('p',wnLang('Shared lists stay online. Receipt photos stay in this browser.','Las listas compartidas siguen en línea. Las fotos de recibos quedan en este navegador.')),
+    wnEl('p',wnLang('Use the same account to restore. This file can’t reset a password.','Usa la misma cuenta para restaurar. Este archivo no restablece la contraseña.')));
+  $('backupClose').textContent='×';
+  $('backupClose').setAttribute('aria-label',wnLang('Close','Cerrar'));
+  bkLastRequest();
+}
+function bkReset(){
+  bkPending=null;bkTicket++;
+  $('backupFile').value='';$('bkReview').hidden=true;$('bkStart').hidden=false;
+  $('bkGuide').open=false;
+  for(const id of ['bkIncluded','bkWarning','bkScope','bkDate','backupStatus'])$(id).replaceChildren();
+  renderBackupLanguage();
+}
+function bkShowReview(backup,owner,epoch,ticket){
+  const rows=[];
+  const has=k=>Object.hasOwn(backup.data,k);
+  if(has(KEY)){
+    const n=JSON.parse(backup.data[KEY]).links.length;
+    rows.push(wnLang('Name on this device','Nombre en este dispositivo'));
+    if(n)rows.push(n+' '+wnLang(n===1?'private list link':'private list links',n===1?'enlace privado':'enlaces privados'));
+    else if(wnPrivate.read(KEY,{}).links?.length)rows.push(wnLang('Existing private list links will be cleared','Se borrarán los enlaces privados actuales'));
+  }
+  if(has(SAVED_ITEMS_KEY)){
+    const n=JSON.parse(backup.data[SAVED_ITEMS_KEY]).length;
+    rows.push(n?n+' '+wnLang(n===1?'saved item':'saved items',n===1?'artículo guardado':'artículos guardados'):wnLang('Saved items will be cleared','Se borrarán los artículos guardados'));
+  }
+  for(const [key,en,es] of [
+    [BUDGET_KEY,'Budgets','Presupuestos'],[PRICE_MEMORY_KEY,'Remembered prices','Precios guardados'],
+    [PRICE_WATCH_KEY,'Price history','Historial de precios'],[TRIP_BUDGET_KEY,'Trip budgets','Presupuestos de compras'],
+    [RECEIPT_KEY,'Receipt totals','Totales de recibos'],[LANGUAGE_KEY,'Language on this device','Idioma en este dispositivo']
+  ])if(has(key))rows.push(wnLang(en,es));
+  if(has(PRICE_MEMORY_ENABLED_KEY)||has(PRICE_WATCH_ENABLED_KEY))rows.push(wnLang('Price preferences','Preferencias de precios'));
+  bkPending={backup,owner,epoch,ticket};
+  $('backupTitle').textContent=wnLang('Review backup','Revisar copia');
+  $('bkStart').hidden=true;$('bkReview').hidden=false;
+  const date=bkDateText(backup.exportedAt);
+  $('bkDate').textContent=date?wnLang('Created · ','Creada · ')+date:'';
+  $('bkWarning').textContent=backup.format===1?wnLang('Older file with no account label. Only use your own file.','Archivo antiguo sin cuenta identificada. Usa solo tu propio archivo.'):'';
+  $('bkIncluded').replaceChildren(...rows.map(t=>wnEl('li',t)));
+  $('bkScope').textContent=wnLang('Only these items will be replaced on this device.','Solo se reemplazarán estos datos en este dispositivo.');
+  $('bkApply').textContent=wnLang('Restore on this device','Restaurar en este dispositivo');
+  $('backupClose').textContent=wnLang('Cancel','Cancelar');
+  $('backupClose').removeAttribute('aria-label');
+  $('backupTitle').tabIndex=-1;$('backupTitle').focus();$('backupDialog').scrollTop=0;
+}
 function personalBackupKeys() {
   return [
     KEY,
@@ -8775,11 +8838,13 @@ function exportPersonalBackup() {
       { type: 'application/json' }
     );
 
+    if(blob.size>5*1024*1024||!validatePersonalBackup(backup)){
+      $('backupStatus').textContent=wnLang('Cannot create a restorable backup. Your data is unchanged. Contact support.','No se pudo crear una copia válida. Tus datos no cambiaron. Contacta con soporte.');
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-
     link.href = url;
-
     link.download =
       'WutNeed-Backup-' +
       new Date().toISOString().slice(0, 10) +
@@ -8794,11 +8859,12 @@ function exportPersonalBackup() {
       1000
     );
 
-    $('backupStatus').textContent = budgetText(
-      'Backup download requested.',
-      'Descarga de la copia solicitada.'
-    );
-
+    try{wnPrivate.setItem('lastBackupRequest',backup.exportedAt)}catch{}
+    bkLastRequest();
+    const check=wnEl('span','✓','bkCheck');
+    check.setAttribute('aria-hidden','true');
+    $('backupStatus').replaceChildren(check,wnLang('Download requested. Check Downloads.','Descarga solicitada. Revisa Descargas.'));
+    $('backupStatus').scrollIntoView({block:'nearest'});
   } catch {
     $('backupStatus').textContent = budgetText(
       'Could not export your data.',
@@ -9000,7 +9066,9 @@ function validatePersonalBackup(backup) {
 
 async function restorePersonalBackup(file) {
   const owner=wnPrivate.owner,epoch=wnManagedEpoch;
-  if(!file||!owner)return;
+  const ticket=++bkTicket;
+  if(!file||!owner||owner!==wnManagedAccount)return;
+  $('backupStatus').textContent=wnLang('Checking file…','Verificando archivo…');
 
   if (file.size > 5 * 1024 * 1024) {
     $('backupStatus').textContent = budgetText(
@@ -9014,6 +9082,8 @@ async function restorePersonalBackup(file) {
 
   try {
     backup = JSON.parse(await file.text());
+    if(ticket!==bkTicket||!$('backupDialog').open)return;
+    $('backupStatus').textContent='';
     if(owner!==wnPrivate.owner||epoch!==wnManagedEpoch)return;
     if(backup?.format===2 && backup.owner!==owner){
       $('backupStatus').textContent=wnLang('This backup belongs to another account.','Esta copia pertenece a otra cuenta.');
@@ -9025,24 +9095,24 @@ async function restorePersonalBackup(file) {
     }
 
   } catch {
+    if(ticket!==bkTicket||owner!==wnPrivate.owner||epoch!==wnManagedEpoch)return;
     $('backupStatus').textContent = budgetText(
-      'This is not a valid Need Anything backup.',
-      'Esta no es una copia válida de Need Anything.'
+      'Choose a WutNeed backup (.json). No data changed.',
+      'Elige una copia de WutNeed (.json). No se modificó nada.'
     );
     return;
   }
 
-  if(backup.format===1&&!confirm(wnLang(
-    'Older backup with no account label. Only continue if this file is yours. Import into your signed-in account?',
-    'Copia antigua sin cuenta. Continúa solo si el archivo es tuyo. ¿Importar a tu cuenta actual?')))return;
-  if (!confirm(budgetText(
-    'Restore this backup? Included personal data will replace the corresponding data on this device. Shared shopping lists on the server will not be changed.',
-    '¿Restaurar esta copia? Los datos incluidos reemplazarán los datos correspondientes de este dispositivo. Las listas compartidas del servidor no cambiarán.'
-  ))) {
-    return;
+  bkShowReview(backup,owner,epoch,ticket);
+}
+function bkApplyRestore(){
+  if(!bkPending)return;
+  const {backup,owner,epoch,ticket}=bkPending;
+  if(!$('backupDialog').open||ticket!==bkTicket||owner!==wnPrivate.owner||owner!==wnManagedAccount||epoch!==wnManagedEpoch){
+    bkReset();$('backupDialog').close();return;
   }
-
-  if(owner!==wnPrivate.owner||epoch!==wnManagedEpoch)return;
+  if(backup.format===1&&!confirm(wnLang('This older file has no account label. Import only if you made it yourself. Continue?','Este archivo antiguo no identifica la cuenta. Impórtalo solo si lo creaste tú. ¿Continuar?')))return;
+  bkReset();
   const previous = new Map();
   try {
     for (const key of Object.keys(backup.data)) {
@@ -9086,17 +9156,13 @@ async function restorePersonalBackup(file) {
     return;
   }
 
-  alert(budgetText(
-    'Data restored. The app will now reload.',
-    'Datos restaurados. La aplicación se recargará.'
-  ));
-
+  try{sessionStorage.setItem('wn-restored-v5',owner)}catch{}
   window.wnSessionChanged?.();
   location.reload();
 }
 
 $('openBackup').onclick = () => {
-  renderBackupLanguage();
+  bkReset();
   if(!wnPrivate.owner)return;
   let old=false;
   try{old=personalBackupKeys().some(k=>k!==LANGUAGE_KEY&&localStorage.getItem(k)&&!['[]','{}','false'].includes(localStorage.getItem(k))&&
@@ -9131,8 +9197,11 @@ $('backupFile').onchange = async () => {
 };
 
 $('backupClose').onclick = () => {
+  if(bkPending){bkReset();$('backupImport').focus();return}
   $('backupDialog').close();
 };
+$('backupDialog').addEventListener('close',bkReset);
+$('bkApply').onclick=bkApplyRestore;
 // Saved Items photo editor
 
 let savedItemDraft = null;
@@ -13060,6 +13129,7 @@ wnRecoveryHelp.append(wnLocalized('summary','Missing your recovery key?','¿No t
   wnLocalized('p','Check your password manager or Downloads for WUTNEED-recovery-key.txt. If you saved your password, use autofill to log in. A username alone cannot reset a password. A new account won’t restore your lists.',
   'Busca WUTNEED-recovery-key.txt en Descargas o revisa tu gestor de contraseñas. Si guardaste tu contraseña, usa el autocompletado. Tu nombre de usuario no basta para restablecerla. Una cuenta nueva no recupera tus listas.'));
 recoveryHint.after(wnRecoveryHelp);
+wnRecoveryHelp.after(wnLocalized('p','To reset your password, use your recovery key or its .txt file. A shopping backup (.json) can’t reset it.','Para restablecer tu contraseña usa tu clave o su archivo .txt. Una copia de compras (.json) no sirve para esto.'));
 recoverKey.after(keyButton,keyFile,keyFeedback);
 keyButton.onclick=()=>{keyFile.value='';keyFile.click();};
 let keySelection=0;
