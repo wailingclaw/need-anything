@@ -5573,7 +5573,13 @@ class Handler(SimpleHTTPRequestHandler):
                         if not item:
                             return self.reply(404, {'error': 'Item not found'})
 
+                        was_done = bool(item.get('done'))
                         item['done'] = bool(data.get('done'))
+                        # A repeated check must never reopen a completed purchase.
+                        if not item['done'] or shop:
+                            item.pop('pendingCart', None)
+                        elif not was_done and kind != 'bills' and data.get('cartCheck') is True:
+                            item['pendingCart'] = True
 
                         # Allow previously checked items to
                         # count when collected again during a trip.
@@ -5623,7 +5629,7 @@ class Handler(SimpleHTTPRequestHandler):
                             'previouslyDone': [
                                 item['id']
                                 for item in items
-                                if item.get('done')
+                                if item.get('done') and not item.get('pendingCart')
                             ]
                         }
                         obj['events'].append({
@@ -5788,6 +5794,8 @@ class Handler(SimpleHTTPRequestHandler):
 
                         # Retain the 100 most recent trips
                         obj['tripHistory'] = history[:100]
+                        for item in items:
+                            item.pop('pendingCart', None)
                         # Close the active shopping session
                         obj['shopping'] = None
 
