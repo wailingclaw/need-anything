@@ -128,15 +128,17 @@ function context(x,parts=false){
  const yourTurn=easy()&&!outgoing(x)&&x.response==='pending'&&active(x)
  const heading=yourTurn&&ask(x)?tr('Can you help with this?','¿Puedes ayudar con esto?')+'\n'+body:title+' · '+body
  const timing=yourTurn?tr('Reply by ','Responde antes de ')+when(x):state+(active(x)?' · '+tr('Ends ','Termina ')+when(x):'')
- const lines=[heading,reply,timing]
+ const picked=x.pickupConfirmed?(ask(x)===outgoing(x)?'@'+x.actor.username+tr(' confirmed pickup',' confirmó la recogida'):tr('You confirmed pickup','Confirmaste la recogida')):''
+ const lines=[heading,reply,picked?picked+' · '+timing:timing]
  return parts?lines:lines.filter(Boolean).join('\n')
 }
 function pickupControls(x,host,inside=false){
  const text=outgoing(x)&&!ask(x)?x.responseText:!outgoing(x)&&ask(x)?original(x):''
  if(!text||x.response!=='yes')return
+ if(x.pickupConfirmed){host.append(el('span','wu-checkout',tr('Pickup confirmed ✓','Recogida confirmada ✓')));return}
  const record=api.pickupLink(x)
  if(record){
-   const status=record.done?tr('Picked up','Recogido'):tr('On list','En la lista')
+   const status=record.done?tr('Checked off','Marcado'):tr('On list','En la lista')
    host.append(btn(status+(record.name?' · '+record.name:'')+' ›',()=>api.openPickup(x),'wu-primary'))
    if(record.shared){
      host.append(el('span','wu-checkout',tr('Pickup sent to @','Aviso enviado a @')+x.actor.username+' ✓'))
@@ -210,7 +212,7 @@ function sentRow(x){
 
 function row(x){
  const card=api.card(x),copy=card.querySelector('.notification-person>div:nth-child(2)')
- card.classList.add('wu-row')
+ card.classList.add('wu-row');card.classList.toggle('wnAttention',needs(x));card.dataset.signal=x.quickAskRecipientId?(ask(x)?'ask':'offer'):'invite'
  card.dataset.notice=x.id
  const time=copy.querySelector('small')
  time.textContent=relative(x.createdAt);time.setAttribute('aria-label',(x.readAt?'':tr('Unread ','Sin leer '))+new Date(x.createdAt).toLocaleString())
@@ -253,7 +255,7 @@ function draw(){
  shell();tabs.hidden=false;list.replaceChildren()
  const all=events.filter(x=>!hidden.has(x.id)),count=all.filter(needs).length
  tabs.replaceChildren(...[tr('All','Todo'),tr('Needs You','Pendiente')+(count?'  '+count:''),tr('Sent','Enviados'),tr('Activity','Actividad')].map((name,i)=>{
-   const b=btn(name,()=>{tab=i;dialog.scrollTop=0;if(i===2)loadSent();else draw();tabs.children[i]?.focus()});b.setAttribute('aria-pressed',String(tab===i));return b
+   const b=btn(name,()=>{tab=i;dialog.scrollTop=0;if(i===2)loadSent();else draw();tabs.children[i]?.focus()});b.classList.toggle('wnAttention',i===1&&!!count);b.setAttribute('aria-pressed',String(tab===i));return b
  }))
  if(tab===2){
    const filters=el('div','wn-sent-filter')
