@@ -51,6 +51,10 @@
     const dialog=picker(),list=dialog.querySelector('.wnqp-list')
     const chosen=new Map(current.map(item=>[item.kind+':'+item.id,item]))
     list.replaceChildren()
+    const done=dialog.querySelector('.wnqp-confirm')
+    const paintCount=()=>{done.textContent=translate('Done')+(chosen.size?' ('+chosen.size+')':'')}
+    dialog.setAttribute('aria-labelledby','wnToHeading')
+    dialog.querySelector('h2').id='wnToHeading'
     const rows=offerRows||availableRecipients()
     if(!rows.length){const empty=document.createElement('p');empty.className='wnqp-empty';empty.textContent=document.documentElement.lang.startsWith('es')?'Aún no hay personas ni grupos disponibles.':'No people or groups are available yet.';list.append(empty)}
     for(const kind of ['person','group']){
@@ -62,20 +66,27 @@
       for(const item of matching){
       const key=item.kind+':'+item.id,b=document.createElement('button')
       b.type='button';b.className='wnqp-choice';b.textContent=item.name
+      b.dataset.initial=kind==='group'?'✦':(Array.from(item.name.replace(/^@/,'').trim())[0]||'•').toUpperCase()
+      b.setAttribute('aria-label',item.name)
       b.setAttribute('aria-pressed',String(chosen.has(key)))
-      b.onclick=()=>{if(chosen.has(key))chosen.delete(key);else chosen.set(key,item);b.setAttribute('aria-pressed',String(chosen.has(key)))}
+      b.onclick=()=>{if(chosen.has(key))chosen.delete(key);else chosen.set(key,item);b.setAttribute('aria-pressed',String(chosen.has(key)));paintCount();hint.textContent=''}
       list.append(b)
       }
     }
     dialog.querySelector('h2').textContent=translate('Send to')
     const hint=dialog.querySelector('.wnqp-help')
-    hint.textContent=offerRows?translate('Choose people or groups'):translate('Select the people or groups who should receive this request.')
+    const art=by('wnRDashboard')?.querySelector('[data-kind="people"] img')||by('wnRPeopleNav')?.querySelector('img')
+    if(art){const img=document.createElement('img');img.src=art.src;img.alt='';dialog.querySelector('h2').prepend(img)}
+    hint.textContent='';hint.setAttribute('role','status')
+    const none=document.createElement('p');none.hidden=true;none.setAttribute('role','status')
+    none.textContent=document.documentElement.lang.startsWith('es')?'No hay coincidencias.':'No matches. Try another name.'
+    list.append(none)
     const search=dialog.querySelector('.wnqp-search')
     search.value='';search.placeholder=translate('Search people and groups')
     search.setAttribute('aria-label',search.placeholder)
-    search.oninput=()=>{const query=search.value.trim().toLowerCase();list.querySelectorAll('.wnqp-choice').forEach(b=>b.hidden=!!query&&!b.textContent.toLowerCase().includes(query));list.querySelectorAll('.wnqp-group-title').forEach(h=>{let next=h.nextElementSibling,visible=false;while(next&&!next.classList.contains('wnqp-group-title')){if(next.classList.contains('wnqp-choice')&&!next.hidden)visible=true;next=next.nextElementSibling}h.hidden=!visible})}
+    search.oninput=()=>{const query=search.value.trim().toLowerCase();list.querySelectorAll('.wnqp-choice').forEach(b=>b.hidden=!!query&&!b.textContent.toLowerCase().includes(query));list.querySelectorAll('.wnqp-group-title').forEach(h=>{let next=h.nextElementSibling,visible=false;while(next&&!next.classList.contains('wnqp-group-title')){if(next.classList.contains('wnqp-choice')&&!next.hidden)visible=true;next=next.nextElementSibling}h.hidden=!visible});none.hidden=!rows.length||!!list.querySelector('.wnqp-choice:not([hidden])')}
     dialog.querySelector('.wnqp-cancel').textContent=translate('Cancel')
-    dialog.querySelector('.wnqp-confirm').textContent=translate('Done')
+    paintCount()
     dialog.querySelector('.wnqp-cancel').onclick=()=>dialog.close('cancel')
     dialog.querySelector('.wnqp-confirm').onclick=()=>{
       const items=[...chosen.values()]
@@ -84,7 +95,7 @@
       }
       if(commit(items)!==false)dialog.close('done')
     }
-    dialog.showModal()
+    dialog.showModal();list.scrollTop=0
   }
 
   function awaitExistingSend(){
