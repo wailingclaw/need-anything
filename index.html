@@ -2663,7 +2663,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=1">
-<script defer src="/assets/wutsnew.js?v=follow8"></script>
+<script defer src="/assets/wutsnew.js?v=tripcare-es2"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
 .wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
 .wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
@@ -2999,7 +2999,7 @@ html[data-entry="checking"] #wnEntry img{display:none}
 
 <nav id="mainNavigation"
      class="main-navigation hide"
-     aria-label="Main navigation" data-na-aria-label="Main navigation">
+     aria-label="Main navigation" data-na-aria-label="Main navigation" data-na-aria-label="Main navigation">
 
   <button type="button"
           id="navLists"
@@ -3074,7 +3074,7 @@ html[data-entry="checking"] #wnEntry img{display:none}
   Backup & Restore
 </button>
 
-</section><section id="detail" class="hide"><button class="back" id="back">← My Lists</button><div class="top"><div><h2 id="listTitle"></h2><p class="muted" id="count"></p></div></div><div id="wnListTools" role="group" aria-label="List tools"><button type="button" class="outline wn-list-tool" id="wnListHistory" aria-controls="tripHistoryPanel" aria-expanded="false"><span id="wnListHistoryLabel">History</span></button><button type="button" class="outline wn-list-tool" id="wnListMembers" aria-controls="membersPanel" aria-expanded="false"><span id="wnListMembersLabel">Members</span></button><button type="button" class="outline wn-list-tool" id="share">Invite</button></div><details id="tripHistoryPanel" class="card" hidden>
+</section><section id="detail" class="hide"><button class="back" id="back">← My Lists</button><div class="top"><div><h2 id="listTitle"></h2><p class="muted" id="count"></p></div></div><div id="wnListTools" role="group" aria-label="List tools" data-na-aria-label="List tools"><button type="button" class="outline wn-list-tool" id="wnListHistory" aria-controls="tripHistoryPanel" aria-expanded="false"><span id="wnListHistoryLabel">History</span></button><button type="button" class="outline wn-list-tool" id="wnListMembers" aria-controls="membersPanel" aria-expanded="false"><span id="wnListMembersLabel">Members</span></button><button type="button" class="outline wn-list-tool" id="share">Invite</button></div><details id="tripHistoryPanel" class="card" hidden>
 
   <summary id="tripHistoryHeading">
     Shopping History
@@ -3121,7 +3121,27 @@ html[data-entry="checking"] #wnEntry img{display:none}
   Leave this shared list
 </button></div>
 
-<div id="shoppingBanner" class="card shopping hide"></div><!-- Last Call Responses -->
+<div id="shoppingBanner" class="card shopping hide"></div><section id="wnTripIdle" hidden aria-labelledby="wnIdleTitle">
+<strong id="wnIdleTitle" role="status"></strong>
+<p id="wnIdleCopy"></p>
+<div id="wnIdleActions"><button type="button" id="wnIdleResume"></button></div>
+</section><style>
+#wnTripIdle[hidden],#wnIdleResume[hidden]{display:none!important}
+#wnTripIdle{padding:16px;margin:12px 0;border-radius:18px;border:1px solid #806599;background:linear-gradient(125deg,#2b203a,#17141f);color:#fff;overflow-wrap:anywhere}
+#wnIdleTitle{display:flex;align-items:center;gap:10px;font-size:1.08em}
+#wnIdleTitle:before{content:"";width:8px;height:8px;flex:none;background:#ffda60;border-radius:50%;box-shadow:0 0 9px #ffda60}
+#wnIdleCopy{color:#e3dced;line-height:1.45;margin:8px 0}
+#wnIdleResume{width:100%;min-height:48px;font:inherit;font-weight:700;color:#241733;background:#dfc3ff;border-radius:14px;white-space:normal}
+#wnIdleActions{display:flex;flex-wrap:wrap;gap:9px}
+#wnIdleActions :is(#wnIdleResume,#doneShop){flex:1 1 132px;min-width:0;min-height:48px;height:auto;padding:10px 8px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;font:inherit;font-weight:600;border-radius:14px}
+#wnIdleActions #doneShop{color:#ffe3a4!important;border:1px solid #d0ad66!important;background:#30271c!important}
+#detail #wnIdleActions #doneShop::before{display:none!important;content:none!important}
+#wnIdleActions #doneShop:active{filter:brightness(1.25)}
+#wnIdleResume:active{filter:brightness(.85)}
+body :is(#wnIdleResume,#mainNavigation button,#qaDialog button,#wnQuickRequest button,#detail button,#lists [data-open],#shoppingBanner):focus-visible{outline:3px solid #ffda79!important;outline-offset:2px}
+body :is(#detail,#qaDialog,#wnQuickRequest) :is(input,textarea,button,summary){scroll-margin-block:18px 110px}
+body :is(#wnQRHistory,#qaHistory) .wnWaiting{min-height:44px}
+</style><!-- Last Call Responses -->
 
 <div id="lastCallPanel" class="card hide">
 
@@ -3304,7 +3324,7 @@ html[data-entry="checking"] #wnEntry img{display:none}
 </div>
 </dialog>
 
-<div id="wnBillFilters" role="group" aria-label="Bill status"><button type="button" data-view="upcoming">Upcoming</button><button type="button" data-view="paid">Paid</button><button type="button" data-view="all">All</button></div><button type="button" id="wnBillAdd">+ Add a Bill</button><section id="wnBillSummary" hidden aria-label="Bill totals"><div><small id="wnBillTotalLabel"></small><strong id="wnBillTotal"></strong></div><div><small id="wnBillRemainingLabel"></small><strong id="wnBillRemaining"></strong></div><p id="wnBillNote" class="muted"></p></section><form id="addForm" class="row"><input id="itemName" aria-label="Item name" placeholder="Add an item…" maxlength="100" required><input id="qty" aria-label="Quantity" placeholder="Qty" style="max-width:76px" maxlength="20"><button type="button"
+<div id="wnBillFilters" role="group" aria-label="Bill status" data-na-aria-label="Bill status"><button type="button" data-view="upcoming">Upcoming</button><button type="button" data-view="paid">Paid</button><button type="button" data-view="all">All</button></div><button type="button" id="wnBillAdd">+ Add a Bill</button><section id="wnBillSummary" hidden aria-label="Bill totals" data-na-aria-label="Bill totals"><div><small id="wnBillTotalLabel"></small><strong id="wnBillTotal"></strong></div><div><small id="wnBillRemainingLabel"></small><strong id="wnBillRemaining"></strong></div><p id="wnBillNote" class="muted"></p></section><form id="addForm" class="row"><input id="itemName" aria-label="Item name" placeholder="Add an item…" maxlength="100" required><input id="qty" aria-label="Quantity" placeholder="Qty" style="max-width:76px" maxlength="20"><button type="button"
         id="savedToggle"
         class="saved-toggle"
         aria-label="Saved Items"
@@ -3708,7 +3728,7 @@ const translations = {
     sharedList: 'Shared list'
   },
   es: {
-    tagline: 'La consideración, hecha sencilla.',
+    tagline: 'Un gesto sencillo, con mucho corazón.',
     myLists: 'Mis listas',
     newList: '+ Nueva lista',
     back: '← Mis listas',
@@ -5086,6 +5106,49 @@ if (!draggingItem && !busy) render();
   }
 }
 
+function wnShopAge(shop){
+  if(!shop)return Infinity;
+  const at=Number(shop.activeAt||shop.startedAt);
+  return Number.isFinite(at)?Math.max(0,Date.now()/1000-at):Infinity;
+}
+function wnLive(shop){return !!shop&&wnShopAge(shop)<5400}
+window.addEventListener('online',wnIdleRender);
+window.addEventListener('offline',wnIdleRender);
+function wnIdleRender(){
+  const box=$('wnTripIdle'),shop=getList()?.shopping,age=wnShopAge(shop);
+  const mine=!!shop&&shop.memberId===wnMemberFor(getLink());
+  box.hidden=!shop||age<(mine?3600:5400);
+  const finish=$('doneShop'),place=mine&&!box.hidden?$('wnIdleActions'):$('startShop').parentElement;
+  if(finish.parentElement!==place)place.append(finish);
+  if(box.hidden)return;
+  const paused=age>=5400;
+  const title=mine&&!paused?wnLang('Still shopping?','¿Sigues de compras?'):wnLang('Shopping status paused','Estado de compra en pausa');
+  if($('wnIdleTitle').textContent!==title)$('wnIdleTitle').textContent=title;
+  $('wnIdleCopy').textContent=!paused?wnLang('After 90 minutes away, others won’t see you as shopping. Your trip stays open.','Tras 90 minutos sin actividad, los demás dejarán de verte de compras. Tu compra seguirá abierta.'):
+    mine?wnLang('Your trip is still open. Resume to show others you’re shopping again.','Tu compra sigue abierta. Reanúdala para que los demás vean que sigues de compras.'):
+    wnLang('This trip is still open. Check with the shopper before finishing it.','Esta compra sigue abierta. Consulta con quien compra antes de finalizarla.');
+  const b=$('wnIdleResume');
+  b.hidden=!mine;b.disabled=busy||!navigator.onLine;
+  b.textContent=b.dataset.sending?wnLang('Saving…','Guardando…'):paused?wnLang('Resume shopping','Reanudar compra'):wnLang('Still shopping','Sigo de compras');
+  b.dataset.trip=shop.id;
+}
+$('wnIdleResume').onclick=async function(){
+  if(this.disabled||this.dataset.sending||busy)return;
+  const id=this.dataset.trip,lid=current;
+  if(!id||id!==getList()?.shopping?.id)return;
+  this.dataset.sending='1';
+  try{
+    if(await act('resumeShopping',{tripId:id})&&current===lid&&getList()?.shopping?.id===id){
+      $('shoppingBanner').tabIndex=-1;$('shoppingBanner').focus({preventScroll:true});
+      toast(wnLang('Shopping status updated.','Estado de compra actualizado.'));
+    }
+  }finally{delete this.dataset.sending;wnIdleRender()}
+};
+function wnFocusList(id){
+  if(!id||current)return;
+  const el=Array.from($('lists').querySelectorAll('[data-open]')).find(row=>row.dataset.open===id);
+  if(el&&el.getClientRects().length)el.focus({preventScroll:true});
+}
 function isListUpdate(event) {
   return [
     'add',
@@ -5177,7 +5240,7 @@ const wnTr=(()=>{
     if(vocab.en.has(es))throw Error('Duplicate category alias');
     vocab.en.set(es,en);
   }
-  for(const [en,es] of [["I'm heading to the grocery store. Can I pick anything up for you?","Voy al supermercado. ¿Quieres que te traiga algo?"],["I'm grabbing a bite. Would you like me to bring you something?","Voy a comer algo. ¿Te gustaría que te trajera algo?"],["I'm out shopping. Let me know if I can pick something up for you.","Estoy de compras. Avísame si quieres que te traiga algo."],["I'm out running a few errands. Is there anything I can do for you?","Estoy haciendo unos mandados. ¿Hay algo que pueda hacer por ti?"],["Just checking in. Is there anything I can help you with?","Solo quería saber cómo estás. ¿Hay algo en lo que pueda ayudarte?"]]){
+  for(const [en,es] of [["pear","pera"],["pears","peras"],["oat milk","leche de avena"],["fresh ginger","jengibre fresco"],["a loaf of bread, please","una barra de pan, por favor"],["bananas, please","plátanos, por favor"],["apples for lunch","manzanas para el almuerzo"],["I'm heading to the grocery store. Can I pick anything up for you?","Voy al supermercado. ¿Quieres que te traiga algo?"],["I'm grabbing a bite. Would you like me to bring you something?","Voy a comer algo. ¿Te gustaría que te trajera algo?"],["I'm out shopping. Let me know if I can pick something up for you.","Estoy de compras. Avísame si quieres que te traiga algo."],["I'm out running a few errands. Is there anything I can do for you?","Estoy haciendo unos mandados. ¿Hay algo que pueda hacer por ti?"],["Just checking in. Is there anything I can help you with?","Solo quería saber cómo estás. ¿Hay algo en lo que pueda ayudarte?"]]){
     const e=en.toLocaleLowerCase("en"),p=es.toLocaleLowerCase("en");
     if(!vocab.es.has(e)&&!vocab.en.has(p)){vocab.es.set(e,es);vocab.en.set(p,en);}
   }
@@ -5484,6 +5547,7 @@ async function act(action, extra = {}) {
   const epoch=wnManagedEpoch;
   if(action==='check'&&extra.done&&!lists[l.id].shopping&&wnKind()!=='bills'&&budgetForList().enabled)
     extra={...extra,cartCheck:true};
+  if(action==='lastCall'||action==='done')extra={tripId:lists[l.id].shopping?.id||null,...extra};
   const previousList = structuredClone(lists[l.id]);
   const check=action==='check'?wnBeginCheck(l.id):null;
   let verify=false;
@@ -5546,6 +5610,11 @@ senderEndpoint:endpoint,
     if(action==='editTemplateItem'&&(e.message==='Item changed'||e.message==='Item not found')){
       if(wnEditTarget?.original===extra.editGuard)wnEditConflict(wnEditTarget,e.conflicts);
       verify=true;return false;
+    }
+    if(e.message==='Trip changed'||action==='resumeShopping'||action==='done'){
+      verify=true;
+      toast(wnLang('Couldn’t confirm the trip. Check the list before retrying.','No se pudo confirmar la compra. Revisa la lista antes de volver a intentarlo.'));
+      return false;
     }
     toast(extra.removeGuard
       ?e.message==='Item changed'
@@ -6063,7 +6132,7 @@ function wnBudgetItems(list){
 function wnAmountEditor(previous,target=null){
   return new Promise(resolve=>{
     const lid=current,epoch=wnManagedEpoch;
-    const sheet=wnSheet(target?wnLang('Receipt total','Total del recibo'):wnLang('Budget per trip','Presupuesto por viaje'),'wnAmount');
+    const sheet=wnSheet(target?wnLang('Receipt total','Total del recibo'):wnLang('Budget per trip','Presupuesto por compra'),'wnAmount');
     const form=wnEl('form',null,'stack'),label=wnEl('label',wnLang('Amount ($)','Importe ($)'));
     const field=wnEl('input'),error=wnEl('p','','muted');
     field.id='wnAmountUSD';field.inputMode='decimal';field.autocomplete='off';
@@ -6072,7 +6141,7 @@ function wnAmountEditor(previous,target=null){
     label.append(field);
     const save=wnButton(wnLang('Save','Guardar'),null,'primary');save.type='submit';
     form.append(wnEl('p',target?wnLang('Include tax. Your estimate stays in History.','Incluye impuestos. Tu estimación queda en el historial.'):
-      wnLang('This amount resets each trip. Estimates exclude tax.','El presupuesto se reinicia en cada viaje. Las estimaciones no incluyen impuestos.')),label,error,save);
+      wnLang('This amount resets each trip. Estimates exclude tax.','El presupuesto se reinicia en cada compra. Las estimaciones no incluyen impuestos.')),label,error,save);
     let result;
     function finish(value){
       if(!sheet.open)return;
@@ -6183,16 +6252,16 @@ renderPriceWatch();
         )
       : budgetText(
           'Per trip: ',
-          'Por viaje: '
+          'Por compra: '
         ) + budgetMoney(budget.limit);
 
   $('budgetSet').disabled = busy;
 
   $('budgetTotalLabel').textContent =
-    list.shopping?budgetText('Estimated total','Total estimado'):budgetText('Next trip estimate','Estimación del próximo viaje');
+    list.shopping?budgetText('Estimated total','Total estimado'):budgetText('Next trip estimate','Estimación de la próxima compra');
 
   $('budgetBalanceLabel').textContent =
-    list.shopping?budgetText('Projected balance','Saldo estimado'):budgetText('Next trip balance','Saldo del próximo viaje');
+    list.shopping?budgetText('Projected balance','Saldo estimado'):budgetText('Next trip balance','Saldo de la próxima compra');
 
   $('budgetCartLabel').textContent =
     budgetText('In cart', 'En el carrito');
@@ -6244,7 +6313,7 @@ $('budgetNeeded').textContent =
       )
     : budgetText(
         list.shopping?'Estimates exclude tax.':'Next trip · Cart and remaining items, before tax.',
-        list.shopping?'Estimaciones sin impuestos.':'Próximo viaje · Carrito y pendientes, sin impuestos.'
+        list.shopping?'Estimaciones sin impuestos.':'Próxima compra · Carrito y pendientes, sin impuestos.'
       );
 }
 // Open the dedicated Smart Budget page
@@ -6465,7 +6534,7 @@ function wnLastButton(){
 }
 function renderLastCall(list) {
   const shop = list?.shopping;
-  const active = !!shop?.lastCall;wnLastButton();
+  const active = !!shop?.lastCall&&wnLive(shop);wnLastButton();
 
   $('lastCallPanel').classList.toggle('hide', !active);
 
@@ -6945,6 +7014,7 @@ window.addEventListener('storage',e=>{
 });
 
 function render(){
+  wnIdleRender();
   window.wnRenderAdd?.();
   cookRender();
   window.wnNetworkStatus?.();
@@ -6955,7 +7025,9 @@ function render(){
 
   wnDeviceShow.hidden=!(wnManagedAccount&&deviceLinks.length);
   wnDeviceShow.textContent=wnLang('Show lists saved on this device','Mostrar listas guardadas en este dispositivo');
-  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);$('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" ${wnRecipeCard(x)?'data-recipe="true"':''} data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(x.shopping?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small class="wn-list-age">${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);const wnFocusedList=document.activeElement?.matches('#lists [data-open]')?document.activeElement.dataset.open:null;
+  $('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" ${wnRecipeCard(x)?'data-recipe="true"':''} data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(wnLive(x.shopping)?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small class="wn-list-age">${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  if(wnFocusedList)queueMicrotask(()=>{if(document.activeElement===document.body)wnFocusList(wnFocusedList)});
 renderLastCall(current ? list : null);
 $('detail').classList.toggle('wn-list-waiting',!!current&&!list);
 
@@ -6979,7 +7051,7 @@ if (!list) {
       :t('loadingList');
   return;
 }
-wnListToolsSync(list);wnTr.node($('listTitle'),list.name);$('count').textContent=`${list.items.filter(i=>!i.done).length} ${t('leftToGet')}`;$('shoppingBanner').classList.toggle('hide',!list.shopping);if(list.shopping)$('shoppingBanner').innerHTML=`<strong><span class="shopping-status-dot" aria-hidden="true"></span> ${escapeHTML(list.shopping.by)} ${language === 'es' ? '¡está de compras!' : 'is shopping!'}</strong>${list.shopping.lastCall?'':`<p>${t('addBelow')}</p>`}`;
+wnListToolsSync(list);wnTr.node($('listTitle'),list.name);$('count').textContent=`${list.items.filter(i=>!i.done).length} ${t('leftToGet')}`;$('shoppingBanner').classList.toggle('hide',!wnLive(list.shopping)||!$('wnTripIdle').hidden);if(wnLive(list.shopping))$('shoppingBanner').innerHTML=`<strong><span class="shopping-status-dot" aria-hidden="true"></span> ${escapeHTML(list.shopping.by)} ${language === 'es' ? '¡está de compras!' : 'is shopping!'}</strong>${list.shopping.lastCall?'':`<p>${t('addBelow')}</p>`}`;
 $('startShop').classList.toggle('hide',!!list.shopping);$('lastCall').classList.toggle('hide',!list.shopping||!!list.shopping.lastCall);$('doneShop').classList.toggle('hide',!list.shopping);$('lastCall').disabled=!!list.shopping?.lastCall;
 
 
@@ -6998,7 +7070,7 @@ function rows(done) {
         <label class="wn-check-hit"><input type="checkbox"
           data-check="${escapeHTML(i.id)}"
           ${done ? 'checked' : ''}
-          aria-label="${language === 'es' ? 'Marcar' : 'Mark'} ${escapeHTML(i.name)} ${list.template==='bills'?wnLang(done?'unpaid':'paid',done?'sin pagar':'pagada'):list.template?wnLang(done?'incomplete':'complete',done?'pendiente':'completado'):language === 'es' ? (done ? 'como pendiente' : 'como comprado') : (done ? 'needed' : 'purchased')}"></label>
+          aria-label="${language === 'es' ? 'Marcar' : 'Mark'} ${escapeHTML(i.name)} ${list.template==='bills'?wnLang(done?'unpaid':'paid',done?'como pendiente de pago':'como pagada'):list.template?wnLang(done?'incomplete':'complete',done?'como pendiente':'como completado'):language === 'es' ? (done ? 'como pendiente' : 'como comprado') : (done ? 'needed' : 'purchased')}"></label>
 
         <button
           type="button"
@@ -7198,7 +7270,9 @@ $('nameForm').onsubmit=async e=>{
     leavingList = false;
   }
 }
-$('back').onclick = () => {
+$('back').onclick = event => {
+  const returning=current,keyboard=event.isTrusted&&event.detail===0;
+  if(keyboard)requestAnimationFrame(()=>{wnFocusList(returning);if(document.activeElement?.dataset.open===returning)document.activeElement.scrollIntoView({block:'nearest'})});
   closeSavedItems();
   current = null;
   render();
@@ -7218,7 +7292,9 @@ $('lists').onclick=e=>{
   if(e.target.closest('.wn-list-more'))return;
   let b=e.target.closest('[data-open]');
   if(b){
+const fromKeyboard=b.matches(':focus-visible');
 current=b.dataset.open;
+if(fromKeyboard)requestAnimationFrame(()=>{if(current===b.dataset.open)$('back').focus()});
 $('membersHeading').textContent = t('members');
 $('membersList').innerHTML = `<p class="muted" style="font-size:13px">${t('loadingMembers')}</p>`;
     seenEvents[current] = (lists[current]?.events || [])
@@ -7457,7 +7533,7 @@ function saveTripBudget(listId, trip, budget) {
   } catch {
     toast(budgetText(
       'Could not save private trip budget.',
-      'No se pudo guardar el presupuesto del viaje.'
+      'No se pudo guardar el presupuesto de la compra.'
     ));
   }
 }
@@ -7676,7 +7752,7 @@ function renderReceiptPanel(trip, budget) {
   if(budget&&trip.itemCountAccurate===true){
     const limit=budget.limit;
     $('tripBudgetHeading').textContent=wnLang('Smart Budget','Presupuesto inteligente');
-    $('tripBudgetLimitLabel').textContent=wnLang('Trip budget','Presupuesto del viaje');
+    $('tripBudgetLimitLabel').textContent=wnLang('Trip budget','Presupuesto de la compra');
     $('tripBudgetLimit').textContent=validBudgetPrice(limit)?budgetMoney(limit):'—';
     wnPaidHint();
   }
@@ -8302,7 +8378,7 @@ function renderSpendingInsights(list) {
     [
       budgetText(
         'Shopping trips',
-        'Viajes de compras'
+        'Compras realizadas'
       ),
       trips.length
     ],
@@ -8334,7 +8410,7 @@ function renderSpendingInsights(list) {
     [
       budgetText(
         `Estimated balance · ${budgetedTrips} ${budgetedTrips===1?'trip':'trips'}`,
-        `Saldo estimado · ${budgetedTrips} ${budgetedTrips===1?'viaje':'viajes'}`
+        `Saldo estimado · ${budgetedTrips} ${budgetedTrips===1?'compra':'compras'}`
       ),
       budgetedTrips
         ? budgetMoney(budgetBalance)
@@ -8363,7 +8439,7 @@ function renderSpendingInsights(list) {
 
       `${actualTrips} of ${trips.length} ${trips.length===1?'trip':'trips'} ${actualTrips===1?'has a confirmed total':'have confirmed totals'}. ${estimatedTrips} ${estimatedTrips===1?'has a complete estimate':'have complete estimates'}. Actual and estimated spending are separate, not additive. History is limited to retained trips.`,
 
-      `${actualTrips} de ${trips.length} ${trips.length===1?'viaje':'viajes'} ${actualTrips===1?'tiene un total confirmado':'tienen totales confirmados'}. ${estimatedTrips} ${estimatedTrips===1?'tiene una estimación completa':'tienen estimaciones completas'}. Los gastos reales y estimados no se suman. Historial limitado a viajes guardados.`
+      `${actualTrips} de ${trips.length} ${trips.length===1?'compra':'compras'} ${actualTrips===1?'tiene un total confirmado':'tienen totales confirmados'}. ${estimatedTrips} ${estimatedTrips===1?'tiene una estimación completa':'tienen estimaciones completas'}. Los gastos reales y estimados no se suman. Historial limitado a compras guardadas.`
 
     );
 }
@@ -8683,7 +8759,7 @@ function showTripSummary(trip, budget) {
   $('tripProductsNote').textContent = products === null
     ? budgetText(
         'Item details were not saved for this trip.',
-        'No se guardaron los detalles de este viaje.'
+        'No se guardaron los detalles de esta compra.'
       )
     : products.length === 0
       ? budgetText(
@@ -8722,7 +8798,11 @@ async function finishShoppingTrip() {
 
   const budget = captureTripBudget(list);
 
-  const success = await act('done');
+  if(busy||wnUnverified.get(listId)?.size){
+    toast(wnLang('Wait for item changes to be confirmed.','Espera a que se confirmen los cambios.'));return;
+  }
+  if(!wnLive(list.shopping)&&!confirm(wnLang('End this paused trip for everyone?','¿Finalizar esta compra en pausa para todos?')))return;
+  const success = await act('done',{tripId});
 
   if (!success) return;
 
@@ -8756,11 +8836,11 @@ $('wnPaidForm').onsubmit=e=>{
 };
 $('startShop').onclick=async()=>{const listId=current;playDing();if(await act('start')&&current===listId&&getList()?.shopping){wnMotion($('shoppingBanner').querySelector('strong'),[{opacity:.78,transform:'translateX(-4px)'},{opacity:1,transform:'translateX(0)'}],220);}};
 $('lastCall').onclick=async()=>{
-  const lid=current;await loadMembers();
-  if(current!==lid||busy||!getList()?.shopping)return;
+  const lid=current,tripId=getList()?.shopping?.id;await loadMembers();
+  if(current!==lid||busy||!tripId||getList()?.shopping?.id!==tripId)return;
   if(wnSolo())return $('share').click();
   if(!lastCallMembers.has(lid))return toast(wnLang('Check your connection and try again.','Comprueba la conexión e inténtalo de nuevo.'));
-  playDing();act('lastCall');
+  playDing();act('lastCall',{tripId});
 };
 $('doneShop').onclick = finishShoppingTrip;
 
@@ -10088,12 +10168,22 @@ init();
 (() => {
   'use strict';
 
-  const naSpanish={"I'm heading to the grocery store. Can I pick anything up for you?":"Voy al supermercado. ¿Quieres que te traiga algo?","I'm grabbing a bite. Would you like me to bring you something?":"Voy a comer algo. ¿Te gustaría que te trajera algo?","I'm out shopping. Let me know if I can pick something up for you.":"Estoy de compras. Avísame si quieres que te traiga algo.","I'm out running a few errands. Is there anything I can do for you?":"Estoy haciendo unos mandados. ¿Hay algo que pueda hacer por ti?","Just checking in. Is there anything I can help you with?":"Solo quería saber cómo estás. ¿Hay algo en lo que pueda ayudarte?","Lists":"Listas","Groups":"Grupos","Quick Ask":"Pregunta rápida","My Requests":"Mis solicitudes","Heading somewhere?":"¿Vas a algún lugar?","See if anyone needs anything.":"Averigua si alguien necesita algo.","Where are you headed?":"¿Adónde vas?","Optional":"Opcional","Your message":"Tu mensaje","Personalize message":"Personalizar mensaje","Use suggested message":"Usar mensaje sugerido","Your own message":"Tu propio mensaje","Write your own message":"Escribe tu propio mensaje","Who are you asking?":"¿A quién le preguntas?","Find a person by @username":"Buscar por @usuario","Find a person":"Buscar a una persona","More people":"Más personas","Or choose one group":"O elige un grupo","More groups":"Más grupos","Send Quick Ask":"Enviar pregunta rápida","Received":"Recibidas","Sent":"Enviadas","More":"Más","Update now":"Actualizar ahora","Groceries":"Supermercado","Food & Drinks":"Comida y bebidas","Shopping":"Compras","Errands":"Mandados","Something Else":"Otra cosa","Getting groceries. What do you need?":"Voy al supermercado. ¿Qué necesitas?","Grabbing food. What can I get you?":"Voy por comida. ¿Qué te puedo traer?","Out shopping. Need me to grab anything?":"Estoy de compras. ¿Quieres que te traiga algo?","Out running errands. What do you need?":"Estoy haciendo mandados. ¿Qué necesitas?","Anything I can get for you?":"¿Hay algo que te pueda traer?","Grocery store":"Supermercado","Restaurant, coffee shop, etc.":"Restaurante, cafetería, etc.","Store or shopping center":"Tienda o centro comercial","Store or destination":"Tienda o destino","Choose up to 20 people.":"Elige hasta 20 personas.","Please try again.":"Inténtalo de nuevo.","Yes, please":"Sí, por favor","Yes, please!":"¡Sí, por favor!","I’m good":"No, gracias","I'm good":"No, gracias","Waiting for response":"Esperando respuesta","No response":"Sin respuesta","Completed":"Completada","Canceled":"Cancelada","Expired":"Vencida","Complete":"Completar","Cancel":"Cancelar","Request options":"Opciones de la solicitud","Cancel request":"Cancelar solicitud","Mark complete":"Marcar como completada","Open request":"Abrir solicitud","No requests yet.":"Aún no hay solicitudes.","Nothing sent yet.":"Aún no has enviado nada.","Active":"Activas","Earlier":"Anteriores","What would you like?":"¿Qué te gustaría?","Enter what you would like.":"Escribe qué te gustaría.","Response sent.":"Respuesta enviada.","Send response":"Enviar respuesta","Back":"Atrás","Close":"Cerrar","Notifications":"Notificaciones","Notification Settings":"Configuración de notificaciones","Notification preferences":"Preferencias de notificaciones","Refresh":"Actualizar","Mark all as read":"Marcar todo como leído","Load more":"Cargar más","Save preferences":"Guardar preferencias","Connection requests":"Solicitudes de conexión","Connection accepted":"Conexión aceptada","Group invitations":"Invitaciones a grupos","Group invitation accepted":"Invitación al grupo aceptada","Quick Ask requests":"Preguntas rápidas","Quick Ask responses":"Respuestas a preguntas rápidas","Quick Ask completed":"Pregunta rápida completada","Message previews (reserved for future use)":"Vista previa de mensajes (función futura)","Shopping list invitations":"Invitaciones a listas de compras","Shopping list invitation accepted":"Invitación a lista aceptada","New connection request":"Nueva solicitud de conexión","New activity":"Nueva actividad","Group invitation":"Invitación a grupo","Invitation accepted":"Invitación aceptada","Shopping list joined":"Lista de compras añadida","List invitation":"Invitación a lista","List invitation accepted":"Invitación a lista aceptada","Quick Ask response":"Respuesta a pregunta rápida","Open the app to see more.":"Abre la app para ver más.","Read":"Leída","Unread":"Sin leer","View":"Ver","Accept":"Aceptar","Decline":"Rechazar","Open list":"Abrir lista","Mark as read":"Marcar como leído","No notifications yet.":"Aún no hay notificaciones.","Preferences saved.":"Preferencias guardadas.","This request is no longer available.":"Esta solicitud ya no está disponible.","Close Quick Ask first and try again.":"Cierra Pregunta rápida e inténtalo de nuevo.","Decline this group invitation?":"¿Rechazar esta invitación al grupo?","Invitation accepted. Find your group in Groups.":"Invitación aceptada. Encuentra tu grupo en Grupos.","Invitation declined.":"Invitación rechazada.","Choose which account alerts reach your device. Some inbox notices remain available even when push is off. Lock-screen messages are always private.":"Elige qué avisos de tu cuenta llegan a tu dispositivo. Algunos avisos siguen disponibles en la bandeja aunque estén desactivadas las notificaciones push. Los mensajes de la pantalla de bloqueo siempre son privados.","My Profile":"Mi perfil","My People":"Mis contactos","People privacy":"Privacidad de contactos","Allow people to find me":"Permitir que me encuentren","Allow connection requests":"Permitir solicitudes de conexión","Save privacy settings":"Guardar privacidad","Exact username":"Nombre de usuario exacto","Search":"Buscar","Connected":"Conectados","Incoming":"Recibidas","Blocked":"Bloqueados","Members":"Miembros","Group name":"Nombre del grupo","New group name":"Nombre del nuevo grupo","Create":"Crear","Rename":"Cambiar nombre","Delete group":"Eliminar grupo","Leave group":"Salir del grupo","Save changes":"Guardar cambios","Refresh members":"Actualizar miembros","Load more people":"Cargar más personas","Members visible to you":"Miembros que puedes ver","Mute group push alerts":"Silenciar notificaciones del grupo","Mute phone alerts from this group. Inbox messages remain available.":"Silencia las notificaciones de este grupo en el teléfono. Los avisos siguen disponibles en la bandeja.","Add People":"Añadir contactos","Add people":"Añadir contactos","Our People":"Nuestros contactos","Group settings":"Configuración del grupo","Manage members":"Gestionar miembros","Search more connections":"Buscar más contactos","Choose a connection to invite.":"Elige un contacto para invitar.","Bring your people together.":"Reúne a tus contactos.","My Emblem":"Mi emblema","Symbols":"Símbolos","Finishes":"Acabados","Choose your symbol":"Elige tu símbolo","Choose your finish":"Elige tu acabado","Metals":"Metales","Save":"Guardar","Display name":"Nombre visible","Username":"Usuario","Password":"Contraseña","Sign in":"Iniciar sesión","Sign out":"Cerrar sesión","Create account":"Crear cuenta","Recover account":"Recuperar cuenta","Save your recovery key":"Guarda tu clave de recuperación","I have saved my key":"He guardado mi clave","Backup & Restore":"Copia de seguridad y restauración","Invite to list":"Invitar a la lista","Share link":"Compartir enlace","Find a connection by username":"Buscar contacto por usuario","Invite":"Invitar","Invited":"Invitado","Device notifications":"Notificaciones del dispositivo","Shopping-list alerts on this device (separate from account alerts).":"Alertas de listas de compras en este dispositivo (independientes de las de la cuenta).","Main navigation":"Navegación principal","Connect by exact username. Connections require acceptance.":"Conecta con el nombre de usuario exacto. La otra persona debe aceptar.","People can find you by your exact username.":"Pueden encontrarte por tu nombre de usuario exacto.","People who can find you can ask to connect.":"Quienes te encuentren pueden enviarte una solicitud.","Turning off discovery or requests does not remove existing connections or pending requests.":"Desactivar estas opciones no elimina contactos existentes ni solicitudes pendientes.","Blocking affects People, not existing shared shopping lists.":"Bloquear afecta a los contactos, no a las listas de compras compartidas existentes.","Family, Friends, Work…":"Familia, amigos, trabajo…","People categories":"Categorías de contactos","Emblem options":"Opciones del emblema","Symbol categories":"Categorías de símbolos","Close My People":"Cerrar Mis contactos","Could not verify notification preferences.":"No se pudieron verificar las preferencias de notificaciones.","Please try opening notification settings again.":"Intenta abrir de nuevo la configuración de notificaciones.","No matching connections.":"No hay contactos que coincidan.","Enter a valid @username.":"Escribe un @usuario válido.","Loading…":"Cargando…","List added.":"Lista añadida.","Type a username to narrow your search.":"Escribe un usuario para limitar la búsqueda.","Sign in to invite your connections, or share a link.":"Inicia sesión para invitar a tus contactos o comparte un enlace."};
+  const naSpanish={"I'm heading to the grocery store. Can I pick anything up for you?":"Voy al supermercado. ¿Quieres que te traiga algo?","I'm grabbing a bite. Would you like me to bring you something?":"Voy a comer algo. ¿Te gustaría que te trajera algo?","I'm out shopping. Let me know if I can pick something up for you.":"Estoy de compras. Avísame si quieres que te traiga algo.","I'm out running a few errands. Is there anything I can do for you?":"Estoy haciendo unos mandados. ¿Hay algo que pueda hacer por ti?","Just checking in. Is there anything I can help you with?":"Solo quería saber cómo estás. ¿Hay algo en lo que pueda ayudarte?","Lists":"Listas","Groups":"Grupos","Quick Ask":"Pregunta rápida","My Requests":"Mis solicitudes","Heading somewhere?":"¿Vas a algún lugar?","See if anyone needs anything.":"Averigua si alguien necesita algo.","Where are you headed?":"¿Adónde vas?","Optional":"Opcional","Your message":"Tu mensaje","Personalize message":"Personalizar mensaje","Use suggested message":"Usar mensaje sugerido","Your own message":"Tu propio mensaje","Write your own message":"Escribe tu propio mensaje","Who are you asking?":"¿A quién le preguntas?","Find a person by @username":"Buscar por @usuario","Find a person":"Buscar a una persona","More people":"Más personas","Or choose one group":"O elige un grupo","More groups":"Más grupos","Send Quick Ask":"Enviar pregunta rápida","Received":"Recibidas","Sent":"Enviadas","More":"Más","Update now":"Actualizar ahora","Groceries":"Supermercado","Food & Drinks":"Comida y bebidas","Shopping":"Compras","Errands":"Mandados","Something Else":"Otra cosa","Getting groceries. What do you need?":"Voy al supermercado. ¿Qué necesitas?","Grabbing food. What can I get you?":"Voy por comida. ¿Qué te puedo traer?","Out shopping. Need me to grab anything?":"Estoy de compras. ¿Quieres que te traiga algo?","Out running errands. What do you need?":"Estoy haciendo mandados. ¿Qué necesitas?","Anything I can get for you?":"¿Hay algo que te pueda traer?","Grocery store":"Supermercado","Restaurant, coffee shop, etc.":"Restaurante, cafetería, etc.","Store or shopping center":"Tienda o centro comercial","Store or destination":"Tienda o destino","Choose up to 20 people.":"Elige hasta 20 personas.","Please try again.":"Inténtalo de nuevo.","Yes, please":"Sí, por favor","Yes, please!":"¡Sí, por favor!","I’m good":"No, gracias","I'm good":"No, gracias","Waiting for response":"Esperando respuesta","No response":"Sin respuesta","Completed":"Completada","Canceled":"Cancelada","Expired":"Vencida","Complete":"Completar","Cancel":"Cancelar","Request options":"Opciones de la solicitud","Cancel request":"Cancelar solicitud","Mark complete":"Finalizar oferta","Open request":"Abrir solicitud","No requests yet.":"Aún no hay solicitudes.","Nothing sent yet.":"Aún no has enviado nada.","Active":"Activas","Earlier":"Anteriores","What would you like?":"¿Qué te gustaría?","Enter what you would like.":"Escribe qué te gustaría.","Response sent.":"Respuesta enviada.","Send response":"Enviar respuesta","Back":"Atrás","Close":"Cerrar","Notifications":"Notificaciones","Notification Settings":"Configuración de notificaciones","Notification preferences":"Preferencias de notificaciones","Refresh":"Actualizar","Mark all as read":"Marcar todo como leído","Load more":"Cargar más","Save preferences":"Guardar preferencias","Connection requests":"Solicitudes de conexión","Connection accepted":"Conexión aceptada","Group invitations":"Invitaciones a grupos","Group invitation accepted":"Invitación al grupo aceptada","Quick Ask requests":"Preguntas rápidas","Quick Ask responses":"Respuestas a preguntas rápidas","Quick Ask completed":"Pregunta rápida completada","Message previews (reserved for future use)":"Vista previa de mensajes (función futura)","Shopping list invitations":"Invitaciones a listas de compras","Shopping list invitation accepted":"Invitación a lista aceptada","New connection request":"Nueva solicitud de conexión","New activity":"Nueva actividad","Group invitation":"Invitación a grupo","Invitation accepted":"Invitación aceptada","Shopping list joined":"Lista de compras añadida","List invitation":"Invitación a lista","List invitation accepted":"Invitación a lista aceptada","Quick Ask response":"Respuesta a pregunta rápida","Open the app to see more.":"Abre la app para ver más.","Read":"Leída","Unread":"Sin leer","View":"Ver","Accept":"Aceptar","Decline":"Rechazar","Open list":"Abrir lista","Mark as read":"Marcar como leído","No notifications yet.":"Aún no hay notificaciones.","Preferences saved.":"Preferencias guardadas.","This request is no longer available.":"Esta solicitud ya no está disponible.","Close Quick Ask first and try again.":"Cierra Pregunta rápida e inténtalo de nuevo.","Decline this group invitation?":"¿Rechazar esta invitación al grupo?","Invitation accepted. Find your group in Groups.":"Invitación aceptada. Encuentra tu grupo en Grupos.","Invitation declined.":"Invitación rechazada.","Choose which account alerts reach your device. Some inbox notices remain available even when push is off. Lock-screen messages are always private.":"Elige qué avisos de tu cuenta llegan a tu dispositivo. Algunos avisos siguen disponibles en la bandeja aunque estén desactivadas las notificaciones push. Los mensajes de la pantalla de bloqueo siempre son privados.","My Profile":"Mi perfil","My People":"Mis contactos","People privacy":"Privacidad de contactos","Allow people to find me":"Permitir que me encuentren","Allow connection requests":"Permitir solicitudes de conexión","Save privacy settings":"Guardar privacidad","Exact username":"Nombre de usuario exacto","Search":"Buscar","Connected":"Conectados","Incoming":"Recibidas","Blocked":"Bloqueados","Members":"Miembros","Group name":"Nombre del grupo","New group name":"Nombre del nuevo grupo","Create":"Crear","Rename":"Cambiar nombre","Delete group":"Eliminar grupo","Leave group":"Salir del grupo","Save changes":"Guardar cambios","Refresh members":"Actualizar miembros","Load more people":"Cargar más personas","Members visible to you":"Miembros que puedes ver","Mute group push alerts":"Silenciar notificaciones del grupo","Mute phone alerts from this group. Inbox messages remain available.":"Silencia las notificaciones de este grupo en el teléfono. Los avisos siguen disponibles en la bandeja.","Add People":"Añadir contactos","Add people":"Añadir contactos","Our People":"Nuestros contactos","Group settings":"Configuración del grupo","Manage members":"Gestionar miembros","Search more connections":"Buscar más contactos","Choose a connection to invite.":"Elige un contacto para invitar.","Bring your people together.":"Reúne a tus contactos.","My Emblem":"Mi emblema","Symbols":"Símbolos","Finishes":"Acabados","Choose your symbol":"Elige tu símbolo","Choose your finish":"Elige tu acabado","Metals":"Metales","Save":"Guardar","Display name":"Nombre visible","Username":"Usuario","Password":"Contraseña","Sign in":"Iniciar sesión","Sign out":"Cerrar sesión","Create account":"Crear cuenta","Recover account":"Recuperar cuenta","Save your recovery key":"Guarda tu clave de recuperación","I have saved my key":"He guardado mi clave","Backup & Restore":"Copia de seguridad y restauración","Invite to list":"Invitar a la lista","Share link":"Compartir enlace","Find a connection by username":"Buscar contacto por usuario","Invite":"Invitar","Invited":"Invitado","Device notifications":"Notificaciones del dispositivo","Shopping-list alerts on this device (separate from account alerts).":"Alertas de listas de compras en este dispositivo (independientes de las de la cuenta).","Main navigation":"Navegación principal","Connect by exact username. Connections require acceptance.":"Conecta con el nombre de usuario exacto. La otra persona debe aceptar.","People can find you by your exact username.":"Pueden encontrarte por tu nombre de usuario exacto.","People who can find you can ask to connect.":"Quienes te encuentren pueden enviarte una solicitud.","Turning off discovery or requests does not remove existing connections or pending requests.":"Desactivar estas opciones no elimina contactos existentes ni solicitudes pendientes.","Blocking affects People, not existing shared shopping lists.":"Bloquear afecta a los contactos, no a las listas de compras compartidas existentes.","Family, Friends, Work…":"Familia, amigos, trabajo…","People categories":"Categorías de contactos","Emblem options":"Opciones del emblema","Symbol categories":"Categorías de símbolos","Close My People":"Cerrar Mis contactos","Could not verify notification preferences.":"No se pudieron verificar las preferencias de notificaciones.","Please try opening notification settings again.":"Intenta abrir de nuevo la configuración de notificaciones.","No matching connections.":"No hay contactos que coincidan.","Enter a valid @username.":"Escribe un @usuario válido.","Loading…":"Cargando…","List added.":"Lista añadida.","Type a username to narrow your search.":"Escribe un usuario para limitar la búsqueda.","Sign in to invite your connections, or share a link.":"Inicia sesión para invitar a tus contactos o comparte un enlace."};
   Object.assign(naSpanish,{"Life is better together.":"La vida es mejor juntos.","New Group":"Nuevo grupo","Member":"Miembro","Muted":"Silenciado"});
   Object.assign(naSpanish,{'Let people find me by my exact @username and send connection requests.':'Permite que te encuentren por tu @usuario exacto y envíen solicitudes de conexión.','You choose whether to accept. You can change this anytime in privacy settings.':'Tú decides si aceptas. Puedes cambiar esto en cualquier momento en la configuración de privacidad.','Choose your @username':'Elige tu @usuario','Back to sign in':'Volver a iniciar sesión',"You're in!":'¡Ya estás dentro!','Make it yours, or keep it simple.':'Personalízalo o déjalo sencillo.','Choose my emblem':'Elegir mi emblema','Continue to WutNeed?':'Continuar a WutNeed?'});
-  Object.assign(naSpanish,{'Create your first group and bring your people together.':'Crea tu primer grupo y reúne a tus personas.','No invitations on this page.':'No hay invitaciones en esta página.'});
+  Object.assign(naSpanish,{'Create your first group and bring your people together.':'Crea un grupo con tus contactos.','No invitations on this page.':'No hay invitaciones en esta página.'});
+  Object.assign(naSpanish,{
+    'Smart Budget':'Presupuesto inteligente','Refresh people':'Actualizar contactos','Refresh groups':'Actualizar grupos',
+    'Close Groups':'Cerrar grupos','Close My People':'Cerrar mis contactos','Connection options':'Opciones de contacto',
+    'Search by username':'Buscar por nombre de usuario','Invite to WutNeed?':'Invitar a WutNeed?',
+    'Response sent.':'Respuesta enviada.','Close Quick Ask first and try again.':'Cierra Pide algo y vuelve a intentarlo.',
+    'I can help!':'¡Yo me encargo!','I got you':'Yo me encargo','Action not verified. Check history before retrying.':'No se pudo confirmar la acción. Revisa el historial antes de volver a intentarlo.'
+  });
+  Object.assign(naSpanish,{'Bill status':'Estado de las facturas','Bill totals':'Totales de las facturas','List tools':'Herramientas de la lista','Main navigation':'Navegación principal','Find a person':'Buscar a una persona'});
   const naT=copy=>language==='es'?(naSpanish[copy]||copy):copy;
-  function naTranslateStatic(){document.querySelectorAll('[data-na-static]').forEach(el=>el.textContent=naT(el.dataset.naStatic));for(const attr of ['placeholder','aria-label'])document.querySelectorAll('[data-na-'+attr+']').forEach(el=>el.setAttribute(attr,naT(el.getAttribute('data-na-'+attr))));}
+  function naTranslateStatic(){
+    for(const el of document.querySelectorAll('[data-wn-icon-title]'))el.title=naT(el.dataset.wnIconTitle);
+    document.querySelectorAll('[data-na-static]').forEach(el=>el.textContent=naT(el.dataset.naStatic));for(const attr of ['placeholder','aria-label'])document.querySelectorAll('[data-na-'+attr+']').forEach(el=>el.setAttribute(attr,naT(el.getAttribute('data-na-'+attr))));}
 
   const profileButton =
     document.getElementById('openIdentityProfile');
@@ -11566,7 +11656,8 @@ document.getElementById('saveMyEmblem')
     return span;
   }
   function polishIconButton(button,icon,label) {
-    button.replaceChildren(polishIcon(icon)); button.classList.add('na-icon-button'); button.setAttribute('aria-label',label); button.title=label;
+    button.replaceChildren(polishIcon(icon)); button.classList.add('na-icon-button'); button.dataset.naAriaLabel=label;
+    button.dataset.wnIconTitle=label;button.setAttribute('aria-label',naT(label)); button.title=naT(label);
   }
   function polishConnectedCard(card,actions) {
     card.classList.add('na-connected-card');
@@ -11769,10 +11860,12 @@ document.getElementById('saveMyEmblem')
     const envelope=noteEl('notificationEnvelope');
     noteEl('notificationCount').textContent=value>99?'99+':String(value);
     noteEl('notificationCount').classList.toggle('hide',value===0);
-    noteBell.setAttribute('aria-label', value ? `Notifications, ${value} unread` : 'Notifications');
-    noteEl('notificationSummary').textContent=value ? `${value} unread` : 'No unread notifications.';
+    const unread=wnLang(value+' unread',value+' sin leer');
+    noteBell.setAttribute('aria-label',wnLang('Notifications','Notificaciones')+(value?', '+unread:''));
+    noteEl('notificationSummary').textContent=value?unread:wnLang('No unread notifications.','No hay notificaciones sin leer.');
     if(wnNewUnread)wnMotion(envelope,[{transform:'rotate(0deg)'},{transform:'rotate(10deg)',offset:.25},{transform:'rotate(-8deg)',offset:.65},{transform:'rotate(0deg)'}],360);
   }
+  new MutationObserver(()=>noteBadge(noteUnread)).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   function noteControls() {
     noteDialog.querySelectorAll('button').forEach(b=>{ if(b.id!=='closeNotifications') b.disabled=noteBusy; });
     noteEl('readAllNotifications').hidden=!noteUnread;
@@ -12534,7 +12627,10 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
   const naPushPanel=circleEl('pushPanel');const naPushHome=document.createComment('Original shopping alert position');naPushPanel.before(naPushHome);
   notePrefs.before(naPushPanel);naPushPanel.querySelector('strong').textContent=language==='es'?'Avisos de listas de compras':'Shopping list alerts';
   naPushPanel.querySelector('p').textContent=language==='es'?'Las compras y la última llamada tienen avisos independientes de los mensajes.':'Shopping trips and Last Call use a separate alert setting.';
-  const wn95ActivityLabel=document.createElement('label'),wn95ActivityToggle=document.createElement('input');wn95ActivityToggle.type='checkbox';wn95ActivityToggle.checked=localStorage.getItem('wn95-list-activity')!=='off';wn95ActivityLabel.append(wn95ActivityToggle,document.createTextNode(' Shared list activity summaries'));naPushPanel.append(wn95ActivityLabel);wn95ActivityToggle.onchange=async()=>{localStorage.setItem('wn95-list-activity',wn95ActivityToggle.checked?'on':'off');try{for(const l of state.links)await subscribeList(l);}catch{toast('Could not save list notification preferences. Try again.');}};
+  const wn95ActivityLabel=document.createElement('label'),wn95ActivityToggle=document.createElement('input');wn95ActivityToggle.type='checkbox';wn95ActivityToggle.checked=localStorage.getItem('wn95-list-activity')!=='off';const activityText=document.createTextNode('');
+  function activityLanguage(){activityText.data=wnLang(' Shared list alerts after 30 minutes of inactivity',' Avisos de listas compartidas tras 30 minutos de inactividad')}
+  activityLanguage();new MutationObserver(activityLanguage).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  wn95ActivityLabel.append(wn95ActivityToggle,activityText);naPushPanel.append(wn95ActivityLabel);wn95ActivityToggle.onchange=async()=>{localStorage.setItem('wn95-list-activity',wn95ActivityToggle.checked?'on':'off');try{for(const l of state.links)await subscribeList(l);}catch{toast(wnLang('Could not save list notification preferences. Try again.','No se pudieron guardar los avisos. Inténtalo de nuevo.'));}};
   noteDialog.dataset.naView='inbox';
 
   // Account phone push controls (separate from existing list alerts).
@@ -12847,7 +12943,13 @@ qaEl('qaNew').hidden=!['home','compose'].includes(view);qaEl('qaLanding').hidden
     offerFilter.setAttribute('aria-pressed',String(flag));
     offerFilter.textContent=(flag?'✓ ':'')+wnLang('Unanswered only','Solo sin respuesta');
   }
-  function qaSwitch(direction,waiting=false){if(qaBusy)return;setOfferFilter(waiting);qaDirection=direction;qaOffset=0;qaPaged=false;qaStatus('');qaDetailId=null;qaEl('qaDetail').replaceChildren();if(direction==='new'){qaResetDraft();qaShow('home');return;}qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaEl('qaMoreHistory').hidden=true;qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===direction));qaRun(e=>qaLoadHistory(e,0));}
+  function qaSwitch(direction,waiting=false){if(qaBusy)return;setOfferFilter(waiting);qaDirection=direction;qaOffset=0;qaPaged=false;qaStatus('');qaDetailId=null;qaEl('qaDetail').replaceChildren();if(direction==='new'){qaResetDraft();qaShow('home');return;}qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaEl('qaMoreHistory').hidden=true;qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===direction));qaRun(async e=>{
+    const host=qaEl('qaHistoryItems');
+    host.setAttribute('aria-busy','true');
+    qaStatus(wnLang('Loading offers…','Cargando ofertas…'));
+    try{await qaLoadHistory(e,0);if(qaCurrent(e))qaStatus('')}
+    finally{if(qaCurrent(e))host.removeAttribute('aria-busy')}
+  });}
   function qaLabel(key){return naT(qaCats.find(c=>c[0]===key)?.[1]||'Quick Ask');}
   function qaTime(item){const d=new Date(item.createdAt);return Number.isNaN(d.valueOf())?'':d.toLocaleString(language==='es'?'es':'en',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
   function qaResponse(item){if(item.category==='other'&&String(item.message).startsWith('[Quick Request] '))return item.response==='yes'?'Accepted':item.response==='no'?'Declined':item.status==='open'?'Waiting for response':'No response';return item.response==='yes'?naT('Yes, please'):item.response==='no'?naT("I'm good"):item.status==='open'?naT('Waiting for response'):naT('No response');}
@@ -12912,7 +13014,17 @@ icon.setAttribute('aria-hidden','true');
   }
   localizeOfferTabs();
   new MutationObserver(localizeOfferTabs).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  qaEl('qaActivity').onclick=()=>qaSwitch('received');qaEl('qaBack').onclick=()=>{if(qaBusy)return;if(qaView==='detail'){qaDetailId=null;qaEl('qaDetail').replaceChildren();qaShow('history');qaRun(e=>qaLoadHistory(e,0));}else qaSwitch('new');};
+  qaEl('qaActivity').onclick=()=>qaSwitch('received');qaEl('qaBack').onclick=()=>{
+    if(qaBusy&&qaEl('qaHistoryItems').getAttribute('aria-busy')==='true'){
+      qaEpoch++;qaBusy=false;qaEl('qaHistoryItems').removeAttribute('aria-busy');qaControls();qaSwitch('new');return;
+    }
+    if(qaBusy)return;if(qaView==='detail'){qaDetailId=null;qaEl('qaDetail').replaceChildren();qaShow('history');qaRun(async e=>{
+    const host=qaEl('qaHistoryItems');
+    host.setAttribute('aria-busy','true');
+    qaStatus(wnLang('Loading offers…','Cargando ofertas…'));
+    try{await qaLoadHistory(e,0);if(qaCurrent(e))qaStatus('')}
+    finally{if(qaCurrent(e))host.removeAttribute('aria-busy')}
+  });}else qaSwitch('new');};
   qaEl('qaSend').onclick=()=>qaRun(async e=>{const recipientName=qaSelected.size===1&&!qaGroups.size?qaEl('qaPeople').querySelector('[aria-pressed=true]')?.dataset.username:null,wnSentPlace=qaEl('qaDestination').value,wnSentCategory=qaCategory,wnSentOwner=qaOwner;
     const key=offerDraftKey(),draft=offerDrafts.get(key);
     if(draft&&Date.now()-draft.at>=draftLife){expireDrafts();return}
@@ -12926,7 +13038,7 @@ icon.setAttribute('aria-hidden','true');
     wnQARemember(wnSentOwner,wnSentCategory,wnSentPlace);qaResetDraft();setOfferFilter(false);qaDirection='sent';qaRows=[];qaEl('qaHistoryItems').replaceChildren();qaShow('history');for(const b of qaEl('qaTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab==='sent'));qaStatus(recipientName?wnLang('Sent to @','Enviada a @')+recipientName:language==='es'?'Enviada a '+result.recipientCount+(result.recipientCount===1?' persona.':' personas.'):'Sent to '+result.recipientCount+(result.recipientCount===1?' person.':' people.'));if(result.batchCount>1)qaStatus(qaEl('qaStatus').textContent+(language==='es'?' Los envíos se gestionan por separado.':' Manage each recipient batch separately in My Offers.'));wnMotion(qaEl('qaStatus'),[{opacity:.75,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],220);
     try{await qaLoadHistory(e,0)}catch{if(qaCurrent(e))qaStatus(wnLang('Sent. Reopen My Offers to refresh.','Enviada. Vuelve a abrir Mis ofertas para actualizar.'))}
   });
-  qaEl('qaClose').onclick=()=>qaDialog.close();qaDialog.addEventListener('cancel',e=>e.preventDefault());qaDialog.addEventListener('close',()=>{qaEl('qaSend').removeAttribute('aria-busy');qaEl('qaSend').textContent=naT('Send Offer');qaEpoch++;qaBusy=false;qaOwner=null;qaCircleContext=null;qaCountFlight=null;qaDisplayCount(0);clearInterval(qaTimer);qaTimer=null;qaRows=[];qaDetailId=null;qaResetDraft();qaEl('qaDetail').replaceChildren();qaEl('qaHistoryItems').replaceChildren();qaStatus('');});
+  qaEl('qaClose').onclick=()=>qaDialog.close();qaDialog.addEventListener('cancel',e=>e.preventDefault());qaDialog.addEventListener('close',()=>{qaEl('qaHistoryItems').removeAttribute('aria-busy');qaEl('qaSend').removeAttribute('aria-busy');qaEl('qaSend').textContent=naT('Send Offer');qaEpoch++;qaBusy=false;qaOwner=null;qaCircleContext=null;qaCountFlight=null;qaDisplayCount(0);clearInterval(qaTimer);qaTimer=null;qaRows=[];qaDetailId=null;qaResetDraft();qaEl('qaDetail').replaceChildren();qaEl('qaHistoryItems').replaceChildren();qaStatus('');});
   function qaAccountChanged(){qaNav.disabled=!activeIdentity;if(qaDialog.open&&qaOwner!==activeIdentity?.id){qaEpoch++;qaDialog.close();}}
   function qaOpen(context=null){if(!activeIdentity||qaDialog.open)return;qaCircleContext=context;qaEpoch++;qaOwner=activeIdentity.id;qaBusy=false;qaResetDraft();wnCloseSocial();qaDialog.show();qaSwitch('new');window.scrollTo(0,0);qaEl('qaTitle').focus({preventScroll:true});clearInterval(qaTimer);qaTimer=setInterval(async()=>{if(document.hidden)return;if(qaView==='home'){qaUpdateCount();return;}if(qaBusy||qaView!=='history'||qaPaged||qaEl('qaHistoryItems').querySelector('.qa-menu[open]'))return;const e=qaEpoch;qaBusy=true;try{await qaLoadHistory(e,0);}catch(err){/* manual update remains available */}finally{if(qaCurrent(e)){qaBusy=false;qaControls();}}},12000);}
   qaNav.addEventListener('click',()=>qaOpen());
@@ -13801,7 +13913,7 @@ profileDialog.addEventListener('close', () => {
   const wnCircleCaption=wnPicker.querySelector('.qa-caption');
   const wnRecipientGroups=document.createElement('div');wnRecipientGroups.id='wnQARecipientGroups';
   const wnPeopleGroup=document.createElement('div');wnPeopleGroup.className='wn-qa-group';
-  wnPeopleGroup.append(wnLocalized('h4','My People','Mi gente'),wnPeople,wnMorePeople);
+  wnPeopleGroup.append(wnLocalized('h4','My People','Mis contactos'),wnPeople,wnMorePeople);
   // Preserve the old input as an inert compatibility hook for language/reset/filter code.
   wnSearch.value='';wnSearch.hidden=true;wnSearch.disabled=true;wnSearch.tabIndex=-1;wnSearch.setAttribute('aria-hidden','true');wnPicker.append(wnSearch);
   const wnCircleGroup=document.createElement('div');wnCircleGroup.className='wn-qa-group';
@@ -13823,7 +13935,7 @@ profileDialog.addEventListener('close', () => {
       for(const row of rows){
         const id=row.dataset.open;let star=row.querySelector('.wn-fav');
         if(!star){star=document.createElement('button');star.type='button';star.className='wn-fav';const remove=row.querySelector('.wn-list-more');row.insertBefore(star,remove||null);}
-        star.setAttribute('aria-pressed',String(selected.has(id)));star.setAttribute('aria-label',(selected.has(id)?'Remove favorite: ':'Mark as favorite: ')+(row.querySelector('strong')?.textContent||'List'));star.title=star.getAttribute('aria-label');
+        star.setAttribute('aria-pressed',String(selected.has(id)));star.setAttribute('aria-label',(selected.has(id)?wnLang('Remove favorite: ','Quitar de favoritos: '):wnLang('Mark as favorite: ','Marcar como favorita: '))+(row.querySelector('strong')?.textContent||'List'));star.title=star.getAttribute('aria-label');
       }
       const listUpdated=row=>{
         const value=lists[row.dataset.open]?.updatedAt;
@@ -13841,6 +13953,7 @@ profileDialog.addEventListener('close', () => {
         }
         return Number(a.dataset.wnOrder)-Number(b.dataset.wnOrder);
       });
+      const previousFocus=wnLists.contains(document.activeElement)?document.activeElement:null;
       let regularColor=0;
       for(const row of rows){
         const bills=lists[row.dataset.open]?.template==='bills';
@@ -13848,6 +13961,7 @@ profileDialog.addEventListener('close', () => {
         row.style.setProperty('--wn-list-hue',String(bills?37:[269,191][regularColor++%2]));
         wnLists.append(row);
       }
+      if(previousFocus&&previousFocus.isConnected&&document.activeElement===document.body)previousFocus.focus({preventScroll:true});
       const count=rows.filter(row=>selected.has(row.dataset.open)).length;wnListCount.textContent=language==='es'?`${rows.length} ${rows.length===1?'lista':'listas'} · ${count} ${count===1?'favorito':'favoritos'}`:`${rows.length} ${rows.length===1?'list':'lists'} · ${count} ${count===1?'favorite':'favorites'}`;
     }finally{wnFaveObserver.observe(wnLists,{childList:true});}
   }
@@ -14030,7 +14144,7 @@ profileDialog.addEventListener('close', () => {
 
   // Reuse the original authenticated action; no second People button or account handler.
   const wnProfilePeopleLabel=()=>{naPeopleLabel.textContent=document.documentElement.lang==='es'?naSpanish['My People']:'My People';};
-  if(!naSpanish['My People'])naSpanish['My People']='Mi gente';
+  if(!naSpanish['My People'])naSpanish['My People']='Mis contactos';
   naPeopleLabel.dataset.naStatic='My People';wnProfilePeopleLabel();
   new MutationObserver(wnProfilePeopleLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   const wnProfilePeopleArtwork=wnDirectImage(wnDirectById.get('art-0-3').src);wnProfilePeopleArtwork.className='wn-profile-people-art';
@@ -14362,7 +14476,7 @@ profileDialog.addEventListener('close', () => {
       let m=original.match(/^open list\s+(.+)$/i);if(m){noOtherView();const name=norm(m[1]);if(current)throw Error('Return to My Lists first.');const row=unique([...id('lists').querySelectorAll('[data-open]')],x=>visible(x)&&norm(x.querySelector('strong')?.textContent)===name);navigate(row);return;}
       if(['read my list','read list'].includes(v)){const l=listRequired();const needed=l.items.filter(x=>!x.done);tell(l.name+'. '+needed.length+' needed. '+needed.slice(0,30).map(x=>[x.name,x.qty].filter(Boolean).join(', ')).join('. ')+(needed.length>30?'. Open the list for more items.':''),{read:true});return;}
       if(['read budget','how much have we spent'].includes(v)){const l=listRequired(),budget=budgetForList();if(!budget.enabled){tell('Smart Budget is off for this list.');return;}let total=0,cart=0,missing=0;for(const item of wnBudgetItems(l)){const p=resolvedItemPrice(item).cents;if(!Number.isInteger(p)||p<0){missing++;continue;}total+=p;if(item.done)cart+=p;}tell('Estimated total '+budgetMoney(total)+'. In cart '+budgetMoney(cart)+'. '+(budget.limit==null?'No budget limit set.':'Projected balance '+budgetMoney(budget.limit-total)+'.')+' '+missing+' items without prices.',{read:true});return;}
-      if(['who is shopping','shopping status'].includes(v)){const rows=state.links.map(x=>lists[x.id]).filter(x=>x?.shopping);tell(rows.length?rows.map(x=>x.shopping.by+' is shopping for '+x.name).join('. '):'No active shopping trips in your loaded lists.',{read:true});return;}
+      if(['who is shopping','shopping status'].includes(v)){const rows=state.links.map(x=>lists[x.id]).filter(x=>wnLive(x?.shopping));tell(rows.length?rows.map(x=>x.shopping.by+' is shopping for '+x.name).join('. '):'No active shopping trips in your loaded lists.',{read:true});return;}
       if(['read received requests','read my requests','read my messages','read sent requests','read notifications'].includes(v)){const f=()=>v==='read notifications'?readNotes():readRequests(v==='read sent requests'?'sent':'received');if(prefs.privateRead){prepare('Read private content aloud?',async()=>{await f();return last;},()=>true);}else await f();return;}
       m=original.match(/^reply to\s+(@?\S+)\s+with\s+(.+)$/i);if(m){await reply(m[1],m[2]);return;}
       m=original.match(/^decline request from\s+(@?\S+)$/i);if(m){await reply(m[1],'',true);return;}
@@ -14381,7 +14495,7 @@ profileDialog.addEventListener('close', () => {
     for(const [label,command] of shortcuts){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>void run(command));id('wnUShortcuts').append(b);}
     for(const [k,label] of [['spoken','Spoken confirmations'],['patient','Longer voice session (5 minutes)'],['privateRead','Ask before reading private messages aloud'],['large','Larger voice controls'],['contrast','High contrast in Universal'],['motion','Reduce animations'],['shortcut','Hands-free mode']]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.wnPref=k;c.checked=prefs[k];c.addEventListener('change',()=>{if(k==='shortcut'){setHands(c.checked);return;}prefs[k]=c.checked;savePrefs();if(k==='spoken'&&!c.checked)stopSpeech();});l.append(c,document.createTextNode(label));id('wnUOptions').append(l);}
     id('wnUSpeed').value=String(prefs.speed);id('wnUSpeed').onchange=e=>{prefs.speed=Number(e.target.value);savePrefs();};
-    function label(){const labels={wnUTitle:tr('Accessibility','Accesibilidad'),wnUIntro:tr('Use your voice, type a request or choose a quick action. Voice may be processed by your browser provider.','Comandos básicos en español; funciones avanzadas en inglés. El proveedor del navegador puede procesar tu voz.'),wnULabel:tr('Type or dictate a command','Escribe o dicta un comando'),wnURun:tr('Run','Ir'),wnUListen:tr('Start voice assistant','Iniciar asistente de voz'),wnUQuestion:tr('WutNeed? Voice Assistant','Asistente de voz de WutNeed?'),wnUOnce:tr('Listen once','Escuchar una vez'),wnUExample:es()?'Prueba “Abrir listas”.':SR?'Try “Read my list” or “Who is shopping?”':'Use your device’s voice control or keyboard dictation.',wnUStop:'Stop listening',wnUHelp:'What can I say?',wnURepeat:'Repeat last response',wnUConfirm:'Confirm action',wnUCancel:'Cancel action',wnUSettings:'Your preferences',wnUSpeedLabel:'Speaking speed',wnUPrivacy:'The optional voice assistant listens one turn at a time for up to two minutes (five with the longer session setting) after you start it. It can continue after Open lists or Go home. It stops when you close the panel, open another view, leave the app, stay silent or an error occurs. Browser speech recognition may send audio to its provider. WutNeed does not store audio through this feature. Spoken content may be heard by others.',wnUClose:tr('Close','Cerrar')};for(const [k,v] of Object.entries(labels))id(k).textContent=v;controls();}
+    function label(){id('wnUCommand').placeholder=tr('e.g. Add milk','Ej.: Abrir listas');const labels={wnUTitle:tr('Accessibility','Accesibilidad'),wnUIntro:tr('Use your voice, type a request or choose a quick action. Voice may be processed by your browser provider.','Comandos básicos en español; funciones avanzadas en inglés. El proveedor del navegador puede procesar tu voz.'),wnULabel:tr('Type or dictate a command','Escribe o dicta un comando'),wnURun:tr('Run','Ir'),wnUListen:tr('Start voice assistant','Iniciar asistente de voz'),wnUQuestion:tr('WutNeed? Voice Assistant','Asistente de voz de WutNeed?'),wnUOnce:tr('Listen once','Escuchar una vez'),wnUExample:es()?'Prueba “Abrir listas”.':SR?'Try “Read my list” or “Who is shopping?”':'Use your device’s voice control or keyboard dictation.',wnUStop:'Stop listening',wnUHelp:'What can I say?',wnURepeat:'Repeat last response',wnUConfirm:'Confirm action',wnUCancel:'Cancel action',wnUSettings:'Your preferences',wnUSpeedLabel:'Speaking speed',wnUPrivacy:'The optional voice assistant listens one turn at a time for up to two minutes (five with the longer session setting) after you start it. It can continue after Open lists or Go home. It stops when you close the panel, open another view, leave the app, stay silent or an error occurs. Browser speech recognition may send audio to its provider. WutNeed does not store audio through this feature. Spoken content may be heard by others.',wnUClose:tr('Close','Cerrar')};for(const [k,v] of Object.entries(labels))id(k).textContent=v;controls();}
     function open(b){if(panel.open)return;origin=b;clearPending();labelSizes();label();panel.showModal();id('wnUActions').open=false;id('wnUPreferences').open=false;id('wnUTitle').focus();panel.scrollTop=0;last='';id('wnUStatus').textContent=tr('Ready when you are.','Todo listo.');id('wnURepeat').hidden=true;voiceState('');}
     function entry(parent,profile=false){if(!parent)return;const cls=profile?'wn-u-profile-entry':'wn-u-optional-entry';let b=parent.querySelector(':scope > .'+cls);if(!b){b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-haspopup','dialog');b.innerHTML=profile?`<span class="wn-u-row-icon">${emblem}</span><span class="wn-u-entry-copy"><strong data-na-static="Accessibility">Accessibility</strong></span><span aria-hidden="true" class="wn-u-chevron">›</span>`:emblem;b.setAttribute('aria-label',profile?naT('Accessibility'):naT('Voice Assistant'));b.addEventListener('click',()=>{if(profile){id('identityProfileDialog').close();open(id('openIdentityProfile'));}else open(b);});if(profile){parent.insertBefore(b,id('naNotificationSettingsRow'));}else parent.append(b);}if(!profile){b.hidden=!prefs.shortcut;if(b.getAttribute('aria-label')!==naT('Voice Assistant'))b.setAttribute('aria-label',naT('Voice Assistant'));}}
     Object.assign(naSpanish,{'Accessibility':'Accesibilidad','Voice Assistant':'Asistente de voz','My Profile':'Mi perfil','Quick Offers':'Ofertas rápidas'});
@@ -14406,6 +14520,7 @@ profileDialog.addEventListener('close', () => {
       qrDirection=b.dataset.flow;qrShow('history');
       void qrRun(g=>qrHistory(qrDirection,g));
     };
+    id('wnQRStatus').setAttribute('role','status');id('qaStatus').setAttribute('role','status');
     const qrStatus=t=>id('wnQRStatus').textContent=naT(t||'');
     function qrGuard(epoch,owner){if(!qr.open||epoch!==qrEpoch||owner!==activeIdentity?.id)throw Error('Request view or account changed.');}
     async function fetchPages(path,data,guard){let offset=0,all=[],seen=new Set();for(let i=0;i<20;i++){if(seen.has(offset))throw Error('Repeated page.');seen.add(offset);const r=await identityRequest(path,{...data,offset});guard();if(!Array.isArray(r.items))throw Error('Unexpected response.');all.push(...r.items);if(r.nextOffset==null)return all;offset=r.nextOffset;}throw Error('Too many results. Use the existing Quick Ask history.');}
@@ -14424,7 +14539,11 @@ profileDialog.addEventListener('close', () => {
     async function qrRun(fn,loadingRecipients=false){if(qrWorking||!qr.open)return;const epoch=qrEpoch,owner=qrOwner,guard=()=>qrGuard(epoch,owner);qrWorking=true;if(loadingRecipients)qr.dataset.loadingRecipients="true";qrControls();try{guard();await fn(guard);}catch(e){if(qr.open&&epoch===qrEpoch&&owner===activeIdentity?.id)qrStatus(e.message||'Action not verified. Check history before retrying.');}finally{if(epoch===qrEpoch){delete qr.dataset.loadingRecipients;qrWorking=false;qrControls();}}}
     function makeButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=naT(label);b.onclick=fn;return b;}
     function line(tag,t){const e=document.createElement(tag);e.textContent=t;return e;}
-    function qrShow(view){qrView=view;askLinks.hidden=view!=='compose';
+    function qrShow(view){qrView=view;
+      id('wnQRBack').setAttribute('aria-label',wnLang('Back','Volver'));
+      id('wnQRClose').setAttribute('aria-label',wnLang('Close','Cerrar'));
+      id('wnQRText').setAttribute('aria-label',wnLang('What do you need?','¿Qué necesitas?'));
+      askLinks.hidden=view!=='compose';
       function localizeAskTabs(){for(const b of askLinks.querySelectorAll('button')){
         const incoming=b.dataset.flow==='received',text=b.querySelector('span:last-child');
         text.removeAttribute('data-na-static');
@@ -14475,11 +14594,11 @@ profileDialog.addEventListener('close', () => {
         });
         if(x.responseText){
           const note=line('div','');note.className='askQuote';
-          note.append(line('small',incoming?wnLang('Your reply','Tu respuesta'):wnLang('Reply from '+who,'Respuesta de '+who)),wnTr.node(line('span',''),x.responseText));
+          note.append(line('small',incoming?wnLang('Your reply','Tu respuesta'):wnLang('Reply from '+who,'Respuesta de '+who)),wnTr.node(line('span',''),naT(x.responseText)));
           summary.append(note);
         }
         if(Number.isFinite(Date.parse(x.createdAt)))details.append(line('small',wnLang('Sent ','Enviada ')+new Date(x.createdAt).toLocaleString(es()?'es':'en',{dateStyle:'medium',timeStyle:'short'})));
-        if(direction==='received'&&x.status==='open'&&x.response==='pending'){for(const [decision,label] of [['yes',wnLang('I’ve got you.','Yo me encargo.')],['no',wnLang('Not this time.','Esta vez no.')]])details.append(makeButton(label,()=>void qrRun(async g=>{await identityRequest('quick-ask/respond',{recipientId:x.recipientId,decision,responseText:decision==='yes'?'I can help!':''});g();await qrHistory(direction,g,askWaiting);qrStatus(wnLang('Response sent.','Respuesta enviada.'));})));}if(direction==='sent'&&x.status==='open'){for(const [decision,label] of [['completed',wnLang('Mark complete','Marcar como completada')],['canceled',wnLang('Cancel request','Cancelar solicitud')]])details.append(makeButton(label,()=>{if(!window.confirm(wnLang(label+' for everyone in this recipient batch?','¿'+label+' para todos los destinatarios de este envío?')))return;void qrRun(async g=>{await identityRequest('quick-ask/close',{askId:x.askId||x.id,decision});g();await qrHistory(direction,g,askWaiting);qrStatus(decision==='completed'?wnLang('Request completed.','Solicitud completada.'):wnLang('Request canceled.','Solicitud cancelada.'));});}));}host.append(card);}if(rows.length>100)host.append(line('p','More entries are available in existing message history.'));}
+        if(direction==='received'&&x.status==='open'&&x.response==='pending'){for(const [decision,label] of [['yes',wnLang('I’ve got you.','Yo me encargo.')],['no',wnLang('Not this time.','Esta vez no.')]])details.append(makeButton(label,()=>void qrRun(async g=>{await identityRequest('quick-ask/respond',{recipientId:x.recipientId,decision,responseText:decision==='yes'?'I can help!':''});g();await qrHistory(direction,g,askWaiting);qrStatus(wnLang('Response sent.','Respuesta enviada.'));})));}if(direction==='sent'&&x.status==='open'){for(const [decision,label] of [['completed',wnLang('Mark complete','Finalizar solicitud')],['canceled',wnLang('Cancel request','Cancelar solicitud')]])details.append(makeButton(label,()=>{if(!window.confirm(wnLang(label+' for everyone in this recipient batch?','¿'+label+' para todos los destinatarios de este envío?')))return;void qrRun(async g=>{await identityRequest('quick-ask/close',{askId:x.askId||x.id,decision});g();await qrHistory(direction,g,askWaiting);qrStatus(decision==='completed'?wnLang('Request completed.','Solicitud completada.'):wnLang('Request canceled.','Solicitud cancelada.'));});}));}host.append(card);}if(rows.length>100)host.append(line('p',wnLang('More entries are available in existing message history.','Puedes ver más mensajes en el historial.')));}
     qr.addEventListener('input',event=>{
       if(qr.open&&qrOwner&&qrOwner===activeIdentity?.id&&event.target.matches('#wnQuickAskApproved textarea')){
         if(restoringAsk)return;
@@ -14495,7 +14614,7 @@ profileDialog.addEventListener('close', () => {
       field.dispatchEvent(new Event('input',{bubbles:true}));
       }finally{restoringAsk=false}draftNotice('ask',!!askAt,true);
     }
-    function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');if(!history)restoreAsk();id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus('Loading your people and groups…');for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
+    function qrOpen(direction=null){if(!activeIdentity||qr.open)return;const history=['received','sent'].includes(direction);qrEpoch++;qrOwner=activeIdentity.id;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRText').value='';id('wnQRHistory').replaceChildren();qrStatus('');if(qaDialog.open)qaDialog.close();wnCloseSocial();qr.show();window.scrollTo(0,0);naTranslateStatic();qrShow(history?'history':'compose');if(!history)restoreAsk();id('wnQRTitle').focus();void qrRun(async g=>{if(history){await qrHistory(direction,g);return;}qrStatus(wnLang('Loading your people and groups…','Cargando tus contactos y grupos…'));for(const t of await targets(g))qrTargets.set(t.key,t);qrRenderTargets();qrStatus('');},!history);}
     id('wnQRClose').onclick=()=>{if(!qrWorking)qr.close();};qr.addEventListener('cancel',e=>{if(qrWorking)e.preventDefault();});qr.addEventListener('close',()=>{if(qr.open)return;qrEpoch++;delete qr.dataset.loadingRecipients;qrWorking=false;qrTargets.clear();qrSelected.clear();qrSelectedGroups.clear();qrOwner=null;id('wnQRText').value='';id('wnQRPeople').replaceChildren();id('wnQRGroups').replaceChildren();id('wnQRHistory').replaceChildren();qrStatus('');});
     id('wnQRDone').onclick=()=>{if(!qrWorking)qr.close();};
     id('wnQRText').addEventListener('input',()=>{if(!qrWorking)qrStatus('');qrControls();});
@@ -14691,7 +14810,7 @@ profileDialog.addEventListener('close', () => {
     const createListButton=by('create');createListButton.classList.add('wn-r-card','wn-r-create-list');label(createListButton,'New list','Nueva lista');by('lists').after(listDivider,homeActions);homeActions.append(createListButton);
     
     let homeSelected=true;
-    const destinations=[['lists','My Lists','Mis listas','Plan · Shop · Share','Planear · Comprar · Compartir','navLists'],['offers','Quick Offers','Ofertas rápidas','Offer to help','Ofrece ayuda','navQuickAsk'],['request','Quick Ask','Pide algo','Ask for a little help','Pide un poco de ayuda','navQuickRequest'],['people','My People','Mis personas','Family · Friends · Groups','Familia · Amigos · Grupos','navPeople']];
+    const destinations=[['lists','My Lists','Mis listas','Plan · Shop · Share','Planear · Comprar · Compartir','navLists'],['offers','Quick Offers','Ofertas rápidas','Offer to help','Ofrece ayuda','navQuickAsk'],['request','Quick Ask','Pide algo','Ask for a little help','Pide un poco de ayuda','navQuickRequest'],['people','My People','Mis contactos','Family · Friends · Groups','Familia · Amigos · Grupos','navPeople']];
     function navigate(id){const b=by(id);if(!b||b.disabled)return;if(id!=='navQuickRequest'&&!leaveRequest())return;homeSelected=false;if(current)by('back').click();b.click();sync();}
     for(const [key,en,es,sub,sp,id] of destinations){const b=make('button','wn-r-card');b.type='button';b.dataset.kind=key;const copy=make('span','wn-r-copy');copy.append(label(make('strong'),en,es));const chevron=make('span','wn-r-chevron');chevron.textContent='›';chevron.setAttribute('aria-hidden','true');b.append(image(key),copy,chevron);b.onclick=()=>navigate(id);dash.append(b);homeCards.push(b);}
     const founderCards=make('div','wn-founder-home-cards');
@@ -14978,7 +15097,7 @@ profileDialog.addEventListener('close', () => {
     for(const id of ['navQuickAsk','navQuickRequest','navPeople'])by(id).addEventListener('click',()=>{homeSelected=false;sync();});
     function sync(){const signed=!!activeIdentity, social=['qaDialog','peopleDialog','circlesDialog','wnQuickRequest'].some(id=>by(id)?.open);const show=signed&&!current&&!social&&homeSelected;dash.hidden=!show;main.classList.toggle('wn-r-home',show);main.classList.toggle('wn-r-inner',signed&&!show);main.classList.toggle('wn-r-signed',signed);homeNav.classList.toggle('active',show);if(show)homeNav.setAttribute('aria-current','page');else homeNav.removeAttribute('aria-current');const requestOpen=by('wnQuickRequest').open,peopleOpen=by('peopleDialog').open||by('circlesDialog').open;for(const [b,on] of [[by('navLists'),signed&&!show&&!social],[by('navQuickAsk'),signed&&by('qaDialog').open],[by('navQuickRequest'),signed&&requestOpen],[peopleLink,signed&&peopleOpen]]){b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}peopleLink.disabled=by('navPeople').disabled;for(const [i,d] of destinations.entries())homeCards[i].disabled=by(d[5]).disabled;refreshLiveActivity();}
     function refreshLiveActivity(){
-      const active=(state?.links||[]).map(link=>({link,list:lists?.[link.id]})).find(entry=>entry.list?.shopping);
+      const active=(state?.links||[]).map(link=>({link,list:lists?.[link.id]})).find(entry=>wnLive(entry.list?.shopping));
       showResume(active);
       if(!active){liveActivity.hidden=true;liveActivity.dataset.listId='';liveText.textContent='';liveActivity.removeAttribute('aria-label');return;}
       const shopper=String(active.list.shopping.by||'').trim();
@@ -15536,7 +15655,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   appQrButton.onclick=()=>{if(!appQrDialog.open)appQrDialog.showModal();};
   peopleDialog.addEventListener('close',()=>appQrDialog.close());
 
-  peopleAppInviteButton.dataset.naAriaLabel='Invite to WutNeed?';
+  peopleAppInviteButton.dataset.wnIconTitle=peopleAppInviteButton.dataset.naAriaLabel='Invite to WutNeed?';
   peopleAppInviteButton.setAttribute('aria-label',naT('Invite to WutNeed?'));
   peopleAppInviteButton.title=naT('Invite to WutNeed?');
   wnSearchForm.after(
@@ -15763,7 +15882,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     const reporting=kind==='report';
     const id=reporting?'wnReport':'wnEmailSupport';
     if(document.querySelector('dialog.wn-compose[open]'))return;
-    const title=reporting?wnLang('Report a concern','Denunciar un problema'):wnLang('Email support','Contactar con soporte');
+    const title=reporting?wnLang('Report a concern','Denunciar abuso'):wnLang('Email support','Contactar con soporte');
     const d=wnSheet(title,id);
     d.classList.add('wn-compose');
     const top=wnEl('div',null,'wn-compose-top'),heading=d.querySelector('h2');
@@ -15971,7 +16090,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   guides.append(...Array.from(helpContent.children));
   for(const [key,en,es,hintEn,hintEs] of [
     ['support','Email support','Contactar con soporte','App issues or feedback','Problemas o sugerencias'],
-    ['report','Report a concern','Denunciar un problema','Spam or harmful content','Spam, acoso o abuso']
+    ['report','Report a concern','Denunciar abuso','Spam or harmful content','Spam, acoso o abuso']
   ]){
     const row=subRow(key,en,es);
     const words=wnEl('span',null,'wn-help-words');
@@ -16151,6 +16270,9 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
         const shop=fresh.list.shopping;
         const done=shoppingTrips(fresh.list).find(t=>t.id===alert.trip);
         const last=alert.kind==='lastCall'||alert.kind==='lastCallResponse';
+        if((last||alert.kind==='start')&&shop?.id===alert.trip&&!wnLive(shop)){
+          alertNotice(wnLang('Shopping status paused. Open My Lists for the latest changes.','Estado de compra en pausa. Abre Mis listas para ver los cambios.'));return;
+        }
         if(alert.kind==='done'?!done:alert.trip && (shop?.id!==alert.trip || (last&&!shop.lastCall))){
           alertNotice(alertLabels.ended());return;
         }
@@ -17697,8 +17819,10 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
       copy.appendChild(title);
       const tagline = document.createElement('p');
       tagline.className = 'qo-tagline';
-      tagline.textContent = document.documentElement.lang?.toLowerCase().startsWith('es')
-        ? 'La consideración en movimiento.' : 'Thoughtfulness in motion.';
+      const updateTagline=()=>tagline.textContent = document.documentElement.lang?.toLowerCase().startsWith('es')
+        ? 'Un gesto en el camino.' : 'Thoughtfulness in motion.';
+      updateTagline();
+      new MutationObserver(updateTagline).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
       copy.appendChild(tagline);
     }
     if (categories) {
