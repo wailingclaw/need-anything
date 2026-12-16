@@ -2029,7 +2029,9 @@ def wn_submission(owner, action, data):
         return None
     if not isinstance(nonce,str) or not re.fullmatch('[0-9a-f]{32}',nonce):
         raise ValueError('Invalid submission')
-    if action=='add':
+    if action=='recipe':
+        fields=[data.get('name'),data.get('recipeItems')]
+    elif action=='add':
         fields=[data.get(k) for k in ('id','name','qty','category','amountCents','dueDate','image')]
     else:
         fields=[data.get(k) for k in ('category','message','replyMinutes','circleId')]
@@ -5305,7 +5307,19 @@ class Handler(SimpleHTTPRequestHandler):
                     actor=self.current_identity(db)
                     if actor is None or self.headers.get('X-WutNeed-Account')!=str(actor['id']) or lock_identity_session(db,self.identity_session_token(),actor['id']) is None:
                         return self.reply(401,{'error':'Sign in to create a list'})
-                    if recipe_items is not None:obj['items']=recipe_items
+                    if recipe_items is not None:
+                        obj['items']=recipe_items
+                        obj['recipeOrder']=[row['id'] for row in recipe_items]
+                        try:seed=wn_submission(actor['id'],'recipe',data)
+                        except ValueError:return self.reply(400,{'error':'Invalid recipe request'})
+                        if seed:
+                            lid=obj['id']=seed[:32]
+                            prior=db.execute('''SELECT l.secret,l.data FROM lists l
+                                JOIN public.wn_managed_lists m ON m.list_id=l.id
+                                WHERE l.id=%s AND m.owner_id=%s FOR SHARE OF l,m''',(lid,actor['id'])).fetchone()
+                            if prior:
+                                return self.reply(200,{'id':lid,'key':prior['secret'],'managed':True,'owner':True,
+                                    'accountId':str(actor['id']),'list':json.loads(prior['data']),'alreadySaved':True})
                     db.execute(
                         'INSERT INTO lists (id, secret, data, updated) VALUES (%s,%s,%s,%s)',
                         (lid, key, json.dumps(obj), time.time())
