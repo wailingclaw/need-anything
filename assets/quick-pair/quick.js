@@ -184,13 +184,21 @@ function mountQuickAsk(slot, options) {
   input.oninput = () => {status.textContent = ''; fit(); update(); change?.(snapshot());};
   submit.onclick = async () => {
     if (pending || submit.disabled) return;
+    if (!navigator.onLine) {
+      status.textContent = document.documentElement.lang.startsWith('es') ? 'Sin conexión. Reconéctate y pulsa Enviar.' : 'Offline. Reconnect and tap Send.';
+      return;
+    }
     pending = 'send'; status.textContent = t.sending; update();
     try {
       const result = await send({...snapshot(), message:input.value.trim()});
       if (disposed) return;
       if (result !== true) throw new Error('Unconfirmed');
     } catch {
-      if (!disposed) status.textContent = t.failed;
+      if (!disposed) {
+        const detail = root.closest('#wnQuickRequest')?.querySelector('#wnQRStatus');
+        status.textContent = detail?.textContent?.trim() || t.failed;
+        if (detail) detail.textContent = '';
+      }
       return;
     } finally {pending = ''; update();}
     input.value = ''; render([]); fit(); status.textContent = t.sent;

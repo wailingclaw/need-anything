@@ -93,8 +93,7 @@ function shell(){
  btn(tr('Refresh','Actualizar'),()=>tab===2?loadSent():api?.refresh()))
 }
 const active=x=>x.offerStatus==='open'&&Date.parse(x.expiresAt)>Date.now()
-const needs=x=>x.pending===true||x.kind==='connection_request'||x.kind==='circle_invitation'||(x.kind==='list_invitation'&&x.listStatus==='pending')||
- (x.kind==='quick_ask_request'&&x.response==='pending'&&active(x))
+const needs=x=>x.kind==='quick_ask_request'?x.response==='pending'&&active(x):x.pending===true||x.kind==='connection_request'||x.kind==='circle_invitation'||(x.kind==='list_invitation'&&x.listStatus==='pending')
 const ask=x=>x.message?.startsWith('[Quick Request] ')
 const original=x=>(x.message||'').replace(/^\[Quick Request\] /,'')
 const decline=x=>ask(x)?tr('Maybe next time','Quizás después'):tr('I’m good','Estoy bien')
@@ -358,7 +357,10 @@ async function loadMessages(payload={}){
    }else if(draft&&!input.value){
      input.value=draft.text;retry=draft.retry
    }
-   status.textContent=''
+   status.textContent=!form.hidden?'':x.offerStatus==='completed'?tr('Completed. Replies are closed.','Completada. Respuestas cerradas.'):
+     x.offerStatus==='canceled'?tr('Canceled. Replies are closed.','Cancelada. Respuestas cerradas.'):
+     x.offerStatus==='expired'||Date.parse(x.expiresAt)<=Date.now()?tr('Expired. Replies are closed.','Caducada. Respuestas cerradas.'):
+     data.pending?tr('Waiting for a reply.','Esperando respuesta.'):tr('Replies are closed.','Respuestas cerradas.')
    if(bottom||payload.body)dialog.scrollTop=dialog.scrollHeight
  }catch(e){if(version===serial&&ctx.valid()){
     status.textContent=payload.body&&(!e.status||e.status>=500)
@@ -367,6 +369,7 @@ async function loadMessages(payload={}){
     if([401,403,404,409].includes(e.status)){
       replies.delete(x.quickAskRecipientId);input.value='';retry=null;form.hidden=true
       if(e.status!==409)history.replaceChildren()
+      status.textContent=e.status===409?tr('Conversation changed. Reopen it to check.','La conversación cambió. Ábrela de nuevo para revisar.'):tr('Conversation unavailable. Return to WutsNew.','Conversación no disponible. Vuelve a WutsNew.')
     }
    }}
 }
@@ -374,7 +377,7 @@ function openThread(x){
  scroll=dialog.scrollTop;thread=x;retry=null;input.value='';menu.hidden=true
  input.placeholder=tr('Reply…','Responder…');input.setAttribute('aria-label',input.placeholder);send.setAttribute('aria-label',tr('Send','Enviar'))
  shell();tabs.hidden=true;history.replaceChildren(el('p','wu-theirs',original(x)));list.replaceChildren(history,form)
- form.hidden=true;dialog.scrollTop=0;loadMessages()
+ form.hidden=true;dialog.scrollTop=0;status.textContent=tr('Opening conversation…','Abriendo conversación…');loadMessages()
 }
 form.onsubmit=async e=>{
  e.preventDefault()
