@@ -1691,7 +1691,7 @@ def send_push(
             logging.exception('Push delivery error')
 
 # One alert for the first material edit after a full day without item changes.
-WN_LIST_ACTIVITY_IDLE_SECONDS = 24 * 60 * 60
+WN_LIST_ACTIVITY_IDLE_SECONDS = 30 * 60
 
 def wn95_queue_activity(db,lid,member_id,endpoint):
     db.execute("""INSERT INTO public.wn_list_activity_push(list_id,endpoint,pending)
@@ -1718,7 +1718,7 @@ def wn95_activity_batch():
                 allowed,managed=wn_push_access(db,r['list_id'],sub)
             if not allowed:continue
             sub.pop('wnSession',None)
-            count=r['pending']; body=(f'Tienes {count} cambios recientes en una lista compartida.' if sub.get('language')=='es' else f'{count} recent changes on a shared shopping list.')
+            body=('Se actualizó una lista de compras compartida.' if sub.get('language')=='es' else 'A shared shopping list was updated.')
             if managed:body='Tienes una nueva notificación.' if sub.get('language')=='es' else 'You have a new notification.'
             deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':list_push_url(r['list_id'],sub.get('memberId'),'changes'),'tag':'wn95-list-'+hashlib.sha256(r['list_id'].encode()).hexdigest()[:16]},300)
             logging.info('List activity push accepted by provider')
@@ -1983,6 +1983,35 @@ def qa_connected_plan(db, actor, ids, circle_ids):
     return scopes, owners, batches
 
 
+def wn_pickup_key(rid, shopper):
+    # Reserved id for one explicit pickup per recipient. A plain chat message is never proof of pickup.
+    import uuid
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'wn:pickup:v1:'+str(rid)+':'+str(shopper)))
+
+
+def wn_pickup_owner(category, message, sender, recipient):
+    return recipient if category=='other' and message.startswith('[Quick Request] ') else sender
+
+
+def wn_pickup_states(db, items, rows):
+    if not items: return
+    by_id={str(r['recipient_row']):r for r in rows}
+    expected={}
+    for item in items:
+        if item['response']!='yes': continue
+        rid=item['recipientId']
+        row=by_id[rid]
+        shopper=wn_pickup_owner(row['category'],row['message'],row['sender_id'],row['recipient_id'])
+        expected[rid]=(str(shopper),wn_pickup_key(rid,shopper))
+    if not expected or not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']: return
+    found=db.execute("""SELECT pair_id,author,client_id FROM public.wn_thread_messages
+        WHERE pair_id=ANY(%s::uuid[]) AND client_id::text=ANY(%s::text[])""",
+        (list(expected),[x[1] for x in expected.values()])).fetchall()
+    confirmed={str(r['pair_id']) for r in found if expected.get(str(r['pair_id']))==(str(r['author']),str(r['client_id']))}
+    for item in items:
+        if item['recipientId'] in confirmed: item['pickupConfirmed']=True
+
+
 def wn_thread(db, actor, token, data):
     rid = qa_uuid(data.get('recipientId'))
     row = db.execute("SELECT sender_id,recipient_id FROM public.identity_quick_ask_recipients WHERE id=%s AND %s IN(sender_id,recipient_id)", (rid,actor)).fetchone()
@@ -1992,7 +2021,7 @@ def wn_thread(db, actor, token, data):
     pair = {row['sender_id'],row['recipient_id']}
     if not qa_lock_accounts(db,pair,token,actor):
         return unavailable
-    r = db.execute("""SELECT r.*,a.shared_circle_id,a.status='open' AND a.expires_at>clock_timestamp() AS active
+    r = db.execute("""SELECT r.*,a.category AS topic,a.message AS prompt,a.shared_circle_id,a.status='open' AND a.expires_at>clock_timestamp() AS active
         FROM public.identity_quick_ask_recipients r JOIN public.identity_quick_asks a ON a.id=r.ask_id
         WHERE r.id=%s AND a.sender_id=r.sender_id FOR UPDATE OF a,r""",(rid,)).fetchone()
     peer = next(iter(pair-{actor}))
@@ -2007,7 +2036,18 @@ def wn_thread(db, actor, token, data):
     if 'body' in data:
         if not r['active'] or r['status']!='yes':
             return 409, {'error':'Conversation closed'}
-        key,body=qa_uuid(data.get('clientId')),qa_text(data['body'],1000)
+        client=qa_uuid(data.get('clientId'))
+        body=qa_text(data['body'],1000)
+        shopper=wn_pickup_owner(r['topic'],r['prompt'],r['sender_id'],r['recipient_id'])
+        reserved=wn_pickup_key(rid,shopper)
+        pickup=data.get('pickup') is True
+        if pickup and (actor!=shopper or body not in ('Picked up ✓','Recogido ✓')):
+            return 403, {'error':'Pickup unavailable'}
+        if not pickup and client==reserved:
+            return 409, {'error':'Choose another message ID'}
+        key=reserved if pickup else client
+        if pickup and db.execute('SELECT 1 FROM public.wn_thread_messages WHERE pair_id=%s AND author=%s AND client_id=%s',(rid,actor,key)).fetchone():
+            return 200, {'pickupConfirmed':True,'confirmedClientId':client}
         sent=db.execute("""INSERT INTO public.wn_thread_messages(pair_id,author,client_id,body)
             VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",(rid,actor,key,body)).fetchone()
         if not sent and not db.execute("""SELECT 1 FROM public.wn_thread_messages
@@ -2017,6 +2057,9 @@ def wn_thread(db, actor, token, data):
             db.execute("""UPDATE public.identity_notifications n SET read_at=NULL,created_at=clock_timestamp(),dismissed_at=NULL
                 WHERE n.recipient_id=%s AND n.actor_id=%s AND n.quick_ask_recipient_id=%s
                 AND COALESCE((SELECT quick_ask_responses FROM public.identity_notification_preferences WHERE identity_id=n.recipient_id),true)""",(peer,actor,rid))
+        if pickup:
+            # Sending from an activity card must not mark the conversation read.
+            return 200, {'pickupConfirmed':True,'confirmedClientId':client}
     db.execute("UPDATE public.wn_thread_messages SET read_at=now() WHERE pair_id=%s AND author=%s AND read_at IS NULL",(rid,peer))
     db.execute("UPDATE public.identity_notifications SET read_at=now() WHERE quick_ask_recipient_id=%s AND recipient_id=%s AND read_at IS NULL",(rid,actor))
     messages=db.execute("SELECT id,body,author=%s AS mine FROM public.wn_thread_messages WHERE pair_id=%s ORDER BY id",(actor,rid)).fetchall()
@@ -2066,7 +2109,7 @@ def qa_api(handler, action):
     if viewer is None:
         return handler.reply(401,{'error':'Not signed in'})
     actor=viewer['id']
-    if action in ('thread','send','send-connected') and handler.headers.get('X-WutNeed-Account',str(actor))!=str(actor):
+    if action in ('thread','send','send-connected','list','respond','close') and handler.headers.get('X-WutNeed-Account',str(actor))!=str(actor):
         return handler.reply(409,{'error':'Account changed. Reopen the conversation.'})
     rate_action = 'send' if action == 'send-connected' else action
     if not persistent_identity_rate_allowed('quick-ask:'+rate_action+':'+str(actor), 10 if rate_action=='send' else 60, 3600 if rate_action=='send' else 60):
@@ -2210,9 +2253,10 @@ def qa_api(handler, action):
                     WHERE ((%(direction)s='received' AND r.recipient_id=%(actor)s) OR (%(direction)s='sent' AND a.sender_id=%(actor)s))
                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=a.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=a.sender_id))
                     AND (%(rid)s::uuid IS NULL OR r.id=%(rid)s::uuid)
+                    AND (NOT %(offers)s OR NOT (a.category='other' AND left(a.message,16)='[Quick Request] '))
                     AND (NOT %(waiting)s OR (a.status='open' AND a.expires_at>now() AND r.status='pending'))
                     ORDER BY a.created_at DESC,a.id DESC,r.id LIMIT 51 OFFSET %(offset)s''',{'direction':direction,'actor':actor,'offset':offset,'rid':rid,
-                        'waiting':direction=='sent' and data.get('waitingOnly') is True}).fetchall()
+                        'waiting':data.get('waitingOnly') is True and (direction=='sent' or data.get('offersOnly') is True),'offers':data.get('offersOnly') is True}).fetchall()
                 items=[]; circles={}
                 for r in rows[:50]:
                     if r['shared_circle_id']:
@@ -2220,6 +2264,7 @@ def qa_api(handler, action):
                         if cid not in circles: circles[cid]=qa_circle_people(db,cid)[1]
                         if not {r['sender_id'],r['recipient_id']} <= circles[cid]: continue
                     items.append({'askId':str(r['id']),'recipientId':str(r['recipient_row']),'category':r['category'],'message':r['message'],'status':'expired' if r['status']=='open' and r['expired'] else r['status'],'response':r['response'],'responseText':r['response_text'],'username':r['sender'] if direction=='received' else r['recipient'],'createdAt':r['created_at'].isoformat(),'expiresAt':r['expires_at'].isoformat()})
+                wn_pickup_states(db,items,rows[:50])
                 result={'items':items,'nextOffset':offset+50 if len(rows)>50 else None,'serverNow':datetime.now(timezone.utc).isoformat()}
             elif action=='respond':
                 rid=qa_uuid(data.get('recipientId')); decision=data.get('decision')
@@ -4112,7 +4157,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
                 # List invitations - account-scoped consent, existing list access model.
-                if u.path in ('/api/identity/list-invitations/search', '/api/identity/list-invitations/send', '/api/identity/list-invitations/respond'):
+                if u.path in ('/api/identity/list-invitations/search', '/api/identity/list-invitations/send', '/api/identity/list-invitations/respond', '/api/identity/list-invitations/cancel'):
                     if not all(os.environ.get(flag,'false').lower()=='true' for flag in ('PEOPLE_ENABLED','NOTIFICATIONS_ENABLED')) or os.environ.get('LIST_INVITATIONS_ENABLED','true').lower()!='true':
                         return self.reply(404, {'error':'List invitations unavailable'})
                     raw_token = self.identity_session_token()
@@ -4157,7 +4202,21 @@ class Handler(SimpleHTTPRequestHandler):
                                 AND left(i.username,length(%s))=%s
                                 AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=%s AND b.blocked_id=i.id) OR (b.blocker_id=i.id AND b.blocked_id=%s))
                                 ORDER BY i.username LIMIT 31""",(lid,lid,actor,identity_secret_hash(key) if lid else None,actor,actor,actor,query,query,actor,actor)).fetchall()
-                            return self.reply(200, {'items':[{'connectionId':str(r['connection_id']),'inviteState':r['invite_state'],'person':public_identity(r)} for r in rows[:30]],'hasMore':len(rows)>30})
+                            pending=[]
+                            if lid and managed and not query:
+                                invites=db.execute("""SELECT v.id,i.username,v.expires_at
+                                    FROM public.identity_list_invitations v
+                                    JOIN public.identities i ON i.id=v.recipient_id
+                                    JOIN public.identity_connections c ON c.id=v.connection_id AND c.status='accepted'
+                                    WHERE v.list_id=%s AND v.sender_id=%s AND v.key_hash=%s
+                                    AND v.status='pending' AND v.expires_at>now()
+                                    AND ((c.requester_id=v.sender_id AND c.recipient_id=v.recipient_id)
+                                      OR (c.recipient_id=v.sender_id AND c.requester_id=v.recipient_id))
+                                    AND NOT EXISTS (SELECT 1 FROM public.wn_list_access l WHERE l.list_id=v.list_id AND l.account_id=v.recipient_id)
+                                    AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=v.sender_id AND b.blocked_id=v.recipient_id) OR (b.blocker_id=v.recipient_id AND b.blocked_id=v.sender_id))
+                                    ORDER BY v.expires_at,i.username""",(lid,actor,identity_secret_hash(key))).fetchall()
+                                pending=[dict(id=str(v['id']),username=v['username'],expiresAt=v['expires_at'].isoformat()) for v in invites]
+                            return self.reply(200, {'pending':pending,'items':[{'connectionId':str(r['connection_id']),'inviteState':r['invite_state'],'person':public_identity(r)} for r in rows[:30]],'hasMore':len(rows)>30})
                         if action=='send':
                             cid=data.get('connectionId'); lid=data.get('listId'); key=data.get('key')
                             if not isinstance(cid,str) or not re.fullmatch(uuid_pattern,cid) or not all(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9_-]{32}',v) for v in (lid,key)):
@@ -4166,6 +4225,13 @@ class Handler(SimpleHTTPRequestHandler):
                             if c is None:
                                 return self.reply(404, {'error':'Connection unavailable'})
                             sender=actor; recipient=c['recipient_id'] if c['requester_id']==actor else c['requester_id']; connection_id=c['id']
+                        elif action=='cancel':
+                            iid=data.get('invitationId'); key=data.get('key'); lid=data.get('listId')
+                            if not isinstance(iid,str) or not re.fullmatch(uuid_pattern,iid) or not all(isinstance(v,str) and re.fullmatch(r'[a-zA-Z0-9_-]{32}',v) for v in (key,lid)):
+                                return self.reply(400,{'error':'Invalid invitation details'})
+                            inv=db.execute("SELECT sender_id,recipient_id,connection_id FROM public.identity_list_invitations WHERE id=%s AND sender_id=%s AND list_id=%s AND status='pending'",(iid,actor,lid)).fetchone()
+                            if not inv: return self.reply(409,{'error':'Invitation changed'})
+                            sender,recipient,connection_id=(inv[k] for k in ('sender_id','recipient_id','connection_id'))
                         else:
                             iid=data.get('invitationId'); decision=data.get('decision')
                             if not isinstance(iid,str) or not re.fullmatch(uuid_pattern,iid) or decision not in ('accept','decline','open'):
@@ -4188,7 +4254,19 @@ class Handler(SimpleHTTPRequestHandler):
                             return self.reply(404, {'error':'List unavailable'})
                         managed=wn_managed(db,lid)
                         if managed is not None and managed['owner_id']!=sender:return self.reply(404,{'error':'Invitation unavailable'})
-                        if action=='send':
+                        if action=='cancel':
+                            if not managed or managed['owner_id']!=actor or not secrets.compare_digest(row['secret'],key):
+                                return self.reply(404,{'error':'Invitation unavailable'})
+                            target=db.execute("""SELECT id FROM public.identity_list_invitations v WHERE id=%s AND list_id=%s
+                                AND sender_id=%s AND recipient_id=%s AND connection_id=%s AND key_hash=%s
+                                AND status='pending' AND expires_at>clock_timestamp()
+                                AND NOT EXISTS (SELECT 1 FROM public.wn_list_access l WHERE l.list_id=v.list_id AND l.account_id=v.recipient_id)
+                                FOR UPDATE OF v""",(iid,lid,actor,recipient,connection_id,identity_secret_hash(key))).fetchone()
+                            if not target: return self.reply(409,{'error':'Invitation changed'})
+                            db.execute("DELETE FROM public.identity_notifications WHERE list_invitation_id=%s AND kind='list_invitation'",(iid,))
+                            db.execute("DELETE FROM public.identity_list_invitations WHERE id=%s AND sender_id=%s AND status='pending'",(iid,actor))
+                            result={'status':'canceled'}; code=200
+                        elif action=='send':
                             if not secrets.compare_digest(row['secret'],key):
                                 return self.reply(404, {'error':'List unavailable'})
                             if managed and db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,recipient)).fetchone():
@@ -4366,6 +4444,13 @@ class Handler(SimpleHTTPRequestHandler):
                                   SELECT * FROM filtered ORDER BY created_at DESC, id DESC LIMIT 51 OFFSET %s
                                 )
                                 SELECT (SELECT count(*) FROM filtered WHERE read_at IS NULL) AS unread_count,
+                                  (SELECT jsonb_build_object(
+                                    'request',max(expires_at) FILTER (WHERE kind='quick_ask_request' AND decision='pending' AND offer_status='open' AND left(message,16)='[Quick Request] '),
+                                    'offers',max(expires_at) FILTER (WHERE kind='quick_ask_request' AND decision='pending' AND offer_status='open' AND left(message,16)<>'[Quick Request] '),
+                                    'people',count(*) FILTER (WHERE kind='connection_request')>0,
+                                    'groups',count(*) FILTER (WHERE kind='circle_invitation')>0,
+                                    'lists',count(*) FILTER (WHERE kind='list_invitation' AND list_status='pending')>0
+                                  ) FROM filtered) AS attention,
                                   COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC, p.id DESC)
                                             FROM page p), '[]'::jsonb) AS items
                                 """, (owner, all(os.environ.get(flag,'false').lower()=='true' for flag in ('CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')), owner, os.environ.get('LIST_INVITATIONS_ENABLED','true').lower()=='true', owner, all(os.environ.get(f,'false').lower()=='true' for f in ('QUICK_ASK_ENABLED','PEOPLE_ENABLED','CIRCLES_ENABLED','SHARED_CIRCLES_ENABLED')), owner, offset)
@@ -4390,7 +4475,7 @@ class Handler(SimpleHTTPRequestHandler):
                                     'actor': public_identity(person),
                                     'createdAt': row['created_at'], 'readAt': row['read_at']
                                 })
-                            result = {'items': items, 'ownerId': str(owner), 'unreadCount': rows['unread_count'],
+                            result = {'items': items, 'attention':rows['attention'], 'ownerId': str(owner), 'unreadCount': rows['unread_count'],
                                       'hasMore': len(rows['items']) > 50,
                                       'nextOffset': offset + 50 if len(rows['items']) > 50 else None}
                             if offset==0 and wutsnew.ready(db):
