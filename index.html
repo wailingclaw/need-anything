@@ -2720,6 +2720,50 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 @media(max-width:350px){#tripSummaryDialog#tripSummaryDialog{padding:14px!important}#tripSummaryDialog #wnPaidForm .wn-paid-row{display:grid;grid-template-columns:minmax(0,1fr)}#tripSummaryDialog #wnPaid{width:100%;box-sizing:border-box}}
 @media(forced-colors:active){#tripSummaryDialog *{forced-color-adjust:auto}}
 </style>
+<style>
+
+#wnRecipeDialog [hidden],#wnRecipeDialog.reviewing :is(.wn-recipe-hero,.wn-recipe-panel>textarea),#wnRecipeDialog.reviewing #wnRecipeHeading+p{display:none!important}
+#wnRecipeDialog.reviewing #wnRecipeForm>p{display:none}
+#wnRecipeDialog .wn-recipe-review{display:grid;gap:0;max-height:44dvh;overflow:auto}
+#wnRecipeDialog .wn-ing{min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 2px;border-bottom:1px solid var(--app-border);font-size:1rem}
+#wnRecipeDialog .wn-ing small{display:block;color:var(--app-text);font-weight:600;font-size:.8em}
+#wnRecipeDialog .repeat{border-left:3px solid #dfa84c;padding-left:8px}
+#wnRecipeDialog .wn-ing input{accent-color:#b88cf6}
+#wnRecipeDialog .wn-recipe-review summary{cursor:pointer;line-height:1.45;padding:13px 0}
+#wnRecipeDialog.reviewing .wn-recipe-panel{background:transparent;padding:10px}
+</style>
+<style>
+#detail #wnCookOpen[hidden]{display:none!important}
+#detail #wnCookOpen:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;margin:12px 0;border-radius:15px}
+#wnCookOpen:before{content:"";width:32px;height:32px;background:url("data:image/webp;base64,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") center/contain no-repeat}
+#wnCook#wnCook{width:min(94vw,445px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at top left,#30203e,transparent 55%),#120f18!important;border:1px solid #614974!important;border-radius:26px;padding:18px;color:#fcf6ff!important;font-family:inherit;overflow-wrap:anywhere}
+#wnCook::backdrop{background:#07050cbb;backdrop-filter:blur(4px)}
+#wnCook .cookTop,#wnCook .cookTitle,#wnCook .cookRow{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#wnCook .cookTop{position:sticky;top:-18px;background:#21172d;padding:8px 12px;margin:-18px -18px 14px;border-bottom:1px solid #453752;z-index:1}
+#wnCook .cookTop strong{font-size:.8em;text-transform:uppercase;letter-spacing:.07em;color:#dfbfff!important}
+#wnCook .cookTop .cookBack{border:0!important;min-height:44px;background:transparent!important;color:#f5e6ff!important;padding:4px;font-size:.93em}
+#wnCook .cookTitle{justify-content:start}
+#wnCook img{width:60px;height:60px}
+#wnCook .cookTitle h2,#wnCook .cookTitle p{margin:0;text-align:left;color:inherit!important}
+#wnCook .cookTitle h2{font-size:1.3em}
+#wnCook .cookTitle p,#wnCook .cookHelp{font-size:.92em;color:#d3c7e2!important;line-height:1.45}
+#wnCook .cookMeter{height:6px;border-radius:6px;overflow:hidden;background:#493b58;margin-top:16px}
+#wnCook .cookMeter span{display:block;height:100%;background:#96edda}
+#wnCook .cookRows{background:linear-gradient(135deg,#2b2137,#191620);border:1px solid #554165;border-radius:17px;overflow:hidden}
+#wnCook .cookRows .cookRow{width:100%;min-height:60px;text-align:left;padding:12px;border:none!important;border-radius:0!important;background:transparent!important;color:#f8f3ff!important;box-shadow:none!important;white-space:normal;line-height:1.35}
+#wnCook .cookRows .cookRow+.cookRow{border-top:1px solid #493954!important}
+#wnCook .cookName{flex:1;min-width:0;overflow-wrap:anywhere}
+#wnCook .cookName small{display:block;font-size:.83em;font-weight:400;color:#e8cb9a!important}
+#wnCook .cookTick{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1px solid #b49bcf}
+#wnCook .cookRow[aria-pressed=true] .cookTick{background:#96edda;color:#16121e!important;border-color:#96edda}
+#wnCook .cookRow[aria-pressed=true] .cookName,#wnCook .cookUndo,#wnCook h3{color:#96edda!important}
+#wnCook .cookUndo{font-size:.85em}
+#wnCook .cookAction{width:100%;margin:14px 0;min-height:48px;background:linear-gradient(115deg,#8142bc,#48419e,#245983)!important;color:white!important;border:1px solid #be96fd!important}
+#wnCook button:focus-visible{outline:2px solid #e0baff!important;outline-offset:-3px}
+#wnCook .cookRow:active{filter:brightness(1.3)}
+#wnCook .cookSpeak{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#wnCook [role=alert]:empty{display:none}
+</style>
 </head>
 <body>
 <style>
@@ -3829,6 +3873,7 @@ function wnClearListView(){
   for(const d of document.querySelectorAll('dialog[open]')){if(!['profileDialog','identityDialog'].includes(d.id))d.close();}
 }
 function wnDropManaged(id){
+  try{wnPrivate.removeItem('cook-v1:'+id)}catch{}
   wnForgetSync(id);
   wnForgetResume(id);
   state.links=state.links.filter(l=>l.id!==id);delete lists[id];delete seenEvents[id];lastCallMembers.delete(id);
@@ -4440,10 +4485,11 @@ function wnAttempt(scope,owner,body){
 }
 async function api(path,data){
   const adding=path==='/api/action'&&data.action==='add'&&!data.image;
-  const attempt=adding?wnAttempt('add',wnManagedAccount,[data.id,data.name,data.qty,data.category,data.amountCents,data.dueDate]):null;
+  const importing=path==='/api/create'&&Array.isArray(data.recipeItems);
+  const attempt=importing?wnAttempt('recipe',wnManagedAccount,[data.name,data.recipeItems]):adding?wnAttempt('add',wnManagedAccount,[data.id,data.name,data.qty,data.category,data.amountCents,data.dueDate]):null;
   if(attempt)data={...data,submissionId:attempt.submissionId};
   const epoch=wnManagedEpoch;
-  const bounded=adding||(path==='/api/action'&&data.action==='check')||path==='/api/identity/managed-lists/catalog';
+  const bounded=importing||adding||(path==='/api/action'&&data.action==='check')||path==='/api/identity/managed-lists/catalog';
   const controller=bounded?new AbortController():null;
   const timeout=bounded?setTimeout(()=>controller.abort(),15000):null;
   try{
@@ -6647,7 +6693,112 @@ function wnStartRemoval(id){
 window.addEventListener('offline',wnStopRemovals);
 window.addEventListener('pagehide',wnStopRemovals);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)wnStopRemovals();});
+// Only ingredient IDs are shared. Cooking progress stays in this browser.
+const cookOpen=wnButton('',()=>cookShow(),'outline');
+cookOpen.id='wnCookOpen';cookOpen.hidden=true;
+$('addForm').before(cookOpen);
+let cookView=null;
+function cookItems(){
+  const list=getList();
+  if(!current||!wnManagedAccount||wnPrivate.owner!==wnManagedAccount||!getLink()?.managed||!Array.isArray(list?.recipeOrder))return [];
+  const byId=new Map(list.items.map(x=>[x.id,x]));
+  return list.recipeOrder.map(id=>byId.get(id)).filter(Boolean);
+}
+function cookRead(){
+  const saved=wnPrivate.read('cook-v1:'+current,{});
+  return {ids:new Set(Array.isArray(saved.ids)?saved.ids:[]),finished:saved.finished===true};
+}
+function cookRender(force=false){
+  const items=cookItems(),tr=wnLang,v=cookView;
+  cookOpen.hidden=!items.length;
+  if(v&&(!items.length||v.list!==current||v.owner!==wnManagedAccount||v.epoch!==wnManagedEpoch)){
+    cookView=null;v.sheet.close();v.sheet.remove();
+  }
+  if(!items.length){cookOpen.textContent='';return}
+  const s=cookRead(),count=items.filter(i=>s.ids.has(i.id)).length;
+  const finished=s.finished&&count===items.length;
+  cookOpen.textContent=finished?tr('View completed recipe','Ver receta completada'):count?
+    tr('Resume cooking','Continuar cocinando')+' · '+count+'/'+items.length:tr('Start cooking','Empezar a cocinar');
+  if(!v||v!==cookView||!v.sheet.open)return;
+  const list=getList(),signature=JSON.stringify([language,list.name,finished,items.map(i=>[i.id,i.name,i.qty,i.done,s.ids.has(i.id)])]);
+  if(!force&&v.signature===signature)return;
+  v.signature=signature;
+  const root=v.body,focus=document.activeElement?.dataset.cookId,scroll=v.sheet.scrollTop;
+  const el=wnEl;
+  const bar=el('div',null,'cookTop');
+  bar.append(el('strong',tr('Private cooking list','Lista privada')),wnButton(tr('← Shopping list','← Lista de compras'),()=>v.sheet.close(),'cookBack'));
+  const title=el('div',null,'cookTitle'),icon=el('img'),copy=el('div');
+  icon.src='data:image/webp;base64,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';icon.alt='';
+  const heading=el('h2',list.name);heading.id='wnCookHeading';
+  const progress=el('p',count+tr(' of ',' de ')+items.length+tr(' added to recipe',' añadidos a la receta'));
+  copy.append(heading,progress);title.append(icon,copy);
+  const meter=el('div',null,'cookMeter'),fill=el('span');
+  fill.style.width=100*count/items.length+'%';meter.append(fill);
+  const help=el('p',tr('Tap each ingredient as you add it. Your progress stays in this browser.','Marca cada ingrediente al añadirlo. Tu progreso se guarda en este navegador.'),'cookHelp');
+  const rows=el('div',null,'cookRows');
+  root.replaceChildren(bar,title,meter,help);
+  if(finished){
+    root.append(el('h3',tr('All ingredients added ✓','Todos los ingredientes añadidos ✓')),
+      wnButton(tr('Cook again','Cocinar de nuevo'),()=>{
+        if(confirm(tr('Reset your cooking checks? Your shopping list stays the same.','¿Reiniciar tus marcas de cocina? Tu lista de compras seguirá igual.')))cookWrite(v,'reset');
+      },'primary cookAction'));
+  }
+  for(const item of items){
+    const done=s.ids.has(item.id);
+    const row=wnButton('',()=>cookWrite(v,'toggle',item.id),'cookRow');
+    row.dataset.cookId=item.id;
+    row.setAttribute('aria-pressed',String(done));
+    const tick=el('span',done?'✓':'','cookTick');tick.setAttribute('aria-hidden','true');
+    const label=el('span',item.name,'cookName');
+    if(item.qty)label.append(el('small',item.qty));
+    if(!item.done&&!done)label.append(el('small',tr('Still on shopping list','Pendiente de compra')));
+    row.append(tick,label);
+    if(done)row.append(el('span',tr('Undo','Deshacer'),'cookUndo'));
+    rows.append(row);
+  }
+  root.append(rows);
+  if(!finished&&count===items.length)root.append(wnButton(tr('Finish checklist','Terminar lista'),()=>cookWrite(v,'finish'),'primary cookAction'));
+  if(focus)Array.from(rows.children).find(n=>n.dataset.cookId===focus)?.focus({preventScroll:true});
+  v.sheet.scrollTop=finished?0:scroll;
+  v.status.textContent=finished?tr('Checklist complete','Lista completada'):progress.textContent;
+}
+function cookWrite(v,mode,id){
+  if(v!==cookView||!v.sheet.open||v.list!==current||v.owner!==wnManagedAccount||v.epoch!==wnManagedEpoch)return;
+  const items=cookItems();
+  if(!items.length)return cookRender();
+  const s=cookRead();
+  if(mode==='reset')s.ids.clear();
+  if(mode==='toggle'){
+    if(!items.some(i=>i.id===id))return cookRender();
+    if(s.ids.has(id))s.ids.delete(id);else s.ids.add(id);
+  }
+  const ids=items.filter(i=>s.ids.has(i.id)).map(i=>i.id);
+  try{
+    wnPrivate.setItem('cook-v1:'+current,JSON.stringify({ids,finished:mode==='finish'&&ids.length===items.length}));
+    v.error.textContent='';
+  }catch{
+    v.error.textContent=wnLang('Could not save this check. Check browser storage.','No se guardó la marca. Revisa el almacenamiento del navegador.');
+    v.error.scrollIntoView({block:'nearest'});return;
+  }
+  cookRender(true);
+}
+function cookShow(){
+  if(!cookItems().length||cookView)return;
+  const sheet=wnEl('dialog'),body=wnEl('div'),error=wnEl('p'),status=wnEl('span');
+  sheet.id='wnCook';sheet.setAttribute('aria-labelledby','wnCookHeading');
+  error.setAttribute('role','alert');status.setAttribute('role','status');status.className='cookSpeak';
+  sheet.append(body,error,status);document.body.append(sheet);
+  const v=cookView={owner:wnManagedAccount,epoch:wnManagedEpoch,list:current,sheet,body,error,status};
+  sheet.onclose=()=>{if(cookView===v)cookView=null;sheet.remove()};
+  sheet.showModal();cookRender(true);
+  sheet.querySelector('.cookBack')?.focus({preventScroll:true});
+}
+window.addEventListener('storage',e=>{
+  if(current&&wnPrivate.owner&&(!e.key||e.key===wnPrivate.key('cook-v1:'+current)))cookRender();
+});
+
 function render(){
+  cookRender();
   window.wnNetworkStatus?.();
   if(wnRemovals.size)queueMicrotask(wnReviewRemovals);
   window.wnCheckPickup?.();
@@ -6810,9 +6961,9 @@ $('pushStatus').textContent=t('notificationsEnabled');$('enablePush').classList.
 }
 $('enablePush').onclick=enableNotifications;
 $('create').onclick=()=>$('createDialog').showModal();
-$('createForm').onsubmit=async e=>{e.preventDefault();const smartMode=e.currentTarget.id==='wnSmartForm';if(smartMode)return;const recipeMode=e.currentTarget.id==='wnRecipeForm',importMode=smartMode||recipeMode;let name=$(smartMode?'wnSmartName':recipeMode?'wnRecipeName':'newListName').value.trim();const submit=e.currentTarget.querySelector('button[value=save]');if(!name||submit.disabled)return;const recipeItems=smartMode?window.wnSmartSelection():recipeMode?window.wnRecipeSelection():undefined;if(importMode&&(!recipeItems.length||recipeItems.some(x=>!x)||!window.wnRecipeCurrentOwner())){toast(language==='es'?'Selecciona ingredientes e inicia sesión.':'Select ingredients and sign in.');return;}const recipeOwner=importMode?window.wnRecipeCurrentOwner():null;submit.disabled=true;if(smartMode)window.wnSmartSetBusy(true);else if(recipeMode)window.wnRecipeSetBusy(true);try{let r=await api('/api/create',{name,template:importMode?'':$('createForm').dataset.template||'',starter:importMode?false:!!$('wnStarterCheck')?.checked,language,...(importMode?{recipeItems}:{})});if(recipeOwner&&recipeOwner!==window.wnRecipeCurrentOwner()){toast('Account changed.');return;}state.links.push({id:r.id,key:r.key,name,managed:r.managed,owner:r.owner});save();lists[r.id]=r.list;current=r.id;
+$('createForm').onsubmit=async e=>{e.preventDefault();const smartMode=e.currentTarget.id==='wnSmartForm';if(smartMode)return;const recipeMode=e.currentTarget.id==='wnRecipeForm',importMode=smartMode||recipeMode;let name=$(smartMode?'wnSmartName':recipeMode?'wnRecipeName':'newListName').value.trim();const submit=e.currentTarget.querySelector('button[value=save]');if(!name||submit.disabled)return;const recipeItems=smartMode?window.wnSmartSelection():recipeMode?window.wnRecipeSelection():undefined;if(importMode&&(!recipeItems.length||recipeItems.some(x=>!x)||!window.wnRecipeCurrentOwner())){toast(language==='es'?'Selecciona ingredientes e inicia sesión.':'Select ingredients and sign in.');return;}const recipeOwner=importMode?window.wnRecipeCurrentOwner():null;submit.disabled=true;if(smartMode)window.wnSmartSetBusy(true);else if(recipeMode)window.wnRecipeSetBusy(true);try{let r=await api('/api/create',{name,template:importMode?'':$('createForm').dataset.template||'',starter:importMode?false:!!$('wnStarterCheck')?.checked,language,...(importMode?{recipeItems}:{})});if(recipeOwner&&recipeOwner!==window.wnRecipeCurrentOwner()){toast('Account changed.');return;}if(!state.links.some(k=>k.id===r.id))state.links.push({id:r.id,key:r.key,name:r.list.name||name,managed:r.managed,owner:r.owner});save();lists[r.id]=r.list;current=r.id;
 $('membersHeading').textContent = t('members');
-$('membersList').innerHTML = `<p class="muted" style="font-size:13px">${t('loadingMembers')}</p>`;if(notificationPermission()==='granted')subscribeList(state.links[state.links.length-1]).catch(()=>{});$(smartMode?'wnSmartDialog':recipeMode?'wnRecipeDialog':'createDialog').close();if(!importMode)$('newListName').value='';render();await updateMemberActivity();loadMembers()}catch(e){toast(e.message)}finally{if(smartMode)window.wnSmartSetBusy(false);else if(recipeMode)window.wnRecipeSetBusy(false);else submit.disabled=false}};
+$('membersList').innerHTML = `<p class="muted" style="font-size:13px">${t('loadingMembers')}</p>`;if(notificationPermission()==='granted')subscribeList(state.links[state.links.length-1]).catch(()=>{});$(smartMode?'wnSmartDialog':recipeMode?'wnRecipeDialog':'createDialog').close();if(!importMode)$('newListName').value='';render();await updateMemberActivity();loadMembers()}catch(e){if(recipeMode&&recipeOwner===window.wnRecipeCurrentOwner())window.wnRecipeSaveFailed();else toast(e.message)}finally{if(smartMode)window.wnSmartSetBusy(false);else if(recipeMode)window.wnRecipeSetBusy(false);else submit.disabled=false}};
 $('nameForm').onsubmit=async e=>{
   e.preventDefault();
   let n=$('personName').value.trim();
@@ -14372,10 +14523,64 @@ const wnRecipeCancel=make('button');wnRecipeCancel.type='button';
 let wnRecipeEpoch=0,wnRecipeOwner=null,wnRecipeBusy=false,wnRecipeMessage='';
 const wnRecipeMessages={pasteinvalid:['Paste 1–40 ingredients, one per line (up to 100 characters each).','Pega de 1 a 40 ingredientes, uno por línea (hasta 100 caracteres cada uno).'],unsupported:['This link could not be imported. You can paste ingredients instead.','No se pudo importar este enlace. Puedes pegar los ingredientes.'],disabled:['Recipe import is currently unavailable.','La importación de recetas no está disponible en este momento.'],signin:['Sign in to import recipes.','Inicia sesión para importar recetas.'],reading:['Reading recipe…','Leyendo receta…'],invalid:['Paste a full public HTTPS recipe link.','Pega un enlace HTTPS público completo.'],unavailable:['Could not open this recipe page. Check the link or paste ingredients below.','No se pudo abrir esta receta. Revisa el enlace o pega los ingredientes.'],blocked:['This website did not allow automatic access. Paste its ingredients below instead.','Este sitio no permitió el acceso automático. Pega los ingredientes.'],nodata:['No readable ingredient list was found. Paste the ingredients below instead.','No se encontró una lista legible. Pega los ingredientes.'],multiple:['This page contains more than one recipe. Try a link to a single recipe.','Esta página contiene más de una receta. Prueba un enlace a una sola receta.'],busy:['Please try again in a minute.','Inténtalo de nuevo en un minuto.'],review:['Review your shopping items. Uncheck anything you already have.','Revisa los productos. Desmarca lo que ya tienes.']};
 function wnRecipeStatusSet(key){wnRecipeMessage=key;wnRecipeStatus.textContent=key?lang(...wnRecipeMessages[key]):'';}
-function wnRecipeLabels(){wnRecipeCardTitle.textContent=lang('From a recipe','Desde una receta');wnRecipeCardSub.textContent=lang('Paste a recipe · Shop the ingredients','Pega una receta · Compra los ingredientes');wnRecipeHeading.textContent=lang('Recipe to List','Receta a lista');wnRecipeIntro.textContent=lang('Turn any recipe into a shopping list.','Convierte cualquier receta en una lista de compras.');wnRecipePaste.placeholder=lang('Paste a recipe link or one ingredient per line','Pega un enlace o un ingrediente por línea');wnRecipePaste.setAttribute('aria-label',lang('Recipe link or ingredients','Enlace de receta o ingredientes'));wnRecipeLoad.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipePasteToggle.textContent=lang('Paste ingredients instead','Pegar ingredientes');wnRecipePasteReview.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipeName.placeholder=lang('List name','Nombre de lista');wnRecipeName.setAttribute('aria-label',wnRecipeName.placeholder);wnRecipeSubmit.textContent=lang('Create my list','Crear mi lista');wnRecipeCancel.textContent=lang('Cancel','Cancelar');wnRecipeStatusSet(wnRecipeMessage);}
-function wnRecipeClearReview(){wnRecipeReview.replaceChildren();wnRecipeName.hidden=true;wnRecipeName.required=false;wnRecipeSubmit.disabled=true;wnRecipeSubmit.hidden=true;}
-function wnRecipeReset(){wnRecipeEpoch++;wnRecipeOwner=null;wnRecipeBusy=false;wnRecipeClearReview();wnRecipeURL.value='';wnRecipePaste.value='';wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=true;wnRecipePasteToggle.disabled=false;wnRecipePasteReview.disabled=false;wnRecipePaste.disabled=false;wnRecipeName.value='';wnRecipeLoad.disabled=false;wnRecipeCancel.disabled=false;wnRecipeStatusSet('');}
-function wnRecipeUpdate(){wnRecipeSubmit.disabled=wnRecipeBusy||!wnRecipeReview.querySelector('input:checked')||!!wnRecipeReview.querySelector('input:checked[data-invalid="1"]');}
+function wnRecipeLabels(){wnRecipeCardTitle.textContent=lang('From a recipe','Desde una receta');wnRecipeCardSub.textContent=lang('Paste a recipe · Shop the ingredients','Pega una receta · Compra los ingredientes');wnRecipeHeading.textContent=lang('Recipe to List','Receta a lista');wnRecipeIntro.textContent=lang('Turn any recipe into a shopping list.','Convierte cualquier receta en una lista de compras.');wnRecipePaste.placeholder=lang('Paste a recipe link or one ingredient per line','Pega un enlace o un ingrediente por línea');wnRecipePaste.setAttribute('aria-label',lang('Recipe link or ingredients','Enlace de receta o ingredientes'));wnRecipeLoad.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipePasteToggle.textContent=lang('Paste ingredients instead','Pegar ingredientes');wnRecipePasteReview.textContent=lang('Review ingredients','Revisar ingredientes');wnRecipeName.placeholder=lang('List name','Nombre de lista');wnRecipeName.setAttribute('aria-label',wnRecipeName.placeholder);wnRecipeSubmit.textContent=lang('Create my list','Crear mi lista');wnRecipeCancel.textContent=lang('Cancel','Cancelar');wnRecipeStatusSet(wnRecipeMessage);if(!wnRecipeName.hidden)wnRecipeUpdate();}
+function wnRecipeClearReview(){wnReviewMode(false);wnRecipeReview.replaceChildren();wnRecipeName.hidden=true;wnRecipeName.required=false;wnRecipeSubmit.disabled=true;wnRecipeSubmit.hidden=true;}
+function wnRecipeReset(){wnRecipeEpoch++;wnRecipeOwner=null;wnRecipeBusy=false;wnRecipeName.disabled=false;wnRecipeClearReview();wnRecipeURL.value='';wnRecipePaste.value='';wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=true;wnRecipePasteToggle.disabled=false;wnRecipePasteReview.disabled=false;wnRecipePaste.disabled=false;wnRecipeName.value='';wnRecipeLoad.disabled=false;wnRecipeCancel.disabled=false;wnRecipeStatusSet('');}
+const wnEditSource=make('button','outline'),wnOther=make('details'),wnOtherTitle=make('summary');
+wnEditSource.type='button';wnEditSource.hidden=true;
+wnOther.append(wnOtherTitle);
+wnEditSource.onclick=()=>{
+  if(wnRecipeBusy)return;
+  wnRecipeClearReview();wnRecipeStatusSet('');wnRecipePaste.focus();
+};
+function wnReviewMode(show){
+  wnRecipeDialog.classList.toggle('reviewing',show);
+  wnRecipePaste.hidden=wnRecipeLoad.hidden=show;
+  wnEditSource.hidden=!show;
+  wnEditSource.textContent=lang('Edit recipe text or link','Editar texto o enlace');
+  if(!show){wnOther.replaceChildren(wnOtherTitle);wnOther.open=false}
+}
+function wnRecipeUpdate(){
+  const rows=[...wnRecipeReview.querySelectorAll('input:checked')];
+  wnRecipeSubmit.disabled=wnRecipeBusy||!rows.length||!wnRecipeName.value.trim()||rows.some(c=>c.dataset.invalid==='1');
+  if(wnRecipeName.hidden)return;
+  const count=rows.length;
+  wnRecipeSubmit.textContent=lang('Create my list','Crear mi lista')+' ('+count+')';
+  const repeat=wnRecipeReview.querySelector('.repeat');
+  wnRecipeStatus.textContent=repeat?lang('Repeat found. Check both if you need both.','Hay repeticiones. Marca ambas si necesitas las dos.'):lang('Keep the ingredients you need.','Marca los ingredientes que necesites.');
+}
+wnRecipeName.oninput=wnRecipeUpdate;
+function wnIngredient(value,skip,index,seen){
+  const row=make('label','wn-ing'),c=make('input'),text=make('span');
+  c.type='checkbox';c.value=value;c.checked=!skip;c.dataset.order=index;
+  text.textContent=value;row.append(c,text);
+  const host=skip?wnOther:wnRecipeReview;
+  if(!skip){
+    const key=value.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
+    if(seen.has(key)){
+      const first=seen.get(key);
+      first.classList.add('repeat');row.classList.add('repeat');c.checked=false;
+      for(const r of [first,row])if(!r.querySelector('small')){
+        const flag=make('small');flag.textContent=lang('Possible repeat','Posible repetición');
+        r.querySelector('span').append(flag);
+      }
+    }else seen.set(key,row);
+  }
+  host.append(row);
+  c.onchange=wnRecipeUpdate;
+  if(value.length>100){
+    const field=make('textarea'),note=make('p');
+    field.value=value;field.maxLength=600;field.setAttribute('aria-label',lang('Shorten ingredient','Acorta el ingrediente'));
+    const update=()=>{
+      c.value=field.value.trim().replace(/\s+/g,' ');
+      const invalid=!c.value||c.value.length>100||/[<>\u0000-\u001f\u007f-\u009f]/.test(c.value);
+      c.dataset.invalid=invalid?'1':'0';
+      note.textContent=invalid&&c.checked?lang('Shorten to 100 characters or uncheck.','Acorta a 100 caracteres o desmarca.'):'';
+      wnRecipeUpdate();
+    };
+    c.onchange=field.oninput=update;host.append(field,note);update();
+  }
+}
 function wnRecipeShow(items,name,paste=false){
   wnRecipeClearReview();
   if(!paste){
@@ -14393,6 +14598,7 @@ function wnRecipeShow(items,name,paste=false){
     }
     items=joined;
   }
+  const seen=new Map();
   const header=/^(?:ingredients?|ingredientes?)\s*:?$/i;
   const steps=/^(?:directions?|instructions?|method|steps?|preparation|instrucciones|preparación|pasos|elaboración)\b/i;
   const prose=/^(?:serves?|servings?|yield|makes?|prep(?: time)?|cook(?: time)?|total time|nutrition|notes?|rinde|porciones|para \d+|tiempo|preheat|heat|bake|mix|stir|combine|whisk|add|in a|precalienta|hornea|mezcla|revuelve|añade)\b|\b(?:oven|horno)\b|\d+\s*°\s*[fc]\b/i;
@@ -14402,24 +14608,21 @@ function wnRecipeShow(items,name,paste=false){
     if(paste&&steps.test(value))ended=true;
     const uncertain=paste&&(ended||idx<=first||header.test(value)||prose.test(value)||
       (first===-1&&idx===0&&items.length>1&&!/^[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(value)&&
-      (/\b(?:cake|cookies?|recipe|soup|ensalada|galletas|sopa|receta)\b/i.test(value)||items.slice(1).some(v=>/^(serves?|rinde|servings?|porciones)\b/i.test(v)))));const l=make('label');const c=make('input');c.type='checkbox';c.checked=!uncertain;c.value=value;c.onchange=wnRecipeUpdate;const span=make('span');span.textContent=value;l.append(c,span);wnRecipeReview.append(l);
-    if(value.length>100){
-      const wrap=make('div','wn-long-row');
-      const edit=make('textarea');edit.rows=3;edit.value=value;edit.maxLength=600;
-      edit.setAttribute('aria-label',lang('Edit ingredient','Editar ingrediente'));
-      const note=make('p');note.setAttribute('role','status');
-      const update=()=>{
-        c.value=edit.value.trim().replace(/\s+/g,' ');
-        const bad=!c.value||c.value.length>100||/[<>\u0000-\u001f\u007f-\u009f]/.test(c.value);
-        note.textContent=!c.checked?'':bad?lang('Shorten to 100 characters or uncheck this line.','Acorta a 100 caracteres o desmarca esta línea.'):lang('Edited','Editado');
-        c.dataset.invalid=bad?'1':'0';wnRecipeUpdate();
-      };
-      c.onchange=edit.oninput=update;
-      wrap.append(edit,note);wnRecipeReview.append(wrap);update();
-    }
-  }wnRecipeName.value=name||lang('Recipe ingredients','Ingredientes de receta');wnRecipeName.hidden=false;wnRecipeName.required=true;wnRecipeStatusSet('review');
+      (/\b(?:cake|cookies?|recipe|soup|ensalada|galletas|sopa|receta)\b/i.test(value)||items.slice(1).some(v=>/^(serves?|rinde|servings?|porciones)\b/i.test(v)))));
+    const section=/^(?:(?:for (?:the )?|para (?:el |la )?)?(?:dressing|garnish|sauce|filling|topping|aderezo|guarnición|salsa|relleno|decorar|decoración)|.{1,60}:)\s*:?$/iu.test(value);
+    const instruction=/^(?:boil|drain|serve|simmer|pour|cook|chop|slice|remove|bring|rinse|toss|bake|hervir|hierve|escurrir|escurre|sirve|servir|cocina|cocer|mezclar|hornear)\s+|^\d+[.)]\s+/i.test(value);
+    const title=idx===0&&items.length>1&&items[1].toLowerCase().endsWith(' '+value.toLowerCase())&&/^[\d¼½¾⅓⅔]/.test(items[1]);
+    wnIngredient(value,uncertain||section||(paste&&(instruction||title)),idx,seen);
+  }
+  if(wnOther.children.length>1){
+    const n=wnOther.querySelectorAll('input').length;
+    wnOtherTitle.textContent=lang('Skipped lines','Líneas omitidas')+' ('+n+')';
+    wnRecipeReview.append(wnOther);
+  }
+  wnReviewMode(true);
+  wnRecipeName.value=name||lang('Recipe ingredients','Ingredientes de receta');wnRecipeName.hidden=false;wnRecipeName.required=true;wnRecipeStatusSet('review');
   if(paste)wnRecipeStatus.textContent=lang('Check the ingredients to keep. Titles and directions may be unchecked.','Marca los ingredientes que quieras conservar. Revisa los títulos y las instrucciones.');
-  wnRecipeSubmit.hidden=false;wnRecipeUpdate();}
+  wnRecipeSubmit.hidden=false;wnRecipeUpdate();wnRecipeReview.scrollTop=0;wnRecipeDialog.scrollTop=0;wnRecipeSubmit.focus({preventScroll:true});}
 wnRecipeButton.onclick=()=>{if(createDialog.open)createDialog.close();wnRecipeReset();wnRecipeOwner=activeIdentity?.id||null;wnRecipeDialog.showModal();if(!wnRecipeOwner)wnRecipeStatusSet('signin');wnRecipePaste.focus();};
 async function wnRecipeFetchLink(){if(wnRecipeBusy)return;if(!activeIdentity||activeIdentity.id!==wnRecipeOwner){wnRecipeStatusSet('signin');return;}const owner=activeIdentity.id,epoch=++wnRecipeEpoch;wnRecipeClearReview();wnRecipeLoad.disabled=true;wnRecipeStatusSet('reading');try{const r=await api('/api/identity/recipe/preview',{url:wnRecipeURL.value.trim()});if(epoch!==wnRecipeEpoch||activeIdentity?.id!==owner||!wnRecipeDialog.open)return;wnRecipeShow(r.items,r.name);}catch(e){if(epoch===wnRecipeEpoch)wnRecipeStatusSet({'recipe_access_blocked':'blocked','recipe_no_data':'nodata','recipe_multiple':'multiple','invalid_recipe_url':'invalid','recipe_busy':'busy','recipe_signin':'signin','recipe_site_unsupported':'unsupported','recipe_disabled':'disabled'}[e.message]||'unavailable');}finally{if(epoch===wnRecipeEpoch)wnRecipeLoad.disabled=false;}};
 wnRecipePasteToggle.onclick=()=>{if(wnRecipeBusy)return;wnRecipeEpoch++;wnRecipeLoad.disabled=false;wnRecipeClearReview();wnRecipeStatusSet('');wnRecipePaste.hidden=false;wnRecipePasteReview.hidden=false;wnRecipePaste.focus();};
@@ -14440,14 +14643,21 @@ wnRecipePaste.oninput=()=>{
   wnRecipeClearReview();
   wnRecipeStatusSet('');
 };
-wnRecipePanel.append(wnRecipePaste,wnRecipeLoad,wnRecipeStatus,wnRecipeReview);wnRecipeForm.append(wnRecipeHeading,wnRecipeHero,wnRecipeIntro,wnRecipePanel,wnRecipeName,wnRecipeSubmit,wnRecipeCancel);wnRecipeDialog.append(wnRecipeForm);document.body.append(wnRecipeDialog);suggestions.append(wnRecipeButton);
+wnRecipePanel.append(wnRecipePaste,wnRecipeLoad,wnRecipeStatus,wnRecipeReview);wnRecipeForm.append(wnRecipeHeading,wnRecipeHero,wnRecipeIntro,wnRecipePanel,wnRecipeName,wnRecipeSubmit,wnEditSource,wnRecipeCancel);wnRecipeDialog.append(wnRecipeForm);document.body.append(wnRecipeDialog);suggestions.append(wnRecipeButton);
 wnRecipeCancel.onclick=()=>{if(!wnRecipeBusy)wnRecipeDialog.close();};wnRecipeDialog.addEventListener('cancel',e=>{if(wnRecipeBusy)e.preventDefault();});wnRecipeDialog.addEventListener('close',wnRecipeReset);
 wnRecipeForm.onsubmit=by('createForm').onsubmit;
-window.wnRecipeSelection=()=>!wnRecipeDialog.open||!activeIdentity||activeIdentity.id!==wnRecipeOwner?[]:[...wnRecipeReview.querySelectorAll('input:checked')].map(x=>x.value);
+window.wnRecipeSelection=()=>!wnRecipeDialog.open||!activeIdentity||activeIdentity.id!==wnRecipeOwner?[]:[...wnRecipeReview.querySelectorAll('input:checked')].sort((a,b)=>a.dataset.order-b.dataset.order).map(x=>x.value);
 window.wnRecipeCurrentOwner=()=>activeIdentity?.id||null;window.wnRecipeAccountChanged=()=>{if(wnRecipeDialog.open&&wnRecipeOwner!==window.wnRecipeCurrentOwner()){wnRecipeDialog.close();wnRecipeReset();}};
-window.wnRecipeSetBusy=v=>{wnRecipeBusy=v;wnRecipeCancel.disabled=v;
+window.wnRecipeSaveFailed=()=>{wnRecipeForm.dataset.failed='1'};
+window.wnRecipeSetBusy=v=>{wnRecipeBusy=v;wnRecipeCancel.disabled=v;wnRecipeName.disabled=wnEditSource.disabled=v;
   for(const n of wnRecipeReview.querySelectorAll('input,textarea'))n.disabled=v;
-  wnRecipeLoad.disabled=v;wnRecipePasteToggle.disabled=v;wnRecipePasteReview.disabled=v;wnRecipePaste.disabled=v;wnRecipeUpdate();};
+  wnRecipeLoad.disabled=v;wnRecipePasteToggle.disabled=v;wnRecipePasteReview.disabled=v;wnRecipePaste.disabled=v;wnRecipeUpdate();
+  if(!v&&wnRecipeForm.dataset.failed){
+    delete wnRecipeForm.dataset.failed;
+    wnRecipeStatus.textContent=lang('Save not confirmed. Check My Lists or retry here without changing the ingredients.','No se confirmó. Revisa Mis listas o reintenta sin cambiar los ingredientes.');
+    wnRecipeStatus.scrollIntoView({block:'nearest'});
+  }
+};
 new MutationObserver(wnRecipeLabels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});wnRecipeReset();wnRecipeLabels();
 
 // Retired Smart Text feature retained as an uncalled function; no DOM or handlers initialized.
