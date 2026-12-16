@@ -5548,6 +5548,8 @@ class Handler(SimpleHTTPRequestHandler):
                     obj = json.loads(row['data'])
                     items = obj['items']
                     shop = obj['shopping']
+                    if action in ('done','lastCall') and 'tripId' in data and (not shop or shop['id']!=data['tripId']):
+                        return self.reply(409, {'error':'Trip changed'})
                     now = time.time()
                     kind = obj.get('template', '')
                     if kind == 'bills' and action in ('start', 'lastCall', 'lastCallResponse', 'done'):
@@ -5714,6 +5716,11 @@ class Handler(SimpleHTTPRequestHandler):
                             x for x in items
                             if x['id'] != data.get('itemId')
                         ]
+
+                    elif action == 'resumeShopping':
+                        if not shop or not member_id or shop.get('memberId')!=member_id or data.get('tripId')!=shop.get('id'):
+                            return self.reply(409, {'error':'Trip changed'})
+                        shop['activeAt']=now
 
                     elif action == 'start':
                         if shop:
@@ -5931,6 +5938,8 @@ class Handler(SimpleHTTPRequestHandler):
                     obj['events'] = obj['events'][-100:]
 
                     changed_items = wn95_before is not None and wn95_before != json.dumps(obj['items'], sort_keys=True)
+                    if shop and member_id and shop.get('memberId')==member_id and (changed_items or action=='lastCall') and now-(shop.get('activeAt') or shop.get('startedAt') or 0)<3600:
+                        shop['activeAt']=now
                     last_item_edit = obj.get('lastItemEditAt', row['updated'])
                     if not isinstance(last_item_edit, (int, float)) or not 0 <= last_item_edit <= now:
                         last_item_edit = now

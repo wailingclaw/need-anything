@@ -94,6 +94,7 @@ function shell(){
 }
 const active=x=>x.offerStatus==='open'&&Date.parse(x.expiresAt)>Date.now()
 const needs=x=>x.kind==='quick_ask_request'?x.response==='pending'&&active(x):x.pending===true||x.kind==='connection_request'||x.kind==='circle_invitation'||(x.kind==='list_invitation'&&x.listStatus==='pending')
+const replyText=x=>ask(x)&&['I can help!','I got you'].includes(x.responseText)?tr(x.responseText,'Yo me encargo'):x.responseText
 const ask=x=>x.message?.startsWith('[Quick Request] ')
 const original=x=>(x.message||'').replace(/^\[Quick Request\] /,'')
 const decline=x=>ask(x)?tr('Maybe next time','Quizás después'):tr('I’m good','Estoy bien')
@@ -121,7 +122,7 @@ const when=x=>new Date(x.expiresAt).toLocaleString(document.documentElement.lang
 function context(x,parts=false){
  const body=original(x)
  const title=ask(x)?(outgoing(x)?tr('You asked','Pediste'):tr('Quick Ask','Pide algo')):(outgoing(x)?tr('You offered','Ofreciste'):tr('Quick Offer','Oferta rápida'))
- const reply=x.latest||x.responseText||(x.response==='no'?decline(x):'')
+ const reply=x.latest||replyText(x)||(x.response==='no'?decline(x):'')
  const state=x.offerStatus==='completed'?tr('Completed','Completada'):x.offerStatus==='canceled'?tr('Canceled','Cancelada')
    :x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())?(x.response==='yes'?tr('Replies closed','Respuestas cerradas'):tr('Expired','Vencida'))
    :!active(x)?tr('Closed','Cerrada'):x.response==='pending'?tr('Waiting','Pendiente'):x.response==='no'?tr('Declined','Rechazada'):tr('Replied','Respondida')
@@ -254,7 +255,7 @@ function draw(){
  const y=dialog.scrollTop
  shell();tabs.hidden=false;list.replaceChildren()
  const all=events.filter(x=>!hidden.has(x.id)),count=all.filter(needs).length
- tabs.replaceChildren(...[tr('All','Todo'),tr('Needs You','Pendiente')+(count?'  '+count:''),tr('Sent','Enviados'),tr('Activity','Actividad')].map((name,i)=>{
+ tabs.replaceChildren(...[tr('All','Todo'),tr('Needs You',count===1?'Pendiente':'Pendientes')+(count?'  '+count:''),tr('Sent','Enviados'),tr('Activity','Actividad')].map((name,i)=>{
    const b=btn(name,()=>{tab=i;dialog.scrollTop=0;if(i===2)loadSent();else draw();tabs.children[i]?.focus()});b.classList.toggle('wnAttention',i===1&&!!count);b.setAttribute('aria-pressed',String(tab===i));return b
  }))
  if(tab===2){
@@ -345,7 +346,7 @@ async function loadMessages(payload={}){
    const mine=x.kind==='quick_ask_response'
    const bubble=(v,own)=>api.translate(el('p',own?'wu-mine':'wu-theirs'),v)
    const parts=[bubble(original(x),mine)]
-   if(x.responseText||x.response==='no')parts.push(bubble(x.responseText||decline(x),!mine))
+   if(x.responseText||x.response==='no')parts.push(bubble(replyText(x)||decline(x),!mine))
    for(const m of data.messages)parts.push(bubble(m.body,m.mine))
    const actions=el('div','notification-actions')
    x.canSend=!!data.active
