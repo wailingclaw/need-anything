@@ -39,7 +39,7 @@ async function preferences(){
      field.type='time';field.value=quiet[i]||'';controls.push(field);label.append(field);panel.append(label)
    }
    const selected={}
-   const people=new Map(events.map(x=>[x.actor.id,'@'+x.actor.username]))
+   const people=new Map(events.flatMap(x=>x.editors||[x.actor]).map(person=>[person.id,'@'+person.username]))
    for(const [key,title,choices] of [['people',tr('Mute people','Silenciar personas'),people],['lists',tr('Mute lists','Silenciar listas'),new Map(ctx.lists().map(x=>[x.id,x.name]))]]){
      selected[key]=new Set(opt[key]||[])
      for(const value of selected[key])if(!choices.has(value))choices.set(value,tr('Previously muted','Silenciado antes'))
@@ -148,7 +148,7 @@ function dismiss(x){
  pending.set(x.id,setTimeout(async()=>{
    pending.delete(x.id);undo.replaceChildren()
    if(!ctx.valid())return
-   try{await ctx.request('notifications/dismiss',{notificationId:x.id});if(ctx.valid())ctx.refresh()}
+   try{await ctx.request('notifications/dismiss',{notificationId:x.id,editBatch:x.editBatch});if(ctx.valid())ctx.refresh()}
    catch(e){if(ctx.valid()){revert();status.textContent=e.message}}
  },5500))
  undo.replaceChildren(tr('Dismissed','Oculto'),btn(tr('Undo','Deshacer'),revert))
@@ -257,7 +257,7 @@ function category(x){
  }
  if(x.kind==='lastCall')return ['lastCall','lastCall',tr('Last Call','Última llamada')]
  const labels={
-   changes:x.shopAddition&&!x.readAt?tr('Added to your trip','Agregó algo a tu compra'):Number(x.edits)===1?tr('1 list change','1 cambio en la lista'):tr(x.edits+' list changes',x.edits+' cambios en la lista'),
+   changes:x.shopAddition&&!x.readAt?tr('Added to your trip','Novedades en tu compra'):Number(x.edits)===1?tr('1 list change','1 cambio en la lista'):tr(x.edits+' list changes',x.edits+' cambios en la lista'),
    start:tr('Shopping started','Compra iniciada'),done:tr('Shopping finished','Compra terminada'),
    list_invitation:tr('List invitation','Invitación a una lista'),list_accepted:tr('List joined','Se unió a la lista'),
    circle_invitation:tr('Group invitation','Invitación de grupo'),circle_accepted:tr('Group joined','Se unió al grupo'),
@@ -274,7 +274,8 @@ function decorate(card,x,detail){
  art.alt='';art.src=api.art(key)
  card.dataset.signal=tone
  const byline=el('div','wu-byline')
- byline.append(el('strong','wu-type',type),el('bdi','wu-who','@'+x.actor.username))
+ const who=x.editors?.length>1?tr(x.editors.length+' people',x.editors.length+' personas'):'@'+x.actor.username
+ byline.append(el('strong','wu-type',type),el('bdi','wu-who',who))
  const emblem=el('span','wu-emblem')
  emblem.append(tone==='invite'&&badge?badge:art)
  header.replaceChildren(emblem,byline,stamp)
@@ -283,6 +284,7 @@ function decorate(card,x,detail){
    detail.classList.add('wu-body')
    header.after(detail)
    if(tripKinds.has(x.kind))detail.classList.add('wu-title')
+   if(x.editors?.length>1)detail.after(el('small','muted',x.editors.map(person=>'@'+person.username).join(', ')))
    if(x.quickAskRecipientId&&!card.classList.contains('wn-sent'))addTime(x,card,detail)
  }
 }
@@ -755,7 +757,7 @@ dialog.addEventListener('close',()=>{
 // Resolve only against the current account's visible inbox.
 function revealAlert(notificationId){
  if(!api?.valid())return false
- const item=events.find(x=>(x.id===notificationId||x.quickAskNoticeIds?.includes(notificationId))&&!hidden.has(x.id))
+ const item=events.find(x=>(x.id===notificationId||x.quickAskNoticeIds?.includes(notificationId)||x.editBatch?.some(pair=>pair[0]===notificationId))&&!hidden.has(x.id))
  if(saving)return false
  serial++;thread=null;tab=0;dialog.scrollTop=0;input.value='';retry=null
  draw()

@@ -24,7 +24,6 @@
   & .we-bar {display:flex!important;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
   & .we-bar strong {font-size:clamp(22px,6.8vw,31px);letter-spacing:-.045em;color:white!important;font-weight:800}
   & .we-bar strong span {color:#61caff!important}
-  & .we-access {display:flex;align-items:center;justify-content:center;gap:5px;width:auto!important;border:1px solid #466392!important;border-radius:40px!important;padding:6px 10px!important;background:#0f1e39!important;color:white!important;font-weight:700!important;font-size:calc(.88 * var(--we-font));min-height:44px!important}
   & :is(button,input,a):focus-visible {outline:3px solid #fff!important;outline-offset:2px}
   & :is(#wnUWStandard,#identityGuestPanel form>button.primary) {
     min-height:54px!important; height:auto!important;width:100%!important;padding:11px!important;
@@ -87,4 +86,171 @@
     & #identityGuestPanel.wn-auth-guest #identityCreateForm:not(.hide) {row-gap:5px!important}
     & >.stack {gap:6px!important}
   }
+}
+/* Shared guest, profile and accessibility controls */
+html:root :is(#wnEntry,#identityProfileDialog,#wnUWelcome,#wnFirstLook,#wnUniversal,#wnEasyShortcut) .we-seal {
+  box-sizing:border-box;display:inline-grid!important;place-items:center;flex:none;
+  width:31px;height:31px;border-radius:50%;color:#fff!important;
+  border:1.5px solid transparent;
+  background:radial-gradient(ellipse at 30% 5%,#5485ec 0%,#353688 44%,#1d175a 77%,#5038a2) padding-box,
+    linear-gradient(145deg,#fff 5%,#71ebff 26%,#5eafff 39%,#f1aaff 65%,#ffd778 89%) border-box;
+  box-shadow:inset 0 1px 3px #dcfeff99,0 0 10px #4485ff55;
+}
+html:root :is(#wnEntry,#identityProfileDialog,#wnUWelcome,#wnFirstLook,#wnUniversal,#wnEasyShortcut) .we-seal svg{
+  display:block!important;width:100%!important;height:100%!important;filter:drop-shadow(0 1px 1px #002063);
+}
+html:root :is(#wnUWelcome,#identityProfileDialog,#wnFirstLook,#wnEntry) :is(.we-bar,.we-look-tools) button.we-access {
+  display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;gap:8px;
+  width:auto!important;max-width:100%!important;min-height:46px!important;height:auto!important;
+  padding:5px 14px 5px 6px!important;margin:0!important;border:1px solid transparent!important;border-radius:28px!important;
+  background:linear-gradient(110deg,#172e5a,#231947) padding-box,linear-gradient(115deg,#99e9ff,#69a7ff 44%,#bd91ff 87%,#ffcf90) border-box!important;
+  box-shadow:inset 0 1px 5px #adddff2e,0 0 13px #418bff36!important;
+  color:white!important;font-size:calc(.91rem * var(--wn-type-scale,1))!important;line-height:1.2!important;font-weight:700!important;
+}
+html:root #wnEntry .we-bar {
+  display:flex!important;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px;
+}
+html:root #wnEntry {margin:clamp(4px,4dvh,48px) auto 22px;}
+#wnEntry .we-bar strong {font-size:clamp(1.3rem,6vw,1.7rem);letter-spacing:-.04em;color:white}
+#wnEntry .we-bar strong span{color:#73ceff}
+html:root[data-entry=checking] #wnEntry .we-bar{visibility:hidden}
+html:root #identityProfileDialog:is([data-wn-account-mode=recover],[data-wn-account-mode=recovery-key]) .we-bar{
+  display:flex!important;align-items:center;justify-content:flex-end;margin-block:0 6px;
+}
+#identityProfileDialog:is([data-wn-account-mode=recover],[data-wn-account-mode=recovery-key]) .we-bar strong{display:none}
+html:root #identityProfileDialog:has(#identityMemberPanel #wnPersonalizePrompt) #identityMemberPanel[data-profile-page=home] #wnProfileHub button.wn-profile-option#wnProfileAccess {
+  background:linear-gradient(115deg,#192947,#211830) padding-box,linear-gradient(105deg,#8edaff,#ad91ef) border-box!important;
+  border:1px solid transparent!important;color:white!important;
+}
+html:root #identityProfileDialog #wnProfileHub #wnProfileAccess .we-seal {width:26px;height:26px}
+html:root #identityProfileDialog:not(.na-emblem-editing):has(#identityMemberPanel[data-profile-page=home]:not(.hide) #wnPersonalizePrompt.hide)>.stack>.row:has(#identityDialogHeading){
+  height:max(13cqw,60px);position:relative;justify-content:center!important;padding:0 50px!important;
+}
+html:root :is(#wnUWelcome,#identityProfileDialog,#wnFirstLook,#wnEntry) button.we-access:active,
+html:root :is(#wnFirstLook,#wnUniversal,#wnFirstStep) button:active {filter:brightness(1.25)}
+html:root :is(#wnUWelcome,#identityProfileDialog,#wnFirstLook,#wnEntry,#wnUniversal,#wnFirstStep) :is(button,summary,input,select):focus-visible {
+  outline:3px solid white!important;outline-offset:2px!important;
+}
+html:root #wnUniversal[open],html:root :is(#wnFirstLook,#wnFirstStep)[open] {
+  box-sizing:border-box!important;width:min(94vw,440px)!important;max-width:94vw!important;max-height:94dvh!important;
+  margin:auto!important;padding:clamp(16px,5vw,25px)!important;
+  border-radius:26px!important;border:1px solid #769ee8!important;
+  background:radial-gradient(ellipse at 85% 0%,#192d59 0%,transparent 63%),linear-gradient(165deg,#091633,#080a1b)!important;
+  box-shadow:0 0 23px #3069d84a,inset 0 1px 5px #568bf64a!important;overflow:auto;
+  color:#fff!important;font-size:calc(1rem * var(--wn-type-scale,1));line-height:1.4;
+  overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+html:root :is(#wnUniversal,#wnFirstLook,#wnFirstStep)::backdrop{background:#000513cf!important;backdrop-filter:blur(8px)}
+html:root #wnUniversal .wn-u-top{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
+html:root #wnUniversal .wn-u-emblem{display:grid!important;background:none!important;box-shadow:none!important;border:none!important;padding:0!important;width:34px;height:34px}
+html:root #wnUniversal #wnUTitle{font-size:1.22em!important;line-height:1.2;color:white!important}
+html:root #wnUniversal #wnUClose{width:auto!important;min-height:44px;height:auto;color:#fff!important;background:#101b36!important;border:1px solid #849bc3!important;border-radius:14px!important;font-size:.94em;padding:8px 12px}
+html:root #wnUniversal #wnEasyChoice{border:1px solid #7461ad!important;border-radius:18px!important;background:linear-gradient(120deg,#322959,#191937)!important;padding:8px 14px 12px!important}
+html:root #wnUniversal #wnEasyChoice:has([aria-checked=true]){border-color:#d4b4ff!important;box-shadow:0 0 13px #c99aff36}
+html:root #wnUniversal #wnEasySwitch{color:white!important;font-size:1.04em;min-height:44px!important;gap:6px;flex-wrap:wrap}
+html:root #wnUniversal #wnEasyHelp{font-size:.94em!important;line-height:1.4;color:#e0dcf8!important;margin:0!important}
+html:root #wnUniversal #wnReadTitle{font-size:1.02em!important;color:white!important;margin:16px 0 9px}
+html:root #wnUniversal :is(#wnReadSizes,.we-langs){display:flex;gap:6px;flex-wrap:wrap;border:0;padding:0;margin:0}
+html:root #wnUniversal :is(#wnReadSizes,.we-langs) button{
+  color:#ebf3ff!important;background:#0d1730!important;border:1px solid #61769f!important;
+  font-size:.94em!important;margin:0!important;padding:8px 4px!important;
+  border-radius:14px!important;min-height:47px!important;flex:1 1 min-content;height:auto!important;
+}
+html:root #wnUniversal :is(#wnReadSizes,.we-langs) button[aria-pressed=true]{
+  background:linear-gradient(145deg,#d7ecff,#a6caff)!important;border-color:#e5faff!important;color:#09122b!important;font-weight:750!important;
+  text-decoration:underline;text-underline-offset:3px;box-shadow:0 0 11px #558aff40;
+}
+html:root #wnUniversal .we-reduce {display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse;gap:10px;min-height:58px;cursor:pointer;color:white;margin-top:6px;font-weight:600}
+html:root #wnUniversal .we-reduce input {appearance:auto!important;accent-color:#b5cdff!important;flex:none;width:23px!important;height:23px!important;min-height:0!important;margin:0 6px 0 0}
+html:root #wnUniversal .we-language{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+html:root #wnUniversal .we-langs{flex:1 1 160px}
+html:root #wnUniversal .we-tools {border:1px solid #514e83;border-radius:18px;background:#151934;color:white;padding:0 13px;margin:0}
+html:root #wnUniversal .we-tools>summary{display:flex;gap:9px;align-items:center;min-height:56px;color:#eeeaff;cursor:pointer;font-size:1em;font-weight:700;list-style:none;padding:0}
+html:root #wnUniversal .we-tools>summary::-webkit-details-marker{display:none}
+html:root #wnUniversal .we-tools>summary::after{content:'+';margin-left:auto;font-size:1.35em;color:#c8baff}
+html:root #wnUniversal .we-tools[open]>summary::after{content:'−'}
+html:root #wnUniversal .we-tools>summary img{width:32px;height:32px}
+html:root #wnUniversal .we-device-note{text-align:center;font-size:.86em;color:#becfec;margin:14px 0 0}
+html:root #wnUniversal .we-tools :is(.wn-u-hero,#wnUForm,.wn-u-result){max-width:100%;min-width:0}
+html:root #wnUniversal .we-tools .wn-u-input{flex-wrap:wrap}
+html:root #wnUniversal .we-tools .wn-u-input input{width:100%;min-width:80px;flex:1 1 120px}
+html:root #wnUniversal .we-tools :is(button,select){max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;height:auto}
+html:root #wnUniversal .we-tools :is(#wnUIntro,#wnUPrivacy){color:#c1d4f1;font-size:.93em}
+html:root #wnUniversal .we-tools .wn-u-grid{grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr))}
+html:root #wnUniversal #wnUOptions label{min-height:44px;line-height:1.4}
+html:root #wnUniversal #wnUPreferences{margin-bottom:12px}
+html:root.wn-u-contrast #wnUniversal[open],html:root.wn-u-contrast #wnUniversal[open] :is(section,details,button,input,summary,select,span,label,strong,p,h2,h3,div){
+  background:#000!important;color:#fff!important;border-color:#fff!important;box-shadow:none!important;
+}
+html:root.wn-u-contrast #wnUniversal[open] button[aria-pressed=true]{color:#000!important;background:#fff!important}
+html:root #wnFirstLook[open]{display:grid!important;gap:18px!important;}
+#wnFirstLook .we-look-tools{display:flex;justify-content:space-between;gap:7px;align-items:center;flex-wrap:wrap}
+html:root #wnFirstLook .we-look-back{min-height:44px;width:auto;color:#dcecff!important;border:0!important;background:transparent!important;text-align:left;padding:0 6px!important;font-size:.97em!important;}
+html:root :is(#wnFirstLook,#wnFirstStep) h2 {font-weight:750;font-size:1.68em!important;line-height:1.12;text-align:center;text-wrap:balance;letter-spacing:-.03em;color:white!important;margin:3px auto!important}
+#wnFirstLook .we-for{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+html:root #wnFirstLook .we-for button{border-radius:18px!important;border:1px solid #516b9c!important;background:linear-gradient(150deg,#1b2b4c,#101c37)!important;position:relative;
+  padding:9px 1px 12px!important;color:white!important;font-size:.96em!important;font-weight:650!important;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:2px;line-height:1.25;white-space:normal;min-width:0}
+#wnFirstLook .we-for img{width:min(94%,57px);aspect-ratio:1;object-fit:contain}
+html:root #wnFirstLook .we-for button[aria-pressed=true]{color:#ffe6a7!important;border-color:#ffe08c!important;background:linear-gradient(137deg,#473836,#251e35)!important;box-shadow:inset 0 0 14px #febe6529,0 0 10px #ffd58025}
+#wnFirstLook .we-for button[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:6px;color:#ffe3a4}
+#wnFirstLook .we-stories{display:grid;gap:10px}
+#wnFirstLook .we-example{display:grid;grid-template-columns:42px 1fr;gap:3px 10px;padding:13px;border:1px solid #a98c58;background:linear-gradient(110deg,#322734,#1e1a25);border-radius:18px}
+#wnFirstLook .we-example img{width:42px;height:42px;object-fit:contain;grid-row:1/3;align-self:center}
+#wnFirstLook .we-example strong{color:#ffdb8b!important;font-size:.96em}
+#wnFirstLook :is(.we-request,.we-privacy){border-color:#488e8f;background:linear-gradient(110deg,#102f3f,#121f32)}
+#wnFirstLook :is(.we-request,.we-privacy) strong{color:#9af0df!important}
+html:root #wnFirstLook .we-example p{font-size:1em;margin:0;color:white!important;line-height:1.33}
+html:root #wnFirstLook .we-safe {text-align:center;color:#c2d2ee!important;font-size:.87em;margin:-8px 0 0}
+html:root :is(#wnFirstLook .we-continue,#wnFirstStep button.primary){width:100%;padding:12px!important;background:linear-gradient(#ffecb4,#ffc557)!important;border:1px solid #ffeead!important;border-radius:17px!important;color:#101123!important;font-size:1.13em!important;font-weight:750!important;min-height:54px!important;}
+html:root #wnFirstStep[open]{display:grid!important;gap:13px;text-align:center}
+#wnFirstStep img{display:block;width:85px;margin:0 auto}
+html:root #wnFirstStep p{color:#dce7ff!important;margin:0 0 7px;line-height:1.5}
+html:root #wnFirstStep button{min-height:48px!important;color:#fff;border:1px solid #7290ba;background:#152444;border-radius:16px;}
+html:root #wnFirstStep button.wn-start-skip{background:transparent!important;border:0!important;text-decoration:underline;}
+@media(max-width:370px){
+  html:root #wnFirstLook[open]{gap:13px!important}
+  html:root #wnFirstLook .we-for{gap:6px}
+  html:root #wnFirstLook .we-for button{font-size:.89em!important}
+  #wnFirstLook .we-example{grid-template-columns:32px minmax(0,1fr);padding:10px;gap:3px 7px}
+  #wnFirstLook .we-example img{width:32px;height:32px}
+}
+@media(forced-colors:active){
+  html:root :is(#wnFirstLook,#wnUniversal,#wnFirstStep,#wnUWelcome,#identityProfileDialog,#wnEntry) :is(button,summary,.we-seal){border:1px solid ButtonText!important}
+  html:root :is(#wnUniversal,#wnFirstLook) button[aria-pressed=true]{outline:2px solid Highlight!important}
+}
+/* Leave the profile close button its own hit target on the recovery form. */
+html:root #identityProfileDialog[data-wn-account-mode=recover] .we-bar {justify-content:flex-start;margin-right:43px}
+html:root #identityProfileDialog[data-wn-account-mode=recover] .we-bar button.we-access {padding-right:10px!important}
+html:root #identityProfileDialog[data-wn-account-mode=recover] #closeIdentityProfile {top:0;right:0}
+html:root[data-wn-easy] main.wn-r-home #appBrand #wnEasyShortcut::before{content:none}
+html:root[data-wn-easy] main.wn-r-home #appBrand #wnEasyShortcut{
+  color:white!important;background:linear-gradient(115deg,#162844,#261736) padding-box,linear-gradient(122deg,#8edaff,#ba97fe) border-box!important;
+  border:1px solid transparent!important;gap:6px;padding:5px 9px 5px 5px!important;
+}
+html:root #wnEasyShortcut .we-seal{width:25px;height:25px}
+html:root .wn-u-optional-entry:not([hidden]){
+  background:radial-gradient(ellipse at 30% 5%,#5485ec 0%,#353688 44%,#1d175a 77%,#5038a2) padding-box,
+    linear-gradient(145deg,#fff 5%,#71ebff 26%,#5eafff 39%,#f1aaff 65%,#ffd778 89%) border-box!important;
+  border:2px solid transparent!important;box-shadow:inset 0 1px 3px #dcfeff99,0 0 10px #4485ff55!important}
+html:root #wnUniversal #wnUTitle{flex:1 1 max-content;overflow-wrap:normal}
+html:root #wnUniversal #wnUClose{margin-left:auto}
+html:root #wnUniversal :is(#wnReadSizes,.we-langs) button {flex:1 0 auto!important;min-width:max-content}
+@media(max-width:365px) {
+  html:root #wnUniversal #wnUTitle{font-size:1.02em!important;flex:1 1 max-content;width:auto}
+  html:root #wnUniversal .wn-u-top{gap:4px}
+  html:root #wnUniversal #wnUClose{padding:5px 8px!important;font-size:.88em}
+  html:root #wnUniversal #wnReadSizes button{padding:7px 2px!important}
+  html:root #wnUniversal #wnReadSizes{gap:4px}
+  html:root #wnFirstLook .we-look-tools{gap:2px}
+  html:root #wnFirstLook .we-look-back{font-size:.87em;padding:0 2px!important}
+  html:root #wnFirstLook .we-look-tools button.we-access{gap:4px;padding-right:9px!important}
+  html:root #wnFirstLook h2{font-size:1.43em!important}
+  html:root #wnEasyShortcut .we-seal{width:22px;height:22px}
+  html:root[data-wn-easy] main.wn-r-home #appBrand #wnEasyShortcut{padding:5px!important;gap:3px}
+}
+@media(max-height:620px){
+  html:root dialog#wnUWelcome.we-ready[open] .we-stage{height:min(36dvh,62vw)!important}
+}
+@media(forced-colors:active){
+  html:root #wnEasyShortcut .we-seal,html:root .wn-u-optional-entry:not([hidden]){border:1px solid ButtonText!important}
 }

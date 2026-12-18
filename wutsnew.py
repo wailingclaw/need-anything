@@ -1,5 +1,6 @@
 """Optional private preview features. Leave pre-026 installations unchanged."""
 import re
+from datetime import datetime
 
 
 def ready(db):
@@ -16,12 +17,12 @@ def record(db,lid,actor,kind,trip):
     ), grouped AS (
       UPDATE public.wn_inbox_lists SET edits=edits+1,created_at=now()
       WHERE list_id=%s AND actor_id=%s AND kind='changes' AND %s='changes'
-        AND created_at>now()-interval '5 minutes' AND dismissed_at IS NULL AND read_at IS NULL
+        AND trip IS NOT DISTINCT FROM %s AND created_at>now()-interval '5 minutes' AND dismissed_at IS NULL AND read_at IS NULL
         AND recipient_id IN (SELECT account_id FROM targets) RETURNING recipient_id
     )
     INSERT INTO public.wn_inbox_lists(list_id,recipient_id,actor_id,kind,trip)
       SELECT %s,account_id,%s,%s,%s FROM targets WHERE account_id NOT IN (SELECT recipient_id FROM grouped)
-    """,(lid,actor,actor,actor,lid,actor,kind,lid,actor,kind,trip))
+    """,(lid,actor,actor,actor,lid,actor,kind,trip,lid,actor,kind,trip))
 
 
 def before_last_call(shop, answer):
@@ -51,6 +52,59 @@ def activity(db,owner,identity):
             listName=r['title'],trip=r['trip'],pending=active,edits=r['edits'],createdAt=r['created_at'].isoformat(),
             readAt=r['read_at'].isoformat() if r['read_at'] else None))
     return items
+
+
+def group_edits(items):
+    # The visibility query has already checked membership and blocks. Keep the
+    # underlying records separate so later revocation removes only that person.
+    visible, batches = [], {}
+    for x in items:
+        if x['kind'] != 'changes':
+            visible.append(x)
+            continue
+        key = x['listId'], x['trip'], x['readAt']
+        group = batches.get(key)
+        stamp = datetime.fromisoformat(x['createdAt'])
+        if not group or (group[0]-stamp).total_seconds()>300 or len(group[1]['editBatch'])>=50:
+            group = batches[key] = (stamp, dict(x,editBatch=[],editors=[],edits=0))
+            visible.append(group[1])
+        card = group[1]
+        card['editBatch'].append([x['id'], x['createdAt']])
+        card['edits'] += x['edits']
+        if x.get('shopAddition') and not card.get('shopAddition'):
+            card['shopAddition'] = x['shopAddition']
+            card['actor'] = x['actor']
+        person = dict(id=x['actor']['id'],username=x['actor']['username'])
+        if person not in card['editors']:
+            card['editors'].append(person)
+    return visible
+
+
+def ack_edits(db,owner,nid,edits,dismiss):
+    # A delayed dismissal or mark-read must not hide another person's later edit.
+    if not isinstance(edits,list) or not 1 <= len(edits) <= 50:
+        return None
+    ids, times = [], []
+    for pair in edits:
+        if not isinstance(pair,list) or len(pair)!=2 or not all(isinstance(v,str) and len(v)<=64 for v in pair):
+            return None
+        try:
+            stamp=datetime.fromisoformat(pair[1])
+        except ValueError:
+            return None
+        if not stamp.tzinfo or not re.fullmatch(r'[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}',pair[0]):
+            return None
+        ids.append(pair[0])
+        times.append(stamp)
+    if nid!=ids[0]:
+        return None
+    return db.execute("""UPDATE public.wn_inbox_lists e SET read_at=coalesce(e.read_at,now()),
+            dismissed_at=CASE WHEN %s THEN now() ELSE e.dismissed_at END
+        FROM unnest(%s::uuid[],%s::timestamptz[]) AS batch(id,stamp), public.wn_inbox_lists first
+        WHERE e.id=batch.id AND e.created_at=batch.stamp AND e.recipient_id=%s AND e.kind='changes'
+            AND first.id=%s AND first.kind='changes' AND first.recipient_id=e.recipient_id
+            AND first.list_id=e.list_id AND first.trip IS NOT DISTINCT FROM e.trip
+        RETURNING first.id""",(dismiss,ids,times,owner,nid)).fetchone()
 
 
 def options(db,owner,data):
