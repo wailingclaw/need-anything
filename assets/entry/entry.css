@@ -1,0 +1,90 @@
+/* Strong scoping keeps the shared member profile and recovery views untouched. */
+.we-bar,.we-portrait,.we-back { display:none!important }
+:root dialog:is(#wnUWelcome,#identityProfileDialog:is([data-wn-account-mode="login"],[data-wn-account-mode="create"]):has(#identityGuestPanel:not(.hide))).we-ready[open] {
+  --we-font:calc(1rem * var(--wn-type-scale,1));
+  --we-ice:#9cd6ff;
+  box-sizing:border-box!important;
+  width:min(100vw,460px)!important; max-width:100vw!important;
+  height:fit-content!important;min-height:0!important;max-height:100vh!important;max-height:100dvh!important;
+  margin:auto!important; padding:clamp(18px,6vw,30px)!important;
+  border:0!important; border-radius:0!important;
+  color:white!important;background:transparent!important;box-shadow:none!important;
+  overflow:auto!important;overscroll-behavior:contain;
+  &::backdrop {background:radial-gradient(ellipse at 75% 23%,#102959 0%,transparent 50%),linear-gradient(155deg,#07132e,#030713 66%)!important}
+  &#wnUWelcome {
+  width:min(94vw,460px)!important; max-width:94vw!important;
+  height:fit-content!important;min-height:0!important;max-height:94vh!important;max-height:94dvh!important;
+  margin:auto!important; padding:clamp(12px,4.2vw,23px)!important;
+  border:2px solid #c6faff!important; border-radius:clamp(20px,6vw,32px)!important;
+  color:white!important;background:radial-gradient(ellipse at 50% 39%,#072456,#001132 53%,#00091f 96%)!important;
+  box-shadow:0 0 4px #fff,0 0 10px #00bcff,0 0 24px #0056ed,inset 0 0 5px #00caff,inset 0 0 16px #0068da!important;
+  &::backdrop {background:#000617!important}
+  }
+  &::before {content:none!important}
+  & .we-bar {display:flex!important;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+  & .we-bar strong {font-size:clamp(22px,6.8vw,31px);letter-spacing:-.045em;color:white!important;font-weight:800}
+  & .we-bar strong span {color:#61caff!important}
+  & .we-access {display:flex;align-items:center;justify-content:center;gap:5px;width:auto!important;border:1px solid #466392!important;border-radius:40px!important;padding:6px 10px!important;background:#0f1e39!important;color:white!important;font-weight:700!important;font-size:calc(.88 * var(--we-font));min-height:44px!important}
+  & :is(button,input,a):focus-visible {outline:3px solid #fff!important;outline-offset:2px}
+  & :is(#wnUWStandard,#identityGuestPanel form>button.primary) {
+    min-height:54px!important; height:auto!important;width:100%!important;padding:11px!important;
+    background:linear-gradient(#ffeaac,#ffc653)!important;
+    color:#090811!important;border:1px solid #fff4ad!important;border-radius:18px!important;
+    font-size:calc(1.3 * var(--we-font))!important;font-weight:800!important;box-shadow:0 5px 22px #ffb73419!important;
+  }
+  & #wnUWLogin {min-height:52px!important;height:auto!important;color:white!important;font-size:calc(1.28 * var(--we-font))!important;font-weight:750!important;background:transparent!important;border:1px solid #6686bf!important;border-radius:17px!important;text-decoration:none!important;margin:0!important;padding:10px!important}
+  & .we-back {display:grid!important;place-items:center;min-width:44px;width:44px;min-height:44px;padding:0!important;background:none!important;color:white!important;border:none!important;margin-left:-10px}
+  & #closeIdentityProfile,& .wn-auth-brand,& .wn-welcome-brand,& #wnUWCopy,& .wn-welcome-footer,& .wn-welcome-accessibility {display:none!important}
+  &:not([data-entry-invite]) #identityGuestPanel>p.muted:first-of-type {display:none!important}
+  & >.stack {gap:10px!important}
+  & .we-bar + .row {border-bottom:1px solid #3f6397;padding-bottom:0!important;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:3px!important;justify-content:flex-start!important}
+  & #identityDialogHeading {text-align:left!important;font-size:clamp(22px,6.6vw,31px)!important;line-height:1.08!important;font-weight:800!important;flex:1;min-width:0;overflow-wrap:anywhere}
+  & .we-portrait {display:block!important;flex:none;width:min(31%,112px);aspect-ratio:1;background:url(portraits.webp) left center/200% auto no-repeat;mask-image:linear-gradient(black 96%,transparent)}
+  &[data-wn-account-mode=login] .we-portrait {background-position:right center}
+  & #identityGuestPanel.wn-auth-guest:not(.hide) {gap:6px!important}
+  & #identityGuestPanel.wn-auth-guest form:not(.hide) {gap:7px!important}
+  & #identityGuestPanel label {font-size:var(--we-font)!important;font-weight:700!important}
+  & #identityGuestPanel input:not([type=checkbox]) {box-sizing:border-box!important;background:#101c34!important;color:white!important;border:1px solid #6686bf!important;min-height:48px!important;height:auto!important;font-size:max(16px,var(--we-font))!important;padding:11px!important;border-radius:14px!important}
+  & .we-password {position:relative}
+  & #identityGuestPanel .we-password input {padding-right:calc(5.2 * var(--we-font))!important}
+  & .we-show {position:absolute;inset:1px 2px 1px auto;background:transparent!important;color:white!important;border:0!important;width:auto!important;min-height:44px!important;padding:0 10px!important;font-size:calc(.93 * var(--we-font))!important}
+  & .we-hint {color:#b4c4de!important;font-size:calc(.88 * var(--we-font));line-height:1.3;margin:0 0 4px}
+  & label[for=identityNewDiscoverable] {justify-content:space-between;margin:0!important;min-height:44px}
+  & label[for=identityNewDiscoverable] span:not(.we-search) {display:none!important}
+  & #identityNewDiscoverable {appearance:none!important;box-sizing:border-box;width:50px!important;height:28px!important;min-height:28px!important;padding:0!important;background:#536078!important;border:1px solid white!important;border-radius:20px!important;cursor:pointer}
+  & #identityNewDiscoverable:checked {background:#0764d7!important}
+  & #identityNewDiscoverable::before {content:'';display:block;width:20px;height:20px;background:#fff;border-radius:50%;margin:3px}
+  & #identityNewDiscoverable:checked::before {transform:translateX(22px)}
+  & #identityGuestPanel :is(#identityRecoverToggle,#identityCreateToggle,#wnBackToSignIn) {color:white!important;min-height:44px!important;padding:6px 0!important;white-space:normal!important}
+  & #identityGuestPanel #identityRecoverToggle {text-align:left!important}
+  & .wn-rules-box {margin:0!important;display:grid!important;grid-template-columns:1fr 1.1fr!important;align-items:center;gap:0 12px!important;border:0!important;padding:0!important;background:transparent!important}
+  & .wn-rules-box :is(button,a,.wn-check) {display:flex;align-items:center;min-height:44px!important;font-size:calc(.88 * var(--we-font))!important;color:var(--we-ice)!important;background:none!important;padding:0!important;border:0!important}
+  & .wn-rules-box a {width:auto!important;min-width:0!important;line-height:1.25;white-space:normal!important}
+  & .wn-check {width:100%}
+  & #identityStatus:not(:empty) {color:white!important}
+}
+:root #wnUWelcome.we-ready[open] {
+  display:flex!important;flex-direction:column;gap:clamp(8px,1.6vh,15px)!important;
+  & > * {flex-shrink:0}
+  & .we-stage {height:clamp(148px,min(116vw,calc(94dvh - 302px)),465px);position:relative;isolation:isolate}
+  & .we-stage::before {content:"";position:absolute;inset:89% 0 -4%;background:radial-gradient(ellipse,#78eeff 0%,#097fff 14%,#003df974 35%,transparent 67%);z-index:-1}
+  & .we-stage img.wn-welcome-art {position:static!important;display:block!important;transform:none!important;opacity:1!important;object-fit:contain!important;object-position:center!important;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;margin:0!important;filter:drop-shadow(0 0 2px #9beaff) drop-shadow(0 0 6px #035efa)!important}
+  & #wnUWTitle {margin:4px 0!important;max-width:none!important;font-size:calc(clamp(19px,5.9vw,27px) * var(--wn-type-scale,1))!important;line-height:1.15!important;white-space:pre-line;color:#fff!important;letter-spacing:-.03em;font-weight:800!important;text-align:center}
+}
+@media(max-height:620px),(max-width:350px) { :root #identityProfileDialog.we-ready[open] .we-portrait {width:19%} }
+@media(forced-colors:active) { :root dialog.we-ready[open] #identityNewDiscoverable {appearance:auto!important} :root dialog.we-ready #identityNewDiscoverable::before {display:none!important} }
+@media(min-height:700px){
+  :root #identityProfileDialog.we-ready[open][data-wn-account-mode=login]:has(#identityGuestPanel:not(.hide)){
+    & .we-portrait {width:34%}
+    & #identityLoginForm:not(.hide) {row-gap:13px!important}
+    & .we-bar + .row {margin:8px 0}
+    & #identityLoginForm button.primary {margin-top:14px!important}
+  }
+}
+@media(max-height:780px) {
+  :root #identityProfileDialog.we-ready[open][data-wn-account-mode=create]:has(#identityGuestPanel:not(.hide)){
+    & .we-portrait {width:23%}
+    & #identityGuestPanel.wn-auth-guest #identityCreateForm:not(.hide) {row-gap:5px!important}
+    & >.stack {gap:6px!important}
+  }
+}

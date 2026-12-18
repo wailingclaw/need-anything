@@ -262,6 +262,9 @@ def connect():
 
 def init():
     with connect() as db:
+        if IDENTITY_ENABLED:
+            migration = ROOT / 'migrations' / '031_free_signature_emblems.sql'
+            db.execute(migration.read_text(encoding='utf-8'))
         db.execute('SELECT 1 FROM public.wn_managed_lists LIMIT 0')
         db.execute('SELECT 1 FROM public.wn_list_access LIMIT 0')
         db.execute('SELECT 1 FROM public.wn_list_join_tokens LIMIT 0')
@@ -446,7 +449,18 @@ def verify_identity_password(password_hash, password):
         return False
     finally:
         IDENTITY_HASH_SLOTS.release()
-PERSONAL_ART_IDS = frozenset(['personal/antlers', 'personal/artist', 'personal/bee', 'personal/books', 'personal/butterfly', 'personal/cactus', 'personal/chef', 'personal/coffee', 'personal/compass', 'personal/crystal', 'personal/dragonfly', 'personal/explorer', 'personal/fox', 'personal/galaxy', 'personal/gamer', 'personal/heart', 'personal/linked-hearts', 'personal/lotus', 'personal/maker', 'personal/moon-stars', 'personal/mountains', 'personal/music', 'personal/paw-print', 'personal/photography', 'personal/plant-lover', 'personal/rainbow', 'personal/sunflower', 'personal/sweet-treat', 'personal/turtle', 'personal/wave'])
+
+
+STANDARD_PERSONAL_ART_IDS = frozenset(['personal/antlers', 'personal/artist', 'personal/bee', 'personal/books', 'personal/butterfly', 'personal/cactus', 'personal/chef', 'personal/coffee', 'personal/compass', 'personal/crystal', 'personal/dragonfly', 'personal/explorer', 'personal/fox', 'personal/galaxy', 'personal/gamer', 'personal/heart', 'personal/linked-hearts', 'personal/lotus', 'personal/maker', 'personal/moon-stars', 'personal/mountains', 'personal/music', 'personal/paw-print', 'personal/photography', 'personal/plant-lover', 'personal/rainbow', 'personal/sunflower', 'personal/sweet-treat', 'personal/turtle', 'personal/wave'])
+# Free personal emblems. Keep profile IDs and public PNG routes on the same
+# explicit list, separate from earned WutBounce badges and Home characters.
+SIGNATURE_COLLECTOR_SLUGS = (
+    'signature', 'cobalt', 'champagne', 'obsidian', 'nacre', 'aurora',
+    'rose', 'crystal', 'orbit', 'honey', 'velvet', 'forged',
+)
+PERSONAL_ART_IDS = STANDARD_PERSONAL_ART_IDS.union(
+    'wn-signature-collector-' + slug for slug in SIGNATURE_COLLECTOR_SLUGS
+)
 BOUNCE_LIMITS = (5, 15, 30, 50, 75, 100, 150, 200, 300, 500, 1000, 5000)
 GESTURES = ('amore', 'aura', 'glacier', 'lumen', 'reign', 'orion', 'drift', 'evergreen', 'vesper', 'legacy', 'solstice', 'aureus')
 BOUNCE_BADGES = frozenset(f'wb/{i}' for i in range(27))
@@ -1433,10 +1447,11 @@ ACCOUNT_PUSH_VISIBILITY = """WITH visible AS (
   JOIN public.identity_connections k ON k.id=r.connection_id AND k.status='accepted'
   JOIN public.identities i ON i.id=n.actor_id
   WHERE %s AND n.recipient_id=%s
-    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='open' AND a.expires_at>now()
-          AND (r.status='pending' OR (r.status='yes' AND n.created_at>r.responded_at)))
+    AND ((n.kind='quick_ask_request' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id
+          AND ((r.status='pending' AND a.status='open' AND a.expires_at>now())
+               OR (r.status='yes' AND n.created_at>r.responded_at AND (a.status='open' OR n.created_at>a.closed_at))))
       OR (n.kind='quick_ask_response' AND n.recipient_id=r.sender_id AND n.actor_id=r.recipient_id AND r.status IN ('yes','no')
-          AND (n.created_at<=r.responded_at OR (a.status='open' AND a.expires_at>now())))
+          AND (n.created_at<=r.responded_at OR (r.status='yes' AND (a.status='open' OR n.created_at>a.closed_at))))
       OR (n.kind='quick_ask_completed' AND n.recipient_id=r.recipient_id AND n.actor_id=r.sender_id AND a.status='completed'))
     AND ((k.requester_id=r.sender_id AND k.recipient_id=r.recipient_id) OR (k.recipient_id=r.sender_id AND k.requester_id=r.recipient_id))
     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))
@@ -2077,17 +2092,10 @@ def wn_pickup_snapshot(revision):
     return {'pickupRevision':revision,'pickupConfirmed':bool(revision%2),'pickupCorrected':bool(revision and revision%2==0)}
 
 
-def wn_pickup_versions(db, shoppers):
-    if not shoppers: return {}
-    result={k:0 for k in shoppers}
-    for msg in db.execute("""SELECT pair_id, author, client_id FROM public.wn_thread_messages
-         WHERE pair_id=ANY(%s::uuid[]) AND substr(client_id::text,15,1)='5' ORDER BY pair_id,id""",
-         (list(shoppers),)).fetchall():
-        rid=str(msg['pair_id'])
-        shopper=shoppers[rid]
-        if str(msg['author'])==str(shopper) and str(msg['client_id'])==wn_pickup_event(rid,shopper,result[rid]+1):
-            result[rid]+=1
-    return result
+def wn_can_fulfill(status, response, replacement):
+    # Only a new reply has a timer. Explicit closure and withdrawal still end a favor.
+    return (status in ('open','expired') and response=='yes'
+            and (replacement or {}).get('status')!='withdrawn')
 
 
 def wn_replacement_decision(action, previous, shopper, revision, name, es=False):
@@ -2124,32 +2132,51 @@ def wn_replacement_key(rid, revision, status):
     return str(uuid.uuid5(uuid.NAMESPACE_URL,'wn:choice:v1:'+str(rid)+':'+str(revision)+':'+status))
 
 
-def wn_replacement_states(db, shoppers):
+def wn_favor_states(db, shoppers):
+    # Replay structured events in one consistent snapshot. Plain messages, including
+    # text that resembles a confirmation, never count as a decision or a pickup.
     if not shoppers:return {}
-    states={}
+    states={rid:dict(wn_pickup_snapshot(0), replacement=None, replacementUpdatedAfterPickup=False)
+            for rid in shoppers}
     for row in db.execute("""SELECT pair_id,author,client_id,body FROM public.wn_thread_messages
                  WHERE pair_id=ANY(%s::uuid[]) AND substr(client_id::text,15,1)='5' ORDER BY pair_id,id""",
                  (list(shoppers),)).fetchall():
         rid=str(row['pair_id'])
-        rev=states.get(rid,{}).get('revision',0)+1
+        state=states[rid]
+        client=str(row['client_id'])
         mine=str(row['author'])==str(shoppers[rid])
-        for status in (('pending','unavailable','original','withdrawn') if mine else ('approved','declined')):
-            if str(row['client_id'])!=wn_replacement_key(rid,rev,status):continue
-            name=row['body'].partition(': ')[2] if status in ('pending','approved','declined') else ''
-            states[rid]={'status':status,'name':name,'revision':rev}
+        pickup_rev=state['pickupRevision']+1
+        if mine and client==wn_pickup_event(rid,shoppers[rid],pickup_rev):
+            state.update(wn_pickup_snapshot(pickup_rev), replacementUpdatedAfterPickup=False)
+            continue
+        revision=(state['replacement'] or {}).get('revision',0)+1
+        for choice in (('pending','unavailable','original','withdrawn') if mine else ('approved','declined')):
+            if client!=wn_replacement_key(rid,revision,choice):continue
+            name=row['body'].partition(': ')[2] if choice in ('pending','approved','declined') else ''
+            state['replacement']={'status':choice,'name':name,'revision':revision}
+            state['replacementUpdatedAfterPickup']=state['pickupCorrected']
             break
     return states
 
 
-def wn_pickup_states(db, items, rows):
+def wn_favor_view(rid, shopper, viewer, status, response, states):
+    result=dict(states.get(rid) or wn_pickup_snapshot(0))
+    result.setdefault('replacement',None)
+    result['canFulfill']=rid in states and wn_can_fulfill(status,response,result['replacement'])
+    if shopper and str(shopper)==str(viewer):
+        # The digest lets the shopper find a linked row already loaded on this device.
+        result['pickupMark']=wn_request_mark(rid,viewer)
+    return result
+
+
+def wn_pickup_states(db, items, rows, viewer):
     if not items: return
     if not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']: return
     shoppers={str(r['recipient_row']):wn_pickup_owner(r['category'],r['message'],r['sender_id'],r['recipient_id']) for r in rows if r['response']=='yes'}
-    versions=wn_pickup_versions(db,shoppers)
-    replacements=wn_replacement_states(db,shoppers)
+    states=wn_favor_states(db,shoppers)
     for item in items:
-        item['replacement']=replacements.get(item['recipientId'])
-        item.update(wn_pickup_snapshot(versions.get(item['recipientId'],0)))
+        rid=item['recipientId']
+        item.update(wn_favor_view(rid, shoppers.get(rid), viewer, item['status'], item['response'],states))
 
 
 def wn_trip_proof(marker):
@@ -2162,7 +2189,23 @@ def wn_trip_product(item):
     product = {'id':item['id'], 'name':item['name'], 'qty':item.get('qty','')}
     if item.get('wnPickup'):
         product['pickupProof'] = wn_trip_proof(item['wnPickup'])
+    elif item.get('wnRequested'):
+        # A reply can be confirmed after checkout. Match only this purchase, even
+        # if the same list row is checked off again in a later trip.
+        item['wnPendingTrip']=token()
+        product['pendingPickupProof']=wn_trip_proof(item['wnPendingTrip'])
     return product
+
+
+def wn_confirm_history(obj,item,marker):
+    pending=item.pop('wnPendingTrip',None)
+    if not pending:return
+    proof=wn_trip_proof(pending)
+    for trip in [obj.get('lastTrip'), *(obj.get('tripHistory') or [])]:
+        for product in (trip or {}).get('collectedProducts') or []:
+            if product.get('pendingPickupProof')==proof:
+                product.pop('pendingPickupProof')
+                product.update(pickupProof=wn_trip_proof(marker),name=item['name'])
 
 
 def wn_correct_history(obj,proof):
@@ -2205,6 +2248,28 @@ def wn_review_item(item,link,requested,approved):
     return True
 
 
+def wn_can_link_favor(db,rid,actor):
+    # List writes already hold the list lock. Fail fast if a concurrent pickup
+    # holds the conversation lock, rather than waiting for locks in reverse order.
+    try:
+        row=db.execute("""SELECT r.*,a.category,a.message,a.shared_circle_id
+            FROM public.identity_quick_ask_recipients r JOIN public.identity_quick_asks a ON a.id=r.ask_id
+            WHERE r.id=%s AND %s IN (r.sender_id,r.recipient_id) AND r.status='yes' AND a.status='open'
+            FOR UPDATE OF a,r NOWAIT""",(rid,actor)).fetchone()
+    except psycopg.errors.LockNotAvailable:
+        db.rollback()
+        return False
+    if not row or wn_pickup_owner(row['category'],row['message'],row['sender_id'],row['recipient_id'])!=actor:
+        return False
+    if not any(c['id']==row['connection_id'] for c in qa_connections(db,actor)):return False
+    if row['shared_circle_id']:
+        _,members=qa_circle_people(db,row['shared_circle_id'])
+        if not {row['sender_id'],row['recipient_id']}<=members:return False
+    if not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']:return False
+    state=wn_favor_states(db,{rid:actor})[rid]
+    return not state['pickupConfirmed'] and (state['replacement'] or {}).get('status')!='withdrawn'
+
+
 def wn_pending_link(db,rid,actor):
     mark=wn_request_mark(rid,actor)
     rows=db.execute('''SELECT l.id,l.data FROM lists l JOIN public.wn_list_access a ON a.list_id=l.id
@@ -2213,7 +2278,7 @@ def wn_pending_link(db,rid,actor):
         obj=json.loads(row['data'])
         item=next((x for x in obj['items'] if x.get('wnRequested')==mark),None)
         if item:return dict(list=row['id'],item=item['id'],name=obj.get('name'),seenName=item['name'],
-                            seenQty=item.get('qty') or '',wasChecked=bool(item.get('done')))
+                            seenQty=item.get('qty') or '',wasChecked=bool(item.get('done')),marker=item.get('wnPickup'))
 
 
 def wn_sync_pickup_item(db,actor,rid,revision,link,requested='',approved=None):
@@ -2252,8 +2317,9 @@ def wn_sync_pickup_item(db,actor,rid,revision,link,requested='',approved=None):
         item=next((x for x in obj['items'] if x['id']==link.get('item')),None)
         if not item or item.get('wnPickup') or obj.get('template')=='bills':return None if correcting else False
         if not item.get('done') and correcting:return None
+        if item.get('wnRequested') and item['wnRequested']!=wn_request_mark(rid,actor):
+            return None if correcting else False
         if not correcting:
-            if item.get('wnRequested') and item['wnRequested']!=wn_request_mark(rid,actor):return False
             if not wn_review_item(item,link,requested,approved):return False
     if not db.execute('SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',(lid,actor)).fetchone():
         return None if correcting else False
@@ -2266,11 +2332,15 @@ def wn_sync_pickup_item(db,actor,rid,revision,link,requested='',approved=None):
     if shop:shop['checkoutVersion']=token()
     if correcting:
         item.pop('wnPickup',None)
+        item['wnPickupCorrected']=True
         item.pop('pendingCart',None)
         item['done']=False
         if shop and 'previouslyDone' in shop:shop['previouslyDone']=[i for i in shop['previouslyDone'] if i!=item['id']]
     else:
+        wn_confirm_history(obj,item,marker)
         item['wnPickup']=marker
+        item['wnRequested']=wn_request_mark(rid,actor)
+        item.pop('wnPickupCorrected',None)
         if not item.get('done') and not shop and link.get('cartCheck') is True:item['pendingCart']=True
         item['done']=True
     user=db.execute('SELECT username FROM public.identities WHERE id=%s',(actor,)).fetchone()
@@ -2278,7 +2348,7 @@ def wn_sync_pickup_item(db,actor,rid,revision,link,requested='',approved=None):
     obj['lastItemEditAt']=now
     db.execute('UPDATE lists SET data=%s,updated=%s WHERE id=%s',(json.dumps(obj),now,lid))
     wutsnew.record(db,lid,actor,'changes',(shop or {}).get('id'))
-    return dict(id=lid,item=item['id'],version=now,marker=item.get('wnPickup'),itemName=item['name'])
+    return dict(id=lid,item=item['id'],version=now,marker=item.get('wnPickup'),itemName=item['name'],pickupCorrected=correcting)
 
 
 def wn_thread(db, actor, token, data):
@@ -2290,7 +2360,8 @@ def wn_thread(db, actor, token, data):
     pair = {row['sender_id'],row['recipient_id']}
     if not qa_lock_accounts(db,pair,token,actor):
         return unavailable
-    r = db.execute("""SELECT r.*,a.category AS topic,a.message AS prompt,a.shared_circle_id,CASE WHEN a.status='open' AND a.expires_at<=clock_timestamp() THEN 'expired' ELSE a.status END AS offer_state,a.status='open' AND a.expires_at>clock_timestamp() AS active
+    r = db.execute("""SELECT r.*,a.category AS topic,a.message AS prompt,a.shared_circle_id,
+        CASE WHEN a.status='open' AND a.expires_at<=clock_timestamp() THEN 'expired' ELSE a.status END AS offer_state
         FROM public.identity_quick_ask_recipients r JOIN public.identity_quick_asks a ON a.id=r.ask_id
         WHERE r.id=%s AND a.sender_id=r.sender_id FOR UPDATE OF a,r""",(rid,)).fetchone()
     peer = next(iter(pair-{actor}))
@@ -2303,14 +2374,18 @@ def wn_thread(db, actor, token, data):
     if not db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']:
         return 503, {'error':'Thread storage is not configured'}
     shopper=wn_pickup_owner(r['topic'],r['prompt'],r['sender_id'],r['recipient_id'])
-    revision=wn_pickup_versions(db,{rid:shopper})[rid]
-    replacement=wn_replacement_states(db,{rid:shopper}).get(rid)
+    state=wn_favor_states(db,{rid:shopper})[rid]
+    if actor==shopper and r['status']=='yes':
+        state['pickupMark']=wn_request_mark(rid,actor)
+    revision=state['pickupRevision']
+    replacement=state['replacement']
+    allowed=wn_can_fulfill(r['offer_state'],r['status'],replacement)
     if data.get('preview') is True:
         requested=r['prompt'][16:] if r['topic']=='other' and r['prompt'].startswith('[Quick Request] ') else r.get('response_text')
-        return 200,dict(wn_pickup_snapshot(revision),replacement=replacement,offerStatus=r['offer_state'],
-                        requested=requested,linked=wn_pending_link(db,rid,actor) if actor==shopper else None,
-                        active=bool(r['active'] and r['status']=='yes'))
-    can_discuss = r['active'] and r['status']=='pending' and shopper==r['recipient_id']
+        return 200,dict(state,offerStatus=r['offer_state'],
+                        requested=requested,linked=wn_pending_link(db,rid,actor) if 'pickupMark' in state else None,
+                        active=allowed,canFulfill=allowed)
+    can_discuss = r['offer_state']=='open' and r['status']=='pending' and shopper==r['recipient_id']
     if 'body' in data:
         client=qa_uuid(data.get('clientId'))
         body=qa_text(data['body'],1000)
@@ -2338,7 +2413,8 @@ def wn_thread(db, actor, token, data):
             body=(('Corrección: aún no lo recogí.' if spanish else 'Correction: I haven’t picked it up.') if correcting
                 else ('Recogido ✓' if spanish else 'Picked up ✓'))
         elif 'replacementAction' in data:
-            if r['status']!='yes' or revision%2 or data.get('pickupRevision')!=revision:
+            if (r['status']!='yes' or revision%2 or type(data.get('pickupRevision')) is not int
+                    or data['pickupRevision']!=revision):
                 return 409,{'error':'Check pickup status'}
             action=data['replacementAction']
             if action=='withdrawn' and shopper!=r['recipient_id']:
@@ -2347,9 +2423,10 @@ def wn_thread(db, actor, token, data):
                          data.get('replacementRevision'),data.get('replacementName'),data.get('language')=='es')
             if not decision:return 409,{'error':'Check the current suggestion'}
             replacement,body=decision
+            state.update(replacement=replacement,replacementUpdatedAfterPickup=state['pickupCorrected'])
             key=wn_replacement_key(rid,replacement['revision'],action)
         else:key=client
-        if not r['active'] and not (pickup and correcting):
+        if not (allowed or can_discuss or (pickup and correcting)):
             return 409, {'error':'Conversation closed'}
         sent=db.execute("""INSERT INTO public.wn_thread_messages(pair_id,author,client_id,body)
             VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",(rid,actor,key,body)).fetchone()
@@ -2366,6 +2443,7 @@ def wn_thread(db, actor, token, data):
                     return 409, {'error':'Refresh pickup'}
             db.execute("""UPDATE public.identity_notifications n SET read_at=NULL,created_at=clock_timestamp(),dismissed_at=NULL
                 WHERE n.recipient_id=%s AND n.actor_id=%s AND n.quick_ask_recipient_id=%s
+                AND n.kind IN ('quick_ask_request','quick_ask_response')
                 AND COALESCE((SELECT quick_ask_responses FROM public.identity_notification_preferences WHERE identity_id=n.recipient_id),true)""",(peer,actor,rid))
         if pickup:
             # Sending from an activity card must not mark the conversation read.
@@ -2374,13 +2452,20 @@ def wn_thread(db, actor, token, data):
     db.execute("UPDATE public.identity_notifications SET read_at=now() WHERE quick_ask_recipient_id=%s AND recipient_id=%s AND read_at IS NULL",(rid,actor))
     messages=db.execute("SELECT id,body,author=%s AS mine,client_id FROM public.wn_thread_messages WHERE pair_id=%s ORDER BY id",(actor,rid)).fetchall()
     counter=0
+    replacement_key = (wn_replacement_key(rid,replacement['revision'],replacement['status'])
+                       if replacement else None)
     for m in messages:
         key_id=str(m.pop('client_id'))
+        if key_id == replacement_key:
+            m['replacementEvent'] = replacement['status']
         if m['mine']==(actor==shopper) and key_id==wn_pickup_event(rid,shopper,counter+1):
             counter+=1
             m['pickupEvent']='confirm' if counter%2 else 'correct'
-    state=r['offer_state']
-    return 200, {**wn_pickup_snapshot(revision),'response':r['status'],'responseText':r.get('response_text'),'offerStatus':state,'messages':messages,'canDiscuss':can_discuss,'replacement':replacement,'confirmedClientId':client if 'body' in data else None,'active':r['active'] and r['status']=='yes','pending':r['active'] and r['status']=='pending' and r['recipient_id']==actor}
+    allowed=wn_can_fulfill(r['offer_state'],r['status'],replacement)
+    return 200, dict(state,response=r['status'],responseText=r.get('response_text'),offerStatus=r['offer_state'],
+                     messages=messages,canDiscuss=can_discuss,confirmedClientId=client if 'body' in data else None,
+                     active=allowed,canFulfill=allowed,pending=r['offer_state']=='open' and r['status']=='pending' and r['recipient_id']==actor,
+                     linked=wn_pending_link(db,rid,actor) if 'pickupMark' in state else None)
 
 
 def wn_submission(owner, action, data):
@@ -2575,9 +2660,11 @@ def qa_api(handler, action):
                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=a.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=a.sender_id))
                     AND (%(rid)s::uuid IS NULL OR r.id=%(rid)s::uuid)
                     AND (NOT %(offers)s OR NOT (a.category='other' AND left(a.message,16)='[Quick Request] '))
+                    AND (NOT %(requests)s OR (a.category='other' AND left(a.message,16)='[Quick Request] '))
                     AND (NOT %(waiting)s OR (a.status='open' AND a.expires_at>now() AND r.status='pending'))
                     ORDER BY a.created_at DESC,a.id DESC,r.id LIMIT 51 OFFSET %(offset)s''',{'direction':direction,'actor':actor,'offset':offset,'rid':rid,
-                        'waiting':data.get('waitingOnly') is True and (direction=='sent' or data.get('offersOnly') is True),'offers':data.get('offersOnly') is True}).fetchall()
+                        'waiting':data.get('waitingOnly') is True and (direction=='sent' or data.get('offersOnly') is True or data.get('requestsOnly') is True),
+                        'offers':data.get('offersOnly') is True,'requests':data.get('requestsOnly') is True}).fetchall()
                 items=[]; circles={}
                 for r in rows[:50]:
                     if r['shared_circle_id']:
@@ -2585,7 +2672,7 @@ def qa_api(handler, action):
                         if cid not in circles: circles[cid]=qa_circle_people(db,cid)[1]
                         if not {r['sender_id'],r['recipient_id']} <= circles[cid]: continue
                     items.append({'askId':str(r['id']),'recipientId':str(r['recipient_row']),'category':r['category'],'message':r['message'],'status':'expired' if r['status']=='open' and r['expired'] else r['status'],'response':r['response'],'responseText':r['response_text'],'username':r['sender'] if direction=='received' else r['recipient'],'createdAt':r['created_at'].isoformat(),'expiresAt':r['expires_at'].isoformat()})
-                wn_pickup_states(db,items,rows[:50])
+                wn_pickup_states(db,items,rows[:50],actor)
                 result={'items':items,'nextOffset':offset+50 if len(rows)>50 else None,'serverNow':datetime.now(timezone.utc).isoformat()}
             elif action=='respond':
                 rid=qa_uuid(data.get('recipientId')); decision=data.get('decision')
@@ -2616,7 +2703,11 @@ def qa_api(handler, action):
                 aid=qa_uuid(data.get('askId')); decision=data.get('decision')
                 if decision not in ('completed','canceled'): raise ValueError('Invalid status')
                 if not qa_lock_accounts(db,[actor],raw_token,actor): return handler.reply(401,{'error':'Not signed in'})
-                row=db.execute("UPDATE public.identity_quick_asks SET status=%s,closed_at=now() WHERE id=%s AND sender_id=%s AND status='open' AND expires_at>clock_timestamp() RETURNING id",(decision,aid,actor)).fetchone()
+                row=db.execute('''UPDATE public.identity_quick_asks a SET status=%s,closed_at=now()
+                    WHERE a.id=%s AND a.sender_id=%s AND a.status='open'
+                      AND (a.expires_at>clock_timestamp() OR EXISTS (
+                          SELECT 1 FROM public.identity_quick_ask_recipients r WHERE r.ask_id=a.id AND r.status='yes'))
+                    RETURNING a.id''',(decision,aid,actor)).fetchone()
                 if row is None: return handler.reply(404,{'error':'Open request unavailable'})
                 if os.environ.get('NOTIFICATIONS_ENABLED','false').lower()=='true':
                     db.execute("UPDATE public.identity_notifications n SET read_at=COALESCE(n.read_at,now()) FROM public.identity_quick_ask_recipients r WHERE r.ask_id=%s AND n.quick_ask_recipient_id=r.id AND n.kind='quick_ask_request'",(aid,))
@@ -2678,17 +2769,28 @@ def wn_trip_guard(shop, member, data):
     if data.get('checkoutVersion')!=shop.get('checkoutVersion'):
         return 409, {'error':'Shopping list changed'}
 
-def wn_checkout_review(shop, members, data):
-    # The acknowledgement only covers this trip, this set of responses and these edits.
+def wn_checkout_review(shop, members, data, paused=False):
+    # Bind the shopper's decision to the locked list and its current participants.
     responses=shop.get('lastCallResponses') or {}
-    others=set(members)-{shop['memberId']}
-    adding={m for m in others if responses.get(m,{}).get('response')=='adding'}
-    waiting={m for m in others if shop.get('lastCall') and m not in responses}
-    if not adding and not waiting:return
-    snapshot=json.dumps([shop['id'],shop.get('checkoutVersion'),sorted(adding),sorted(waiting)])
+    groups={'adding':[], 'waiting':[], 'earlier':[]}
+    for member in sorted(set(members)-{shop['memberId']}):
+        answer=responses.get(member) or {}
+        if answer.get('response')=='adding':
+            groups['adding'].append(member)
+        elif shop.get('lastCall'):
+            if answer.get('response')!='good':
+                groups['waiting'].append(member)
+            elif wutsnew.before_last_call(shop,answer):
+                groups['earlier'].append(member)
+    if not paused and not any(groups.values()):
+        if data.get('review') is not None:return {'error':'Shopping list changed'}
+        return
+    snapshot=json.dumps([shop['id'],shop.get('checkoutVersion'),paused,groups])
     key=hashlib.sha256(snapshot.encode()).hexdigest()
     if data.get('review')!=key:
-        return {'error':'Last Call pending','adding':len(adding),'waiting':len(waiting),'review':key}
+        counts={k:len(ids) for k,ids in groups.items()}
+        names={k:[members[mid] for mid in ids] for k,ids in groups.items()}
+        return {'error':'Last Call pending',**counts,'names':names,'paused':paused,'review':key}
 
 def wn_drop_trip_member(db,lid,account):
     # Caller holds the list lock. Losing access must not leave an unfinishable trip.
@@ -3292,6 +3394,8 @@ class Handler(SimpleHTTPRequestHandler):
         public_files.update({
             '/assets/approved-screens.css',
             '/assets/get-started-character.png',
+            '/assets/entry/entry.js', '/assets/entry/entry.css',
+            '/assets/entry/portraits.webp', '/assets/entry/fist.webp',
             '/assets/quick-offers-approved.png',
             '/assets/quick-request-recipient.png',
             '/assets/quick-request-sender.png',
@@ -3310,6 +3414,9 @@ class Handler(SimpleHTTPRequestHandler):
         })
         public_files.update({'/assets/wutbounce/worlds.png','/assets/wutbounce/gamekeeper.png'})
         public_files.add('/assets/wutbounce/gallery.css')
+        public_files.add('/assets/signature-collection/signature-collection.json')
+        public_files.update('/assets/signature-collection/' + slug + '.png'
+                            for slug in SIGNATURE_COLLECTOR_SLUGS)
         public_files.update('/assets/wutbounce/' + name + '.webp' for name in GESTURES)
         if u.path not in public_files:
             return self.reply(404, {'error': 'Not found'})
@@ -4903,8 +5010,11 @@ class Handler(SimpleHTTPRequestHandler):
                                     AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=r.sender_id AND b.blocked_id=r.recipient_id) OR (b.blocker_id=r.recipient_id AND b.blocked_id=r.sender_id))
                                     AND (a.shared_circle_id IS NULL OR (EXISTS (SELECT 1 FROM public.identity_shared_circles sc WHERE sc.id=a.shared_circle_id AND (sc.owner_id=r.sender_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.sender_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))) AND (sc.owner_id=r.recipient_id OR EXISTS (SELECT 1 FROM public.identity_shared_circle_members m JOIN public.identity_connections mc ON mc.id=m.connection_id AND mc.status='accepted' WHERE m.circle_id=sc.id AND m.member_id=r.recipient_id AND m.status='accepted' AND NOT EXISTS (SELECT 1 FROM public.identity_blocks b WHERE (b.blocker_id=sc.owner_id AND b.blocked_id=m.member_id) OR (b.blocker_id=m.member_id AND b.blocked_id=sc.owner_id)))))))
                                 ), ranked AS (
-                                  SELECT v.*,a.message,a.category,a.sender_id,r.recipient_id AS recipient_for_pickup,a.expires_at,a.status AS offer_status,r.status AS decision,r.response_text,inv.list_id AS joined_list,
+                                  SELECT v.*,a.message,a.category,a.sender_id,r.recipient_id AS recipient_for_pickup,a.expires_at,
+                                    CASE WHEN a.status='open' AND a.expires_at<=now() THEN 'expired' ELSE a.status END AS offer_status,
+                                    r.status AS decision,r.response_text,inv.list_id AS joined_list,
                                     COALESCE(a.shared_circle_id,v.circle_id) AS source_circle,n.recipient_id AS viewer_id,
+                                    array_agg(v.id) OVER (PARTITION BY coalesce(v.quick_ask_recipient_id,v.id)) AS notice_ids,
                                     row_number() OVER (PARTITION BY coalesce(v.quick_ask_recipient_id,v.id) ORDER BY v.created_at DESC,v.id DESC) AS pos
                                   FROM visible v JOIN public.identity_notifications n ON n.id=v.id
                                   LEFT JOIN public.identity_list_invitations inv ON inv.id=v.list_invitation_id AND v.kind='list_accepted'
@@ -4934,19 +5044,19 @@ class Handler(SimpleHTTPRequestHandler):
                             items = []
                             pairs=[v['quick_ask_recipient_id'] for v in rows['items'][:50] if v['quick_ask_recipient_id']]
                             latest={}
-                            revisions={}
-                            replacements={}
+                            shopping_actors={}
+                            favor_states={}
                             if pairs and db.execute("SELECT to_regclass('public.wn_thread_messages') AS ready").fetchone()['ready']:
                                 shopping_actors={r['quick_ask_recipient_id']:wn_pickup_owner(r['category'],r['message'],r['sender_id'],r['recipient_for_pickup']) for r in rows['items'][:50] if r['quick_ask_recipient_id'] and r['decision']=='yes'}
-                                revisions=wn_pickup_versions(db,shopping_actors)
-                                replacements=wn_replacement_states(db,shopping_actors)
+                                favor_states=wn_favor_states(db,shopping_actors)
                                 latest={str(m['pair_id']):m for m in db.execute("""SELECT DISTINCT ON (pair_id) pair_id,body,author,client_id
                                     FROM public.wn_thread_messages WHERE pair_id=ANY(%s::uuid[]) ORDER BY pair_id,id DESC""",(pairs,)).fetchall()}
                             for row in rows['items'][:50]:
                                 person = dict(row, id=row['actor_id'])
                                 rid = row['quick_ask_recipient_id']
                                 last = latest.get(rid) or {}
-                                revision = revisions.get(rid,0)
+                                favor=wn_favor_view(rid,shopping_actors.get(rid),owner,row['offer_status'],row['decision'],favor_states)
+                                revision=favor['pickupRevision']
                                 # Use the structured event ID, never a phrase typed into a conversation.
                                 is_pickup = bool(revision and last and str(last['author'])==str(row['actor_id'])
                                     and str(last['client_id'])==wn_pickup_event(rid,row['actor_id'],revision))
@@ -4958,8 +5068,8 @@ class Handler(SimpleHTTPRequestHandler):
                                     'quickAskRecipientId': row['quick_ask_recipient_id'],
                                     'listId':row['joined_list'],
                                     'message':row['message'],'response':row['decision'],'responseText':row['response_text'],
-                                    **wn_pickup_snapshot(revisions.get(row['quick_ask_recipient_id'],0)),
-                                    'replacement':replacements.get(rid),
+                                    **favor,
+                                    'quickAskNoticeIds':row['notice_ids'] if rid else [],
                                     'latest':last.get('body'),'latestMine':bool(last and str(last['author'])==str(owner)),
                                     'bannerMuted':row['banner_muted'],'latestPickup':is_pickup,
                                     'offerStatus':row['offer_status'],'expiresAt':row['expires_at'],
@@ -6067,7 +6177,10 @@ class Handler(SimpleHTTPRequestHandler):
                             data.get('qty', '')
                         ).strip()[:20]
 
-                        if not name or len(items) >= 300:
+                        existing=data.get('linkExistingItem')
+                        if existing is not None and (not data.get('pickupFor') or data.get('image') is not None):
+                            return self.reply(400,{'error':'Invalid item link'})
+                        if not name or (existing is None and len(items) >= 300):
                             return self.reply(400, {
                                 'error': 'Item missing or list full'
                             })
@@ -6076,6 +6189,17 @@ class Handler(SimpleHTTPRequestHandler):
                             fields = wn_template_fields(kind, data)
                         except ValueError:
                             return self.reply(400, {'error': 'Invalid item details'})
+                        tag=None
+                        if data.get('pickupFor') is not None:
+                            if not actor or not managed:return self.reply(403,{'error':'Sign in to link the item'})
+                            try:request_row=qa_uuid(data['pickupFor'])
+                            except ValueError:return self.reply(400,{'error':'Invalid item link'})
+                            if not wn_can_link_favor(db,request_row,actor['id']):
+                                return self.reply(409,{'error':'Check the latest pickup status'})
+                            # The locked recipient row serializes duplicate adds across lists.
+                            tag=wn_request_mark(request_row,actor['id'])
+                            if wn_pending_link(db,request_row,actor['id']):
+                                return self.reply(409,{'error':'Already on a list'})
                         encoded = data.get('image')
 
                         if encoded is not None:
@@ -6101,21 +6225,17 @@ class Handler(SimpleHTTPRequestHandler):
                             'addedDuring': shop['id'] if shop else None
                         }
 
-                        if data.get('pickupFor') is not None:
-                            if not actor or not managed:return self.reply(403,{'error':'Sign in to link the item'})
-                            try:request_row=qa_uuid(data['pickupFor'])
-                            except ValueError:return self.reply(400,{'error':'Invalid item link'})
-                            # Serialize simultaneous adds from two devices for this shopper.
-                            tag=wn_request_mark(request_row,actor['id'])
-                            db.execute('SELECT pg_advisory_xact_lock(%s::bigint)',(int(tag[:15],16),))
-                            if wn_pending_link(db,request_row,actor['id']):
-                                return self.reply(409,{'error':'Already on a list'})
+                        if tag is not None:
+                            if existing is not None:
+                                new_item=next((i for i in items if i['id']==existing),None)
+                                if (not new_item or new_item.get('done') or new_item.get('wnPickup')
+                                        or new_item.get('wnRequested') or new_item['name'].strip().lower()!=name.lower()):
+                                    return self.reply(409,{'error':'Review the existing item before linking'})
                             new_item['wnRequested']=tag
-                        new_item.update(fields)
-                        if added_photo:
-                            new_item['photo'] = added_photo
-
-                        items.insert(0, new_item)
+                        if existing is None:
+                            new_item.update(fields)
+                            if added_photo:new_item['photo'] = added_photo
+                            items.insert(0, new_item)
 
                         obj['events'].append({
                             'id': token(),
@@ -6184,6 +6304,7 @@ class Handler(SimpleHTTPRequestHandler):
                             item.pop('wnRequested',None)
                         was_done = bool(item.get('done'))
                         item['done'] = bool(data.get('done'))
+                        if not item['done']:item.pop('wnPendingTrip',None)
                         # A repeated check must never reopen a completed purchase.
                         if not item['done'] or shop:
                             item.pop('pendingCart', None)
@@ -6229,6 +6350,7 @@ class Handler(SimpleHTTPRequestHandler):
                         if not shop or not member_id or shop.get('memberId')!=member_id or data.get('tripId')!=shop.get('id'):
                             return self.reply(409, {'error':'Trip changed'})
                         shop['activeAt']=now
+                        shop['checkoutVersion']=token()
 
                     elif action == 'start':
                         if shop:
@@ -6239,6 +6361,7 @@ class Handler(SimpleHTTPRequestHandler):
                             'by': person,
                             'memberId': member_id,
                             'lastCall': False,
+                            'checkoutVersion': token(),
                             'startedAt': now,
                             'previouslyDone': [
                                 item['id']
@@ -6264,7 +6387,8 @@ class Handler(SimpleHTTPRequestHandler):
 
                         shop['lastCall'] = True
                         shop['lastCallAt'] = now
-                        shop.setdefault('lastCallResponses', {})
+                        for answer in shop.setdefault('lastCallResponses', {}).values():
+                            answer['beforeLastCall']=True
                         shop['checkoutVersion']=token()
                         obj['events'].append({
                             'id': token(),
@@ -6321,7 +6445,11 @@ class Handler(SimpleHTTPRequestHandler):
                         expected=data.get('answerAt')
                         if 'answerAt' in data and expected!=previous.get('at'):
                             return self.reply(409,{'error':'Trip changed'})
-                        if previous.get('response')==response and bool(previous.get('finishedAdding'))==finished:
+                        # A delayed pre-call tap cannot silently answer a newer Last Call.
+                        if 'callAt' in data and data['callAt']!=shop.get('lastCallAt'):
+                            return self.reply(409,{'error':'Shopping list changed'})
+                        if (not wutsnew.before_last_call(shop,previous)
+                                and previous.get('response')==response and bool(previous.get('finishedAdding'))==finished):
                             return self.reply(200, {
                                 'list': obj,
                                 'version': now
@@ -6338,10 +6466,14 @@ class Handler(SimpleHTTPRequestHandler):
                         if not shop:
                             return self.reply(409, {'error': 'No active shopping trip'})
 
-                        if shop.get('lastCall') or shop.get('lastCallResponses'):
-                            sql=('SELECT account_id::text AS member_id FROM public.wn_list_access WHERE list_id=%s'
-                                 if managed else 'SELECT member_id FROM public.list_members WHERE list_id=%s')
-                            pending=wn_checkout_review(shop,(r['member_id'] for r in db.execute(sql,(lid,)).fetchall()),data)
+                        paused=now-(shop.get('activeAt') or shop.get('startedAt') or now)>=5400
+                        if paused or shop.get('lastCall') or shop.get('lastCallResponses') or data.get('review') is not None:
+                            sql=("""SELECT a.account_id::text AS member_id, '@'||i.username AS name
+                                    FROM public.wn_list_access a JOIN public.identities i ON i.id=a.account_id
+                                    WHERE a.list_id=%s""" if managed else
+                                 'SELECT member_id,name FROM public.list_members WHERE list_id=%s')
+                            members={r['member_id']:r['name'] for r in db.execute(sql,(lid,)).fetchall()}
+                            pending=wn_checkout_review(shop,members,data,paused)
                             if pending:return self.reply(409,pending)
                         started_at = shop.get('startedAt')
 

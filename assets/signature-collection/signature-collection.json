@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "collectionId": "wn-signature-collector-v1",
+  "name": "The Signature Collection",
+  "edition": "Collector’s Edition",
+  "availability": "free",
+  "items": [
+    {
+      "id": "wn-signature-collector-signature",
+      "slug": "signature",
+      "name": "Signature",
+      "description": "Original multicolor chrome",
+      "descriptionEs": "Cromo multicolor original",
+      "asset": "assets/signature-collection/signature.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "15317fa72f68c6e53acd1a514982651adaf4f9c0575bae56fe399dbfd90f4d9e"
+    },
+    {
+      "id": "wn-signature-collector-cobalt",
+      "slug": "cobalt",
+      "name": "Cobalt",
+      "description": "Rich blue enamel",
+      "descriptionEs": "Esmalte azul intenso",
+      "asset": "assets/signature-collection/cobalt.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "f80b9866433d67c32e93bef84b742fa6c0684409953922e2737e63946d937457"
+    },
+    {
+      "id": "wn-signature-collector-champagne",
+      "slug": "champagne",
+      "name": "Champagne",
+      "description": "Satin champagne gold",
+      "descriptionEs": "Oro champán satinado",
+      "asset": "assets/signature-collection/champagne.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "f02b18451ed288a3a8df11d5dfc612991ba3e4a33c13dfb7fd1803401332737e"
+    },
+    {
+      "id": "wn-signature-collector-obsidian",
+      "slug": "obsidian",
+      "name": "Obsidian",
+      "description": "Glossy volcanic glass",
+      "descriptionEs": "Vidrio volcánico brillante",
+      "asset": "assets/signature-collection/obsidian.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "f790052a56dc24d6042e8135e9f3759df68a29a03e27fc6e0746a1358e73ab30"
+    },
+    {
+      "id": "wn-signature-collector-nacre",
+      "slug": "nacre",
+      "name": "Nacre",
+      "description": "Luminous mother of pearl",
+      "descriptionEs": "Nácar luminoso",
+      "asset": "assets/signature-collection/nacre.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "74c67f91782dd74a5bf34752cf26af88986934cf1e119ffb0b89225c03918ed9"
+    },
+    {
+      "id": "wn-signature-collector-aurora",
+      "slug": "aurora",
+      "name": "Aurora",
+      "description": "Emerald and teal liquid metal",
+      "descriptionEs": "Metal líquido esmeralda y turquesa",
+      "asset": "assets/signature-collection/aurora.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "80b12aff0e3a3e2af75d77e26e303f22325994ef00522a626e4e49b24da02c30"
+    },
+    {
+      "id": "wn-signature-collector-rose",
+      "slug": "rose",
+      "name": "Rose",
+      "description": "Polished rose gold",
+      "descriptionEs": "Oro rosa pulido",
+      "asset": "assets/signature-collection/rose.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "b04c9b73dfe6bb222549f9fdf3b432a30c93558c1f60bc5eca8c2af4f91b0c80"
+    },
+    {
+      "id": "wn-signature-collector-crystal",
+      "slug": "crystal",
+      "name": "Crystal",
+      "description": "Faceted diamond-like finish",
+      "descriptionEs": "Acabado facetado tipo diamante",
+      "asset": "assets/signature-collection/crystal.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "cdd7d058f8def15bdbf8c4684966b460e8c807099d0095ee48fcb3baeff97ba7"
+    },
+    {
+      "id": "wn-signature-collector-orbit",
+      "slug": "orbit",
+      "name": "Orbit",
+      "description": "Midnight galaxy glass",
+      "descriptionEs": "Vidrio galáctico de medianoche",
+      "asset": "assets/signature-collection/orbit.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "fee0733b1cf1035b44dd7b48c8984af063ac1ab6ed3d4aa67cdf0f109a7f5ac5"
+    },
+    {
+      "id": "wn-signature-collector-honey",
+      "slug": "honey",
+      "name": "Honey",
+      "description": "Translucent amber resin",
+      "descriptionEs": "Resina ámbar translúcida",
+      "asset": "assets/signature-collection/honey.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "f24ab8531570473a64d8f17a571e13803435cecf7606c9e04981d310bb0cb133"
+    },
+    {
+      "id": "wn-signature-collector-velvet",
+      "slug": "velvet",
+      "name": "Velvet",
+      "description": "Royal purple velvet",
+      "descriptionEs": "Terciopelo morado real",
+      "asset": "assets/signature-collection/velvet.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "49b5d8812d9dcf80bdc0f4534fc64dc2b5848775d24cb4a0562391ddd058bc5e"
+    },
+    {
+      "id": "wn-signature-collector-forged",
+      "slug": "forged",
+      "name": "Forged",
+      "description": "Brushed titanium",
+      "descriptionEs": "Titanio cepillado",
+      "asset": "assets/signature-collection/forged.png",
+      "width": 290,
+      "height": 250,
+      "availability": "free",
+      "sha256": "ce8cca466d4d4fe7edc415eceeaf690289787c79a424a8d3054ebb5dc3b537c0"
+    }
+  ]
+}

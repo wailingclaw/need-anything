@@ -14,6 +14,9 @@ const hidden=new Set(),pending=new Map()
 const top=el('div','wu-top'),head=el('div','wu-head'),tabs=el('div','wu-tabs'),menu=el('div','wu-menu')
 const status=id('notificationStatus'),foot=el('nav','wu-foot'),undo=el('div','wu-undo')
 const stack=list.parentElement
+stack.id='wnInboxStack'
+head.id='wnInboxHead'
+menu.id='wnInboxOptions'
 stack.prepend(top,head,menu,tabs,undo)
 stack.append(foot)
 menu.hidden=true
@@ -21,7 +24,7 @@ shell()
 function back(){
  if(!thread)return dialog.close()
  if(saving)return
- thread=null;serial++;draw();dialog.scrollTop=scroll;api.refresh()
+ shownThread=shownChoices=null;thread=null;serial++;draw();dialog.scrollTop=scroll;api.refresh()
 }
 async function preferences(){
  const ctx=api
@@ -83,20 +86,45 @@ function shell(){
  }
  const arrow=btn('‹',back)
  arrow.setAttribute('aria-label',tr('Back','Volver'))
- const more=btn('⋯',()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))})
+ const more=btn('⋯',()=>toggleMenu(menu.hidden))
+ function toggleMenu(open){
+   menu.hidden=!open;more.setAttribute('aria-expanded',String(open))
+ }
  more.setAttribute('aria-label',tr('Options','Opciones'))
- head.replaceChildren(arrow,el('h2','',thread?'@'+thread.actor.username:easy()?tr('Inbox','Avisos'):'WutsNew'),more)
- menu.hidden=true
- menu.replaceChildren(btn(tr('Mark all as read','Marcar todo como leído'),()=>{menu.hidden=true;id('readAllNotifications').click()}),
- btn(tr('Notification settings','Ajustes de avisos'),()=>{menu.hidden=true;api?.settings()}),
- ...(!thread?[btn(tr('Quiet hours & muting','Silencio y horarios'),preferences)]:[]),
- btn(tr('Refresh','Actualizar'),()=>tab===2?loadSent():api?.refresh()))
+ more.setAttribute('aria-controls',menu.id)
+ const title=el('h2','',thread?'@'+thread.actor.username:easy()?tr('Inbox','Avisos'):'WutsNew')
+ head.replaceChildren(arrow,title,more)
+ toggleMenu(false)
+ stack.classList.toggle('wu-in-chat',!!thread)
+ const settings=btn(tr('Notification settings','Ajustes de avisos'),()=>{toggleMenu(false);api?.settings()})
+ if(thread){
+   const x=thread,hint=el('span','wf-hint'),logo=el('img')
+   logo.src=api.art(ask(x)?'request':'offers');logo.alt=''
+   hint.append(logo,category(x)[2]);title.append(hint)
+   const deadline=el('div','wf-window',tr('The deadline for new replies has passed. You can still message @','Terminó el plazo para responder. Puedes seguir escribiendo a @')+x.actor.username+'.')
+   deadline.hidden=true
+   menu.replaceChildren(deadline,btn(tr('Refresh','Actualizar'),()=>{
+     if(thread!==x||saving)return
+     toggleMenu(false);more.focus();loadMessages()
+   }),settings,btn(tr('Report conversation','Denunciar conversación'),()=>{
+     if(thread!==x||!api?.valid())return
+     toggleMenu(false);api.reportContent('@'+x.actor.username+' · '+x.quickAskRecipientId)
+   },'wf-report'))
+ }else{
+   menu.replaceChildren(btn(tr('Mark all as read','Marcar todo como leído'),()=>{toggleMenu(false);id('readAllNotifications').click()}),
+     settings,btn(tr('Quiet hours & muting','Silencio y horarios'),preferences),
+     btn(tr('Refresh','Actualizar'),()=>{toggleMenu(false);if(tab===2)loadSent();else api?.refresh()}))
+ }
 }
-const active=x=>x.offerStatus==='open'&&Date.parse(x.expiresAt)>Date.now()
-const needs=x=>x.kind==='quick_ask_request'?x.response==='pending'&&active(x):x.pending===true||x.kind==='connection_request'||x.kind==='circle_invitation'||(x.kind==='list_invitation'&&x.listStatus==='pending')
+const replyOpen=x=>x.offerStatus==='open'&&Date.parse(x.expiresAt)>Date.now()
+// A yes creates a separate commitment. Closing the reply window only stops new replies.
+const canFulfill=x=>x.response==='yes'&&['open','expired'].includes(x.offerStatus)
+ &&x.canFulfill!==false&&x.replacement?.status!=='withdrawn'
+const repliesClosed=x=>x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())
+const needs=x=>x.kind==='quick_ask_request'?x.response==='pending'&&replyOpen(x):x.pending===true||x.kind==='connection_request'||x.kind==='circle_invitation'||(x.kind==='list_invitation'&&x.listStatus==='pending')
 // A message can need attention without being a first reply.
-const proposed=x=>x.replacement?.status==='pending'&&(x.kind==='quick_ask_response')===ask(x)&&active(x)
-const freshReply=x=>!x.readAt&&!x.latestMine&&!x.latestPickup&&active(x)&&(
+const proposed=x=>x.replacement?.status==='pending'&&(x.kind==='quick_ask_response')===ask(x)&&canFulfill(x)
+const freshReply=x=>!x.readAt&&!x.latestMine&&!x.latestPickup&&(replyOpen(x)||canFulfill(x))&&(
   x.kind==='quick_ask_response'&&(x.response==='yes'||!!x.latest)||
   x.kind==='quick_ask_request'&&!!x.latest)
 const correction=x=>!x.readAt&&x.latestPickup&&x.pickupCorrected&&!x.latestMine
@@ -131,40 +159,57 @@ const outgoing=x=>x.kind==='quick_ask_response'
 const when=x=>new Date(x.expiresAt).toLocaleString(document.documentElement.lang||'en',{weekday:'short',hour:'numeric',minute:'2-digit'})
 const amShopper=x=>outgoing(x)!==ask(x)
 const holdPickup=x=>!!x.replacement&&!['original','approved'].includes(x.replacement.status)
-function replacementText(x){
- const r=x.replacement
- if(!r)return ''
- return ({
-  withdrawn:amShopper(x)?tr('You can no longer help','Ya no puedes ayudar'):'@'+x.actor.username+tr(' can no longer help',' ya no puede ayudar'),
-  unavailable:tr('Couldn’t find it','No se encontró'),
-  pending:!active(x)?tr('Replacement not approved','Sustitución sin aceptar'):amShopper(x)?tr('Waiting for approval','Esperando aprobación'):tr('Would you like this instead?','¿Quieres esto en su lugar?'),
-  approved:tr('Replacement approved','Sustitución aceptada'),
-  declined:tr('Replacement declined','Sustitución rechazada'),
-  original:tr('Original item found','Se encontró el artículo original')
- })[r.status]+(r.name?' · '+r.name:'')
+// Shared with Quick Ask, Quick Offers and linked rows. Render this string as text only.
+// A conversation can be closed without a pickup. Never infer pickup from its text.
+function favorStatus(x,includeName=true){
+ if(x?.response!=='yes')return null
+ const state=x.offerStatus||x.status,r=x.replacement
+ const suffix=includeName&&r?.name?' · '+r.name:''
+ const chosen=r?.status==='approved'?suffix:''
+ if(x.pickupConfirmed)return tr('Picked up','Recogido')+chosen
+ if(x.pickupCorrected&&(!x.replacementUpdatedAfterPickup||state==='completed'||state==='canceled'))
+   return tr('Pickup corrected · Not picked up','Corrección · Sin recoger')+chosen
+ if(state==='canceled')return tr('Canceled','Cancelada')
+ if(r?.status==='withdrawn')return tr('Can no longer pick it up','Ya no puede recogerlo')
+ if(r?.status==='unavailable')return tr('Couldn’t find it','No se encontró')
+ if(state==='completed')return tr('Closed · Pickup unconfirmed','Cerrada · Recogida sin confirmar')
+ if(r?.status==='pending')return tr('Substitute proposed','Sustitución propuesta')+suffix
+ if(r?.status==='declined')return tr('Substitute declined','Sustitución rechazada')+suffix
+ if(r?.status==='approved')return tr('Substitute approved','Sustitución aceptada')+suffix
+ if(r?.status==='original')return tr('Original found · Pending pickup','Se encontró el original · Falta recogerlo')
+ return tr('Pending pickup','Pendiente de recogida')
+}
+window.wnFavorStatus=favorStatus
+function outcome(x,includeName=true){
+ const text=favorStatus(x,includeName)
+ if(!text)return null
+ const tone=x.pickupConfirmed?'wu-picked':
+   (x.pickupCorrected&&!x.replacementUpdatedAfterPickup||x.offerStatus==='canceled'||x.replacement?.status==='unavailable')?'wu-corrected':'wu-pending'
+ return el('strong','wu-outcome '+tone,text)
 }
 let choiceSheet=null
 function replacementControls(x,group){
- if(!x.canSend||x.pickupConfirmed||x.response!=='yes')return
+ if(!canFulfill(x)||x.pickupConfirmed)return
  const ctx=api,choice=x.replacement,state=choice?.status,version=choice?.revision||0,pick=x.pickupRevision||0
+ const controls=group.closest('.wf-favor')||group
  const current=()=>ctx.valid()&&x===thread&&version===(x.replacement?.revision||0)&&pick===(x.pickupRevision||0)&&!saving
  const who='@'+x.actor.username
  async function decide(action,name=''){
    if(!current())return
    const payload={body:name||action,clientId:crypto.randomUUID(),replacementAction:action,replacementRevision:version,
       replacementName:name,pickupRevision:pick,language:tr('en','es')}
-   saving=true;group.querySelectorAll('button').forEach(b=>b.disabled=true)
+   saving=true;controls.querySelectorAll('button').forEach(b=>b.disabled=true)
    status.textContent=tr('Sending…','Enviando…')
    try{await loadMessages(payload)}
    finally{
     saving=false
-    if(current())group.querySelectorAll('button').forEach(b=>b.disabled=false)
+    if(current())controls.querySelectorAll('button').forEach(b=>b.disabled=false)
    }
  }
  const action=(caption,fn,cls='')=>group.append(btn(caption,fn,cls))
  if(!amShopper(x)){
    if(state==='pending'){
-     action(tr('Approve replacement','Aceptar sustitución'),()=>decide('approved'),'wu-primary')
+     action(tr('Yes, please','Sí, por favor'),()=>decide('approved'),'wu-primary')
      action(tr('No thanks','No, gracias'),()=>decide('declined'))
    }
    return
@@ -198,8 +243,8 @@ function replacementControls(x,group){
  if(['unavailable','pending','declined'].includes(state))action(tr('Found the original','Encontré el original'),()=>{
    if(confirm(tr('Tell '+who+' you found the original item? This ends any pending suggestion.','¿Avisar a '+who+' de que encontraste el original? Se cancela la propuesta pendiente.')))decide('original')
  })
- if(ask(x))action(tr('I can’t pick this up','No puedo recogerlo'),()=>{
-   if(confirm(tr('Tell '+who+' you can no longer help? This ends your commitment only. The request stays open for others.','¿Avisar a '+who+' de que ya no puedes ayudar? Solo se cancela tu compromiso. Los demás podrán responder.')))decide('withdrawn')
+ if(ask(x))action(tr('I can no longer help','Ya no puedo ayudar'),()=>{
+   if(confirm(tr('Tell '+who+' you can no longer help? This only ends your commitment.','¿Avisar a '+who+' de que ya no puedes ayudar? Solo se cancela tu compromiso.')))decide('withdrawn')
  })
 }
 // The heading identifies the event. The larger line tells you what the item is.
@@ -207,7 +252,7 @@ const tripKinds=new Set(['start','lastCall','done','changes'])
 function category(x){
  if(x.quickAskRecipientId){
    if(ask(x))return ['ask','request',outgoing(x)?tr('My ask','Mi solicitud'):tr('Asked me','Me pidieron')]
-   const label=outgoing(x)?(x.response==='pending'||x.pickupConfirmed||x.pickupCorrected||!active(x)?tr('My offer','Mi oferta'):tr('Offer reply','Respuesta a mi oferta')):tr('Offered me','Me ofrecieron')
+   const label=outgoing(x)?(x.response==='pending'||x.pickupConfirmed||x.pickupCorrected||!replyOpen(x)?tr('My offer','Mi oferta'):tr('Offer reply','Respuesta a mi oferta')):tr('Offered me','Me ofrecieron')
    return ['offer','offers',label]
  }
  if(x.kind==='lastCall')return ['lastCall','lastCall',tr('Last Call','Última llamada')]
@@ -242,13 +287,13 @@ function decorate(card,x,detail){
  }
 }
 function addTime(x,card,open){
- if(!active(x)||x.pickupConfirmed||x.response==='no'||x.replacement?.status==='withdrawn')return
- const ends=new Date(x.expiresAt),today=ends.toDateString()===new Date().toDateString()
- const clock=today?ends.toLocaleTimeString(document.documentElement.lang||'en',{hour:'numeric',minute:'2-digit'}):when(x)
- const due=el('time','wu-deadline',(needs(x)||proposed(x)?tr('Reply by ','Responde antes de '):tr('Ends ','Termina '))+clock)
- due.dateTime=ends.toISOString()
  const bar=card.querySelector('.notification-actions')
  if(bar&&proposed(x))bar.append(btn(tr('Review swap','Revisar cambio'),()=>openThread(x),'wu-primary'))
+ if(!replyOpen(x)||x.response!=='pending')return
+ const ends=new Date(x.expiresAt),today=ends.toDateString()===new Date().toDateString()
+ const clock=today?ends.toLocaleTimeString(document.documentElement.lang||'en',{hour:'numeric',minute:'2-digit'}):when(x)
+ const due=el('time','wu-deadline',(needs(x)?tr('Reply by ','Responde antes de '):tr('Replies until ','Respuestas hasta '))+clock)
+ due.dateTime=ends.toISOString()
  if(bar?.childElementCount&&!card.classList.contains('wn-sent')&&bar.childElementCount===1)bar.append(due)
  else open.append(due)
 }
@@ -264,61 +309,59 @@ function messagePreview(x){
    const line=el('span','wu-detail',prefix)
    line.append(api.translate(el('bdi'),text));open.append(line)
  }
- if(x.pickupCorrected)info(tr('Pickup corrected · Not picked up','Corrección · Sin recoger'),'wu-corrected')
- else if(x.pickupConfirmed)info(amShopper(x)?tr('You confirmed pickup','Confirmaste la recogida'):tr('Pickup confirmed','Recogida confirmada'),'wu-picked')
- if(approved)detail(tr('Approved instead of ','Se aceptó en lugar de '),item)
- else if(proposed(x)){
-   const alt=el('span','wu-detail',tr('Swap for ','¿Cambiar por '))
-   alt.append(api.translate(el('bdi'),r.name),'?');open.append(alt)
- }else if(r)info(replacementText(x))
- if(!active(x)){
+ const result=outcome(x,!approved)
+ if(result){
+   open.append(result)
+   if(approved)detail(tr('Instead of ','En lugar de '),item)
+   if(repliesClosed(x))info(tr('Replies closed','Respuestas cerradas'),'wu-deadline')
+   if(ask(x)&&outgoing(x)&&!r&&!x.pickupRevision&&!x.latest){
+     const answer=replyText(x)
+     if(answer&&!['I got you','I can help!','I can help','Yo me encargo','Puedo ayudar'].includes(answer))
+       detail('@'+x.actor.username+' · ',answer)
+   }
+ }else if(x.response==='no')info(tr('Declined','Rechazada'))
+ else if(!replyOpen(x)){
    info(x.offerStatus==='completed'?(ask(x)?tr('Request completed','Solicitud completada'):tr('Offer completed','Oferta completada')):
      x.offerStatus==='canceled'?tr('Canceled','Cancelada'):
-     x.offerStatus==='expired'||(x.offerStatus==='open'&&Date.parse(x.expiresAt)<=Date.now())?
-       (x.response==='yes'?tr('Replies closed','Respuestas cerradas'):tr('Expired','Vencida')):tr('Closed','Cerrada'))
- }else if(x.response==='no')info(tr('Declined','Rechazada'))
- else if(x.response==='pending'&&outgoing(x))info(tr('Waiting for a response','Esperando respuesta'))
+     repliesClosed(x)?tr('Expired without a reply','Caducó sin respuesta'):tr('Closed','Cerrada'))
+ }else if(x.response==='pending'&&outgoing(x))info(tr('Waiting for a response','Esperando respuesta'))
  else if(easy()&&needs(x)&&ask(x))info(tr('Can you help with this?','¿Puedes ayudar con esto?'))
- else if(x.response==='yes'&&ask(x)&&!r&&!x.pickupRevision&&!x.pickupConfirmed){
-   if(outgoing(x)){
-     const answer=replyText(x)
-     if(answer&&!['I got you','I can help!','I can help','Yo me encargo','Puedo ayudar'].includes(answer)&&!x.latest)
-       detail('@'+x.actor.username+' · ',answer)
-     else info(tr('Accepted','Aceptada'))
-   }
-   else info(tr('You agreed to help','Aceptaste ayudar'))
- }
  // A later message is a follow-up. It must never become the pickup item.
  if(x.latest&&!x.latestPickup&&x.latest!==main&&!x.pickupRevision&&!r)
    detail(x.latestMine?tr('You · ','Tú · '):'@'+x.actor.username+' · ',x.latest)
  else if(x.latest&&r&&!x.latestMine&&!x.latestPickup&&!x.readAt&&!x.pickupRevision&&!proposed(x))
    info(tr('View latest message','Ver último mensaje'))
- else if(!outgoing(x)&&!ask(x)&&x.response==='yes'&&!x.pickupRevision&&!r)
-   info(tr('You asked for this','Lo pediste tú'))
  return open
 }
-function pickupControls(x,host,inside=false){
+function pickupControls(x,host,inside=false,record){
  const text=!amShopper(x)?'':x.replacement?.status==='approved'?x.replacement.name:outgoing(x)&&!ask(x)?x.responseText:!outgoing(x)&&ask(x)?original(x):''
  if(!text||x.response!=='yes'||x.replacement?.status==='withdrawn')return
- const record=api.pickupLink(x)
- if(x.pickupConfirmed||(!holdPickup(x)&&record?.done&&active(x)&&x.canSend!==false)){
+ if(record===undefined)record=api.pickupLink(x)
+ let note
+ // In the conversation a shopper can explicitly confirm an agreed item even without a list.
+ if(x.pickupConfirmed||(!holdPickup(x)&&(inside||record?.done)&&canFulfill(x))){
    const ctx=api
    const valid=()=>ctx.valid()&&(!inside||thread===x)
-   const note=ctx.pickupSendButton(x,record,()=>valid()&&!saving,()=>{
-     for(const r of sent.concat(events))if(r.quickAskRecipientId===x.quickAskRecipientId)Object.assign(r,{pickupConfirmed:x.pickupConfirmed,pickupRevision:x.pickupRevision,pickupCorrected:x.pickupCorrected,latest:''})
+   note=ctx.pickupSendButton(x,record,()=>valid()&&!saving,()=>{
+     for(const r of sent.concat(events))if(r.quickAskRecipientId===x.quickAskRecipientId)Object.assign(r,{pickupConfirmed:x.pickupConfirmed,pickupRevision:x.pickupRevision,pickupCorrected:x.pickupCorrected,replacement:x.replacement,replacementUpdatedAfterPickup:false,latest:'',latestMine:true,latestPickup:true})
      if(thread===x)loadMessages()
      else if(!thread)draw()
    })
+   if(inside)note.classList.add('wu-primary')
    host.append(note)
  }
  if(record){
    const status=record.done?tr('Checked off','Marcado'):tr('On list','En la lista')
-   host.append(btn(status+(record.name?' · '+record.name:'')+' ›',()=>api.openPickup(x),'wu-primary'))
-   if(!x.pickupConfirmed&&record.done&&(!active(x)||x.canSend===false))host.append(el('span','wu-checkout',tr('Checked off · Pickup unconfirmed','Marcado · Recogida sin confirmar')))
- }else if(x.pickupConfirmed||holdPickup(x)){return
- }else host.append(btn(tr('Add to list','Añadir a la lista'),()=>api.addPickup(x,text,()=>{
-   if(api?.valid()){if(thread)loadMessages();else draw()}
- }),'wu-primary'))
+   host.append(btn(status+(record.name?' · '+record.name:'')+' ›',()=>api.openPickup(x),inside?'':'wu-primary'))
+ }else if(!x.pickupConfirmed&&!holdPickup(x)&&canFulfill(x)&&(!inside||(api.canAddPickup?.()??api.lists().length))){
+   const add=btn(tr('Add to list','Añadir a la lista'),()=>api.addPickup(x,text,()=>{
+     if(api?.valid()){if(thread)loadMessages();else draw()}
+   }),'wu-primary')
+   if(inside){
+     const plus=el('span','wf-plus','＋');plus.setAttribute('aria-hidden','true')
+     add.prepend(plus);note?.classList.remove('wu-primary');host.prepend(add)
+   }else host.append(add)
+ }
 }
 function statusNode(message){status.textContent=message}
 async function loadSent(offset=0){
@@ -342,27 +385,29 @@ function sentRow(x){
  const open=messagePreview(x)
  decorate(card,x,open)
  pickupControls(x,actions)
- if(active(x)){
+ if(replyOpen(x)||canFulfill(x)){
    const finish=async(decision,b)=>{
      const ctx=api
-     if(saving||sentLoading||!ctx?.valid()||!active(x))return
+     if(saving||sentLoading||!ctx?.valid()||!(replyOpen(x)||canFulfill(x)))return
      const cancel=decision==='canceled'
      const prompt=cancel
-       ?tr('Cancel for everyone? They won’t be able to reply.','¿Cancelar para todos? Ya no podrán responder.')
-       :tr('Mark complete for everyone?','¿Marcar como completada para todos?')
+       ?tr('Cancel for everyone? This also closes pending pickups.','¿Cancelar para todos? Se cerrarán las recogidas pendientes.')
+       :ask(x)
+         ?tr('Close this request for everyone? This ends any unfinished favors without confirming pickup.','¿Cerrar esta solicitud para todos? Esto finaliza los favores pendientes sin confirmar la recogida.')
+         :tr('Close this offer for everyone? This ends any unfinished favors without confirming pickup.','¿Cerrar esta oferta para todos? Esto finaliza los favores pendientes sin confirmar la recogida.')
      if(!confirm(prompt+'\n\n'+original(x))||!ctx.valid())return
      saving=true;b.disabled=true;b.textContent=tr('Saving…','Guardando…')
      try{
        await ctx.request('quick-ask/close',{askId:x.askId,decision})
        if(!ctx.valid())return
        const ids=new Set(sent.filter(y=>y.askId===x.askId).map(y=>y.recipientId))
-       sent.concat(events).filter(r=>r.askId===x.askId||ids.has(r.quickAskRecipientId)).forEach(r=>r.offerStatus=decision)
+       sent.concat(events).filter(r=>r.askId===x.askId||ids.has(r.quickAskRecipientId)).forEach(r=>Object.assign(r,{offerStatus:decision,canFulfill:false}))
        draw()
      }catch(e){if(ctx.valid()){status.textContent=e.message;draw()}}
      finally{saving=false}
    }
-   const done=btn(tr('Mark complete','Marcar completada'),e=>finish('completed',e.currentTarget))
-   const cancel=btn(ask(x)?tr('Cancel ask','Cancelar solicitud'):tr('Cancel offer','Cancelar oferta'),e=>finish('canceled',e.currentTarget),'wn-cancel-send')
+   const done=btn(ask(x)?tr('Close request','Cerrar solicitud'):tr('Close offer','Cerrar oferta'),e=>finish('completed',e.currentTarget))
+   const cancel=btn(ask(x)?tr('Cancel request','Cancelar solicitud'):tr('Cancel offer','Cancelar oferta'),e=>finish('canceled',e.currentTarget),'wn-cancel-send')
    done.disabled=cancel.disabled=sentLoading
    if(x.response!=='no')actions.append(done)
    actions.append(cancel)
@@ -431,7 +476,7 @@ function draw(){
      filters.append(b)
    }
    list.append(filters)
-   const shown=waitingOnly?sent.filter(x=>active(x)&&x.response==='pending'):sent
+   const shown=waitingOnly?sent.filter(x=>replyOpen(x)&&x.response==='pending'):sent
    for(const x of shown)list.append(sentRow(x))
    if(sentLoading)list.append(el('p','muted',tr('Loading…','Cargando…')))
    else if(sentError||sentNext!=null)list.append(btn(sentError?tr('Try again','Reintentar'):tr('More','Más'),()=>loadSent(sentNext||0)))
@@ -439,8 +484,8 @@ function draw(){
      ?tr('No open messages are waiting for a reply.','No hay mensajes abiertos sin respuesta.')
      :tr('Nothing sent yet.','Todavía no has enviado nada.')))
    clearTimeout(expiry)
-   const times=sent.filter(active).map(x=>Date.parse(x.expiresAt)-Date.now())
-   if(times.length)expiry=setTimeout(()=>thread?loadMessages():draw(),Math.min(2147483647,Math.max(100,Math.min(...times)+100)))
+   const times=sent.filter(replyOpen).map(x=>Date.parse(x.expiresAt)-Date.now())
+   if(times.length)expiry=setTimeout(()=>{if(!thread)draw();else if(!saving&&!choiceSheet)loadMessages()},Math.min(2147483647,Math.max(100,Math.min(...times)+100)))
    return
  }
  const visible=all.filter(x=>!tab||attention(x)===(tab===1))
@@ -458,8 +503,8 @@ function draw(){
  dialog.scrollTop=y
  if(launch){const rid=launch;launch=null;void openLinked(rid)}
  clearTimeout(expiry)
- const times=all.filter(active).map(x=>Date.parse(x.expiresAt)-Date.now())
- if(times.length)expiry=setTimeout(()=>thread?loadMessages():draw(),Math.min(2147483647,Math.max(100,Math.min(...times)+100)))
+ const times=all.filter(replyOpen).map(x=>Date.parse(x.expiresAt)-Date.now())
+ if(times.length)expiry=setTimeout(()=>{if(!thread)draw();else if(!saving&&!choiceSheet)loadMessages()},Math.min(2147483647,Math.max(100,Math.min(...times)+100)))
 }
 async function respond(x,decision,responseText){
  if(saving||!needs(x)||!api?.valid())return
@@ -469,7 +514,7 @@ async function respond(x,decision,responseText){
    await ctx.request('quick-ask/respond',{recipientId:x.quickAskRecipientId,decision,responseText})
    if(!ctx.valid())return
    replies.delete(x.quickAskRecipientId);input.value='';retry=null
-   x.response=decision;x.responseText=responseText;x.readAt=true
+   x.response=decision;x.responseText=responseText;x.readAt=true;x.canFulfill=decision==='yes'
    thread=null;serial++;draw();status.textContent=tr('Response sent','Respuesta enviada')
    setTimeout(()=>{if(ctx.valid()&&!thread)ctx.refresh()},1000)
  }catch(e){if(ctx.valid())status.textContent=e.message+' '+tr('Try again.','Inténtalo de nuevo.')}
@@ -493,6 +538,60 @@ function rememberReply(){
  replies.set(id,{text:input.value,retry,first:needs(thread)})
 }
 input.addEventListener('input',rememberReply)
+// The current decision already appears in the card. Keep its message in history
+// as soon as there is a later reply or a different outcome. Never hide pickup events.
+function shownInCard(x,m){
+ const r=x.replacement
+ if(!r||m.pickupEvent||x.pickupConfirmed||!canFulfill(x)||x.pickupCorrected&&!x.replacementUpdatedAfterPickup)return false
+ if(m.replacementEvent)return m.replacementEvent===r.status
+ // Older previews return a generated sentence instead of a typed event.
+ const phrases={
+   pending:['Suggested replacement: ','Sustitución propuesta: '],
+   approved:['Replacement approved: ','Sustitución aceptada: '],
+   declined:['Replacement declined: ','Sustitución rechazada: ']
+ }[r.status]
+ return !!phrases&&!!m.mine===(amShopper(x)===(r.status==='pending'))&&phrases.some(prefix=>m.body===prefix+r.name)
+}
+function favorCard(x,swap,record,expanded){
+ const box=el('section','wf-favor'),heading=el('div','wf-heading'),copy=el('div','wf-copy')
+ const line=el('div','wf-flag'),title=el('h3'),icon=el('img'),rail=el('div','wf-row')
+ icon.alt='';icon.src=api.art(swap?'request':'lists')
+ title.id='wnFavorItem';box.setAttribute('aria-labelledby',title.id)
+ copy.append(line,title);heading.append(icon,copy);box.append(heading,rail)
+ if(swap){
+   line.textContent=tr('Suggested by @','Propuesta de @')+x.actor.username
+   title.append(tr('','¿Prefieres '),api.translate(el('bdi'),x.replacement.name),tr(' instead?','?'))
+   replacementControls(x,rail)
+   return box
+ }
+ const approved=x.replacement?.status==='approved'
+ line.textContent=record?.done&&!x.replacement&&!x.pickupCorrected
+   ?tr('Checked off · Please confirm','Marcado · Falta confirmar'):favorStatus(x,!approved)
+ title.append(api.translate(el('bdi'),approved?x.replacement.name:ask(x)?original(x):x.responseText))
+ pickupControls(x,rail,true,record)
+ const actions=el('div','notification-actions')
+ if(rail.childElementCount){
+   const details=el('details','wf-changes')
+   details.append(el('summary','',tr('Change of plans?','¿Cambió el plan?')),actions)
+   details.open=expanded
+   details.addEventListener('toggle',()=>{
+     if(!details.open||!details.isConnected)return
+     const top=details.getBoundingClientRect().top-dialog.getBoundingClientRect().top
+     const end=(form.hidden?details:form).getBoundingClientRect().bottom
+     // Keep both the last choice and composer reachable above the sticky footer.
+     const offset=Math.min(end-foot.getBoundingClientRect().top+6,top-8)
+     if(offset>0)dialog.scrollTop+=offset
+   })
+   box.append(details)
+ }else{
+   rail.remove();box.append(actions)
+ }
+ replacementControls(x,actions)
+ return box
+}
+// Preserve focus, translation controls and the open disclosure during polling.
+// A new item, revision or role must never inherit the previous action's focus.
+let shownThread=null,shownChoices=null
 async function loadMessages(payload={}){
  const x=thread,version=++serial,ctx=api
  if(!x)return
@@ -505,42 +604,71 @@ async function loadMessages(payload={}){
    if(!x.readAt){x.readAt=true;const badge=top.querySelector('button span');if(badge&&Number(badge.textContent)>0){badge.textContent=Number(badge.textContent)-1;badge.hidden=badge.textContent==='0'}}
    const mine=x.kind==='quick_ask_response'
    const bubble=(v,own)=>api.translate(el('p',own?'wu-mine':'wu-theirs'),v)
-   const parts=[bubble(original(x),mine)]
-   for(const r of [x,...events,...sent])if(r.quickAskRecipientId===key){
-     r.replacement=data.replacement||null
+   // Replace the inbox and Sent snapshots together so Back cannot resurrect a stale outcome.
+   const latest=data.messages.at(-1)
+   for(const r of new Set([x,...events,...sent]))if(r.quickAskRecipientId===key){
+     Object.assign(r,{replacement:data.replacement||null,replacementUpdatedAfterPickup:!!data.replacementUpdatedAfterPickup,
+       pickupRevision:data.pickupRevision,pickupConfirmed:data.pickupConfirmed,pickupCorrected:data.pickupCorrected,
+       offerStatus:data.offerStatus||r.offerStatus,canFulfill:data.canFulfill??data.active,
+       linked:data.linked,pickupMark:data.pickupMark??r.pickupMark,latest:latest?.body||'',latestMine:!!latest?.mine,
+       latestPickup:!!latest?.pickupEvent,readAt:true})
      if(data.response){r.response=data.response;r.responseText=data.responseText}
-     const latest=data.messages.at(-1)
-     if(latest){r.latest=latest.body;r.latestMine=latest.mine}
    }
+   const acting=canFulfill(x)&&amShopper(x)&&!x.pickupConfirmed
+   const swap=proposed(x)&&!x.pickupConfirmed
+   const record=amShopper(x)?ctx.pickupLink(x):null
+   const deadline=menu.querySelector('.wf-window')
+   if(deadline)deadline.hidden=!repliesClosed(x)||!canFulfill(x)
+   const choices=JSON.stringify([key,x.response,x.pickupRevision,x.replacement?.revision,record?.item,
+     x.offerStatus,canFulfill(x),ctx.canAddPickup?.()??ctx.lists().length])
+   const snapshot=JSON.stringify([choices,document.documentElement.lang,data.messages,x.responseText,
+     x.replacement,x.pickupConfirmed,x.pickupCorrected,x.replacementUpdatedAfterPickup,
+     data.pending,data.canDiscuss,record?.done,record?.name,replyOpen(x)])
+   if(!payload.body&&shownThread===snapshot&&!status.textContent)return
+   const parts=[bubble(original(x),mine)]
    if(x.responseText||x.response==='no'){
      const old=x.replacement?.status==='withdrawn'?tr('Earlier reply · ','Antes · '):''
      parts.push(bubble(old+(replyText(x)||decline(x)),!mine))
    }
-   Object.assign(x,{pickupConfirmed:data.pickupConfirmed,pickupCorrected:data.pickupCorrected,pickupRevision:data.pickupRevision,offerStatus:data.offerStatus||x.offerStatus})
    for(const m of data.messages){
+     if(m===latest&&shownInCard(x,m))continue
      const message=m.pickupEvent==='confirm'?tr('Picked up ✓','Recogido ✓'):m.pickupEvent==='correct'?tr('Correction: I haven’t picked it up.','Corrección: aún no lo recogí.'):m.body
      parts.push(bubble(message,m.mine))
    }
-   if(x.replacement)parts.push(el('strong','wu-checkout',replacementText(x)))
-   if(x.pickupRevision)parts.push(el('strong','wu-checkout',x.pickupConfirmed?tr('Pickup confirmed ✓','Recogida confirmada ✓'):tr('Pickup corrected · Not picked up','Corrección · Sin recoger')))
-   const actions=el('div','notification-actions')
-   x.canSend=!!data.active
-   if(data.pending&&ask(x)&&needs(x)){
-     actions.append(btn(tr('I can help','Puedo ayudar'),()=>respond(x,'yes',tr('I can help','Puedo ayudar'))),
-       btn(tr('I can’t','No puedo'),()=>respond(x,'no','')))
+   const result=outcome(x)
+   const sameChoices=shownChoices===choices
+   const expanded=sameChoices&&!!history.querySelector('.wf-changes[open]')
+   const focused=sameChoices&&history.contains(document.activeElement)?document.activeElement.dataset.wfKey:null
+   if(acting||swap)parts.push(favorCard(x,swap,record,expanded))
+   else{
+     if(result){
+       if(repliesClosed(x))result.append(el('small','wu-window',tr('Replies closed','Respuestas cerradas')))
+       parts.push(result)
+     }
+     const actions=el('div','notification-actions')
+     if(data.pending&&ask(x)&&needs(x)){
+       actions.append(btn(tr('I can help','Puedo ayudar'),()=>respond(x,'yes',tr('I can help','Puedo ayudar'))),
+         btn(tr('I can’t','No puedo'),()=>respond(x,'no','')))
+     }
+     pickupControls(x,actions,true,record)
+     if(actions.childElementCount)parts.push(actions)
    }
-   pickupControls(x,actions,true)
-   replacementControls(x,actions)
-   actions.append(btn(tr('Report','Denunciar'),()=>api.reportContent('@'+x.actor.username+' · '+x.quickAskRecipientId)))
-   history.replaceChildren(...parts,actions)
+   history.replaceChildren(...parts)
+   shownThread=snapshot;shownChoices=choices
+   history.querySelectorAll('.wf-favor button,.wf-changes summary,.notification-actions button').forEach((b,i)=>{
+     b.dataset.wfKey=String(i)
+     if(focused===String(i)&&!saving)b.focus({preventScroll:true})
+   })
    const draft=replies.get(key)
-   form.hidden=!data.active&&!data.canDiscuss&&!(data.pending&&needs(x))
+   form.hidden=!canFulfill(x)&&!data.canDiscuss&&!(data.pending&&needs(x))
+   input.placeholder=canFulfill(x)?tr('Message @','Mensaje a @')+x.actor.username:tr('Reply…','Responder…')
+   input.setAttribute('aria-label',input.placeholder)
    if(form.hidden||(payload.body&&!payload.replacementAction)||(draft?.first&&!data.pending)){
      replies.delete(key);retry=null;input.value=''
    }else if(draft&&!input.value){
      input.value=draft.text;retry=draft.retry
    }
-   status.textContent=!form.hidden?'':x.offerStatus==='completed'?tr('Completed. Replies are closed.','Completada. Respuestas cerradas.'):
+   status.textContent=!form.hidden||result?'':x.offerStatus==='completed'?tr('Completed. Replies are closed.','Completada. Respuestas cerradas.'):
      x.offerStatus==='canceled'?tr('Canceled. Replies are closed.','Cancelada. Respuestas cerradas.'):
      x.offerStatus==='expired'||Date.parse(x.expiresAt)<=Date.now()?tr('Expired. Replies are closed.','Caducada. Respuestas cerradas.'):
      data.pending?tr('Waiting for a reply.','Esperando respuesta.'):tr('Replies are closed.','Respuestas cerradas.')
@@ -549,9 +677,13 @@ async function loadMessages(payload={}){
     status.textContent=payload.body&&(!e.status||e.status>=500)
       ?tr('Send not confirmed. Check the conversation before trying again.','Envío sin confirmar. Revisa la conversación antes de intentarlo de nuevo.')
       :e.message
+    shownThread=null
     if([401,403,404,409].includes(e.status)){
       replies.delete(x.quickAskRecipientId);input.value='';retry=null;form.hidden=true
       if(e.status!==409)history.replaceChildren()
+      else history.querySelectorAll('.wf-favor,.notification-actions,.wu-outcome').forEach(n=>n.remove())
+      const deadline=menu.querySelector('.wf-window')
+      if(deadline)deadline.hidden=true
       status.textContent=e.status===409?tr('Conversation changed. Reopen it to check.','La conversación cambió. Ábrela de nuevo para revisar.'):tr('Conversation unavailable. Return to WutsNew.','Conversación no disponible. Vuelve a WutsNew.')
     }
    }}
@@ -590,6 +722,7 @@ async function openLinked(rid){
  if(valid())status.textContent=tr('This conversation is no longer available.','Esta conversación ya no está disponible.')
 }
 function openThread(x){
+ shownThread=shownChoices=null
  scroll=dialog.scrollTop;thread=x;retry=null;input.value='';menu.hidden=true
  input.placeholder=tr('Reply…','Responder…');input.setAttribute('aria-label',input.placeholder);send.setAttribute('aria-label',tr('Send','Enviar'))
  shell();tabs.hidden=true;history.replaceChildren(api.translate(el('p','wu-theirs'),original(x)));list.replaceChildren(history,form)
@@ -616,13 +749,13 @@ form.onsubmit=async e=>{
 }
 setInterval(()=>{if(thread&&!choiceSheet&&!saving&&api?.valid()&&!document.hidden&&dialog.dataset.naView==='inbox')loadMessages()},10000)
 dialog.addEventListener('close',()=>{
- launch=null;choiceSheet?.close();serial++;sentGeneration++;waitingOnly=false;sent=[];sentNext=null;sentLoading=false;sentError=false;thread=null;tab=0;api=null;events=[];input.value='';history.replaceChildren();menu.replaceChildren();shell();undo.replaceChildren();clearTimeout(expiry)
+ shownThread=shownChoices=null;launch=null;choiceSheet?.close();serial++;sentGeneration++;waitingOnly=false;sent=[];sentNext=null;sentLoading=false;sentError=false;thread=null;tab=0;api=null;events=[];input.value='';history.replaceChildren();menu.replaceChildren();shell();undo.replaceChildren();clearTimeout(expiry)
  pending.forEach(clearTimeout);pending.clear();hidden.clear()
 })
 // Resolve only against the current account's visible inbox.
 function revealAlert(notificationId){
  if(!api?.valid())return false
- const item=events.find(x=>x.id===notificationId&&!hidden.has(x.id))
+ const item=events.find(x=>(x.id===notificationId||x.quickAskNoticeIds?.includes(notificationId))&&!hidden.has(x.id))
  if(saving)return false
  serial++;thread=null;tab=0;dialog.scrollTop=0;input.value='';retry=null
  draw()

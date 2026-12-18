@@ -24,6 +24,13 @@ def record(db,lid,actor,kind,trip):
     """,(lid,actor,actor,actor,lid,actor,kind,lid,actor,kind,trip))
 
 
+def before_last_call(shop, answer):
+    # For trips already open during this release, older replies have only a timestamp.
+    return bool(shop.get('lastCall') and answer and (
+        answer.get('beforeLastCall') or (
+            shop.get('lastCallAt') and (answer.get('at') or 0) < shop['lastCallAt'])))
+
+
 def activity(db,owner,identity):
     rows=db.execute("""SELECT i.*,e.id AS event_id,e.list_id,e.kind,e.edits,e.trip,e.created_at,e.read_at,
        l.data::jsonb->>'name' AS title,l.data::jsonb->'shopping' AS shop
@@ -37,7 +44,9 @@ def activity(db,owner,identity):
     items=[]
     for r in rows:
         shop=r['shop'] or {}
-        active=r['kind']=='lastCall' and shop.get('id')==r['trip'] and str(owner) not in (shop.get('lastCallResponses') or {})
+        answer=(shop.get('lastCallResponses') or {}).get(str(owner))
+        active=(r['kind']=='lastCall' and shop.get('id')==r['trip']
+                and (not answer or before_last_call(shop,answer)))
         items.append(dict(id=str(r['event_id']),actor=identity(r),kind=r['kind'],listId=r['list_id'],
             listName=r['title'],trip=r['trip'],pending=active,edits=r['edits'],createdAt=r['created_at'].isoformat(),
             readAt=r['read_at'].isoformat() if r['read_at'] else None))

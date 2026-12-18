@@ -16,7 +16,7 @@
 #notificationDialog#notificationDialog#notificationDialog .wu-top button{position:relative;padding:3px!important;width:44px}
 #notificationDialog#notificationDialog#notificationDialog .wu-top button:first-of-type{border:1px solid #e2bb6a!important;box-shadow:0 0 14px #f5bc6133!important;border-radius:50%}
 .wu-top img{max-width:34px;max-height:34px}
-.wu-top span:not(.hide){position:absolute;right:-5px;top:-4px;background:#171411;border:1px solid #f8ca6e;border-radius:20px;padding:2px 6px;font-size:12px}
+.wu-top button:first-of-type > span:not(.hide){position:absolute;right:-5px;top:-4px;background:#171411;border:1px solid #f8ca6e;border-radius:20px;padding:2px 6px;font-size:12px}
 #notificationDialog#notificationDialog#notificationDialog .wu-head button{font-size:27px;padding:0!important}
 #notificationDialog#notificationDialog#notificationDialog .wu-head h2{font:bold 1.7rem 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
 .wu-tabs{justify-content:space-around;border-bottom:1px solid #555;margin:6px 0 12px}
@@ -57,10 +57,121 @@
 #notificationDialog#notificationDialog#notificationDialog .wu-row .wu-link{margin:0!important}
 .wu-foot{position:sticky;bottom:0;background:black;z-index:1}
 .wu-composer{position:static}
-.wu-top button:last-child span{position:static}
+.wu-top button:last-child .wb-badge-art{width:36px;height:36px;margin:auto}
 #notificationDialog[data-na-view=settings] #notificationItems{display:none!important}
 #notificationDialog .wu-menu label{display:flex;gap:10px;align-items:center;padding:6px}
 #notificationDialog .wu-menu input[type=checkbox]{width:22px;height:22px}
 #notificationDialog .wu-menu input[type=time]{min-width:0;flex:1}
 .wu-tabs button,.wu-foot button,.wu-row button{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:360px){.wu-tabs,.wu-head{gap:0}.wu-row .notification-person{gap:5px}.wu-row .notification-person strong{overflow-wrap:anywhere}}
+/* Keep the favor's current outcome distinct from the deadline for joining. */
+#notificationDialog #notificationItems .wu-outcome{
+  display:block;margin-top:4px;font:600 1rem/1.38 'Space Grotesk',sans-serif;overflow-wrap:anywhere
+}
+#notificationDialog #notificationItems .wu-pending{color:var(--ink,#ffda85)}
+#notificationDialog .wu-history .wu-picked{color:#adffde}
+#notificationDialog .wu-history .wu-corrected{color:#ffbdad}
+#notificationDialog .wu-history .wu-window{
+  display:block;font:400 .88rem/1.4 'Space Grotesk',sans-serif;color:#d3cfdb;margin-top:3px
+}
+:root[data-wn-easy] #notificationDialog #notificationItems .wu-outcome{font-size:1.08rem}
+:root[data-wn-easy] #notificationDialog .wu-history .wu-window{font-size:1rem}
+
+/* Conversation header and message bubbles. Keep the inbox's primary controls unchanged. */
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #wnInboxHead{
+  gap:12px;padding-block:5px 10px
+}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #wnInboxHead button{
+  background:#151419!important;border:1px solid #393541!important;border-radius:50%!important;
+  width:44px;min-width:44px;min-height:44px;flex:none;text-align:center!important
+}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #wnInboxHead h2{
+  font-size:1.26rem;line-height:1.1;min-width:0
+}
+.wf-hint{display:flex;gap:6px;align-items:center;font-size:.83rem;font-weight:550;color:#d3c4ea;line-height:1.4;margin-top:4px}
+.wf-hint img{width:19px;height:19px;object-fit:contain}
+.wu-in-chat .wu-menu{padding:10px 14px;border:1px solid #585164}
+.wf-window{padding:6px 10px 3px;color:#cac7d4;line-height:1.35;overflow-wrap:anywhere}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #wnInboxOptions button{
+  min-height:46px;width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere
+}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #wnInboxOptions .wf-report{color:#ffb9c1!important}
+#notificationDialog[data-na-view=inbox] .wu-in-chat #notificationItems{
+  display:flex!important;flex:1 0 auto;flex-direction:column;min-width:0
+}
+.wu-in-chat .wu-history{padding:12px 0 6px;min-width:0}
+.wu-in-chat .wu-history p{padding:12px 16px;max-width:91%;font-size:1rem;line-height:1.28}
+.wu-in-chat .wu-mine{background:#d3bbfc;border-bottom-right-radius:6px}
+.wu-in-chat .wu-theirs{background:#232228;border-bottom-left-radius:6px}
+
+/* One decision card per active favor. The secondary choices stay inline at large text sizes. */
+.wf-favor{
+  margin-top:9px;background:linear-gradient(125deg,#261d37,#191621 70%,#191720);
+  border:1px solid #65527d;border-radius:21px;padding:15px 14px 0;box-shadow:inset 0 1px 0 #ffffff0a;
+  min-width:0;overflow-wrap:anywhere
+}
+.wf-heading{display:flex;align-items:center;gap:13px;margin:0 0 15px 2px}
+.wf-heading img{width:42px;height:42px;object-fit:contain;flex:none}
+.wf-copy{display:flex;flex-direction:column;min-width:0;gap:2px}
+#notificationDialog .wf-favor h3{
+  color:#fff!important;font-size:1.32rem!important;font-weight:660;margin:0!important;line-height:1.25;letter-spacing:-.025em
+}
+.wf-flag{color:#ffdb8c;font-size:.88rem;line-height:1.35;display:flex;align-items:center;gap:7px;font-weight:550}
+.wf-flag::before{content:"";flex:none;border-radius:50%;width:7px;height:7px;background:#ffdb77;box-shadow:0 0 9px #ffd061be}
+.wf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.85rem),1fr));gap:9px;margin:0 0 5px}
+.wf-row:last-child{margin-bottom:13px}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #notificationItems .wf-favor button{
+  display:flex!important;align-items:center;justify-content:center;min-height:48px;min-width:0!important;width:100%!important;
+  color:#f4eaff!important;border:1px solid #887599!important;box-shadow:none!important;background:#262034!important;
+  border-radius:15px!important;font-weight:630!important;font-size:.95rem!important;padding:9px 6px!important;text-align:center!important;
+  line-height:1.22;white-space:normal!important;overflow-wrap:anywhere;height:auto;scroll-margin-block:12px 100px
+}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #notificationItems .wf-favor button.wu-primary{
+  background:linear-gradient(118deg,#d8c1ff,#b894f5)!important;color:#1b0d2a!important;border-color:#dec4ff!important
+}
+#notificationDialog .wf-favor button.wn-send-pickup::before{display:none!important}
+.wf-plus{margin-right:5px;font-size:1.25rem;line-height:1}
+.wf-favor button:active{transform:scale(.97)}
+.wf-favor :is([aria-disabled=true],button:disabled){opacity:.55}
+#notificationDialog .wf-favor details.wf-changes{
+  margin:2px 0 1px!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important
+}
+.wf-changes summary::-webkit-details-marker{display:none}
+#notificationDialog .wf-changes summary{
+  padding:8px 3px;min-height:45px;color:#e6d9f8;font-size:.91rem;line-height:1.25;display:flex;
+  align-items:center;cursor:pointer;list-style:none;justify-content:space-between;font-weight:540;scroll-margin-block:12px 100px
+}
+.wf-changes summary::after{
+  content:"";border:solid #c0addb;border-width:0 2px 2px 0;width:7px;height:7px;flex:none;
+  transform:rotate(45deg);margin:0 6px 3px 12px
+}
+.wf-changes[open] summary::after{transform:rotate(225deg);margin-top:5px}
+.wf-changes summary:focus-visible{outline:2px solid #d7bdff;border-radius:8px}
+.wf-changes summary:active{opacity:.8}
+#notificationDialog .wu-history .wf-favor .notification-actions{
+  display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px;margin:2px 0 15px!important
+}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #notificationItems .wf-favor .notification-actions button{
+  border-color:#4b4358!important;justify-content:flex-start;text-align:start!important;padding-inline-start:13px!important
+}
+.wu-in-chat .wu-composer{gap:9px;padding:9px 0 5px;margin-top:auto}
+#notificationDialog .wu-in-chat .wu-composer textarea{
+  resize:none!important;line-height:1.35;background:#121116!important;border:1px solid #524b5f!important;
+  font-size:max(1rem,16px)!important;min-height:48px;border-radius:24px;padding:12px 15px!important
+}
+#notificationDialog[data-na-view=inbox] #wnInboxStack.wu-in-chat #notificationItems .wu-composer button{
+  width:47px!important;height:47px!important;font-size:1.25rem!important;padding:0!important
+}
+:root[data-wn-easy] #notificationDialog .wf-favor :is(summary,.wf-flag){font-size:1rem}
+@media (forced-colors:active){
+  #notificationDialog .wf-favor button{border:1px solid ButtonText!important}
+  #notificationDialog .wf-favor .wu-primary{text-decoration:underline}
+}
+@media (max-height:680px){
+  #notificationDialog[data-na-view=inbox] .wu-in-chat .wu-top{padding-bottom:0}
+  .wu-in-chat .wu-history{padding:6px 0 0;gap:9px}
+  .wu-in-chat .wf-favor{margin-top:4px}
+}
+@media (max-height:480px){
+  #notificationDialog[data-na-view=inbox] .wu-in-chat .wu-foot{position:static}
+}
