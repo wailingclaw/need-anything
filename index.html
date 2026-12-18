@@ -4,9 +4,9 @@
 <link rel="icon" type="image/png" href="/favicon-32.png?v=blue-dome-676e42eb" sizes="32x32">
 <link rel="apple-touch-icon" sizes="180x180" href="/whatneed-180.png?v=blue-dome-676e42eb">
 <meta name="apple-mobile-web-app-title" content="WutNeed?">
-<meta name="description" content="A little thoughtfulness goes a long way.">
+<meta name="description" content="Share shopping lists, ask for a pickup or offer to grab something on your way.">
 <meta property="og:title" content="WutNeed?">
-<meta property="og:description" content="A little thoughtfulness goes a long way.">
+<meta property="og:description" content="Share shopping lists, ask for a pickup or offer to grab something on your way.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wutneed.onrender.com/">
 <meta property="og:image" content="https://wutneed.onrender.com/whatneed-512.png?v=blue-dome-676e42eb">
@@ -1767,7 +1767,7 @@ body input,body textarea,body select{font-family:inherit;font-weight:400}
 #budgetShortcutControl #budgetShortcutHeading{flex:1 1 auto;min-width:0;line-height:1.3;overflow-wrap:normal;font-size:calc(14px * var(--wn-type-scale, 1))}
 #budgetShortcutControl #budgetShortcutAmounts{flex:0 0 100%;text-align:left}
 #budgetShortcutControl #budgetShortcutAmounts strong{font-size:calc(14px * var(--wn-type-scale, 1))}
-#budgetShortcutControl #budgetShortcutAmounts small{font-size:11px}
+#budgetShortcutControl #budgetShortcutAmounts small{font-size:calc(12px * var(--wn-type-scale, 1))}
 .actions #budgetToggle{display:flex;align-items:center;justify-content:center;width:auto;min-width:48px;min-height:44px;margin:0;padding:0 7px 0 2px;border:0;background:transparent;border-radius:12px}
 #budgetToggle .budget-track{flex:none;width:40px;height:24px;padding:3px;background:#C3CDD3}
 #budgetToggle .budget-knob{width:18px;height:18px}
@@ -2178,7 +2178,13 @@ main.wrap > #mainNavigation:not(.hide){margin-top:18px}
 
 #qaHistory .qa-actions{display:flex;flex-wrap:wrap;gap:8px}
 #qaHistory .qa-actions button{min-height:44px;flex:1 1 128px}
-#wnPendingAdd:not([hidden]){margin:8px 0;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+#detail #addForm.wn-retry button[type=submit]{display:none!important}
+#detail .wn-item-draft[hidden],#detail .wn-item-draft button[hidden]{display:none!important}
+#detail .wn-item-draft:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin:8px 0;color:#f7dc99;font-size:.94rem;line-height:1.4;overflow-wrap:anywhere}
+#detail .wn-item-draft:has(button:first-of-type:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr));padding:9px 10px 10px;border:1px solid #7d653f;border-radius:16px;background:linear-gradient(120deg,#271e15,#1c1625)}
+#detail .wn-item-draft:has(button:first-of-type:not([hidden])) span{grid-column:1/-1}
+#detail .wn-item-draft button{width:auto;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:6px 10px;border:1px solid #705987!important;background:#2c203d!important;color:#f3eaff!important}
+#detail .wn-item-draft button:first-of-type{background:#3a2d17!important;color:#ffe4a7!important;border-color:#b69351!important}
 @media(max-width:400px){#mainNavigation .nav-button{min-height:62px;font-size:11px;gap:4px}#mainNavigation .nav-button svg{width:22px;height:22px}#peopleDialog .people-tabs button span{font-size:11px}#peopleDialog .people-tabs button{gap:3px}#peopleDialog .people-tabs button svg{width:14px;height:14px}}
 
 </style>
@@ -2667,7 +2673,7 @@ main.wn-r-signed>#mainNavigation:not(.hide){position:sticky;bottom:0;z-index:20;
 <link rel="stylesheet" href="assets/quick-pair/quick.css?v=approved-pair-7">
 <link rel="stylesheet" href="assets/quick-pair/integration.css?v=gesture-swap-11">
 <link rel="stylesheet" href="/assets/wutsnew.css?v=finish2">
-<script defer src="/assets/wutsnew.js?v=finish2"></script>
+<script defer src="/assets/wutsnew.js?v=family3"></script>
 <link rel="stylesheet" href="/assets/wutbounce/gallery.css"><style id=wnTrustStyle>
 .wn-pickup-panel[hidden],#wnNetwork[hidden]{display:none!important}
 .wn-pickup-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;margin:12px 0;padding:12px;border-radius:18px;background:var(--app-surface,#211c2b);border:1px solid #826994;scroll-margin:18vh 0}
@@ -3145,7 +3151,7 @@ img.wn-signature-art{object-fit:contain!important;filter:none!important;transfor
 @media(max-width:360px){#notificationDialog #notificationItems .wu-row .wu-who::before{display:none}}
 
 </style>
-<link rel="stylesheet" href="/assets/entry/entry.css">
+<link rel="stylesheet" href="/assets/entry/entry.css?v=welcome5">
 </head>
 <body>
 <style>
@@ -3862,7 +3868,7 @@ body :is(#wnQRHistory,#qaHistory) .wnWaiting{min-height:44px}
        class="trip-budget-note"></p>
 
   </div>
-</dialog><input type="file" id="wnInlinePhotoFile" accept="image/*" hidden><dialog id="photoDialog">
+</dialog><input type="file" id="wnInlinePhotoFile" accept="image/*" hidden><dialog id="photoDialog" aria-labelledby="photoTitle" aria-describedby="photoHint">
   <div class="stack">
 
     <h2 id="photoTitle">Item details</h2>
@@ -3920,7 +3926,7 @@ body :is(#wnQRHistory,#qaHistory) .wnWaiting{min-height:44px}
     </button>
 
   </div>
-</dialog><dialog id="nameDialog"><form method="dialog" id="nameForm" class="stack"><h2>What's your name?</h2><p class="muted" style="margin:0">We'll use this to show who's shopping.</p><input id="personName" placeholder="Your first name" required maxlength="40"><button class="primary" value="save">Continue</button></form></dialog><dialog id="wnEditDialog" aria-labelledby="wnEditTitle"><form id="wnEditForm" class="stack"><h2 id="wnEditTitle"></h2><label><span id="wnEditNameLabel"></span><input id="wnEditName" maxlength="100" required></label><label id="wnEditQtyWrap"><span id="wnEditQtyLabel"></span><input id="wnEditQty" maxlength="20"></label><label id="wnEditCategoryWrap"><span id="wnEditCategoryLabel"></span><input id="wnEditCategory" maxlength="60" list="wnEditCategories"><datalist id="wnEditCategories"></datalist></label><label id="wnEditAmountWrap"><span id="wnEditAmountLabel"></span><input id="wnEditAmount" inputmode="decimal" maxlength="10"></label><label id="wnEditDateWrap"><span id="wnEditDateLabel"></span><input id="wnEditDate" type="date" max="9999-12-31"></label><p id="wnEditStatus" role="status" class="muted"></p><div class="row"><button id="wnEditCancel" type="button" class="outline">Cancel</button><button id="wnEditSave" type="submit" class="primary">Save</button></div></form></dialog><dialog id="createDialog"><form method="dialog" id="createForm" class="stack"><h2>New shopping list</h2><input id="newListName" placeholder="e.g. Groceries" required maxlength="60"><button class="primary" value="save">Create list</button><button type="button" value="cancel"
+</dialog><dialog id="nameDialog" aria-labelledby="wnPersonHeading"><form method="dialog" id="nameForm" class="stack"><h2 id="wnPersonHeading">What's your name?</h2><p class="muted" style="margin:0">We'll use this to show who's shopping.</p><input id="personName" placeholder="Your first name" required maxlength="40"><button class="primary" value="save">Continue</button></form></dialog><dialog id="wnEditDialog" aria-labelledby="wnEditTitle"><form id="wnEditForm" class="stack"><h2 id="wnEditTitle"></h2><label><span id="wnEditNameLabel"></span><input id="wnEditName" maxlength="100" required></label><label id="wnEditQtyWrap"><span id="wnEditQtyLabel"></span><input id="wnEditQty" maxlength="20"></label><label id="wnEditCategoryWrap"><span id="wnEditCategoryLabel"></span><input id="wnEditCategory" maxlength="60" list="wnEditCategories"><datalist id="wnEditCategories"></datalist></label><label id="wnEditAmountWrap"><span id="wnEditAmountLabel"></span><input id="wnEditAmount" inputmode="decimal" maxlength="10"></label><label id="wnEditDateWrap"><span id="wnEditDateLabel"></span><input id="wnEditDate" type="date" max="9999-12-31"></label><p id="wnEditStatus" role="status" class="muted"></p><div class="row"><button id="wnEditCancel" type="button" class="outline">Cancel</button><button id="wnEditSave" type="submit" class="primary">Save</button></div></form></dialog><dialog id="createDialog" aria-labelledby="wnNewListHeading"><form method="dialog" id="createForm" class="stack"><h2 id="wnNewListHeading">New shopping list</h2><input id="newListName" placeholder="e.g. Groceries" required maxlength="60"><button class="primary" value="save">Create list</button><button type="button" value="cancel"
   onclick="document.getElementById('createDialog').close()">
   Cancel
 </button></form></dialog><script>
@@ -4104,6 +4110,8 @@ $('needToGetHeading').textContent =
   $('itemName').placeholder = t('addItem');
   $('qty').placeholder = t('qty');
   $('personName').placeholder = t('firstName');
+  $('personName').setAttribute('aria-label',t('firstName'));
+  $('photoPreview').alt=language==='es'?'Foto del artículo':'Item photo';
   $('newListName').placeholder = t('exampleList');
 
   $('itemName').setAttribute('aria-label', t('itemName'));
@@ -4285,14 +4293,17 @@ function wnRememberJoin(value){
 function wnCaptureJoin(){
   const join=location.hash.match(/^#wnjoin=([A-Za-z0-9_-]{32})\.([A-Za-z0-9_-]{32})$/);
   if(join){
-    wnRememberJoin({id:join[1],invite:join[2],until:Date.now()+86400000});
-    history.replaceState({},'',location.pathname);
+    // Only a reload of this invitation page may resume it. A plain app URL may
+    // inherit sessionStorage from another tab, but must never resume that tab's invite.
+    const page=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+    wnRememberJoin({id:join[1],invite:join[2],until:Date.now()+86400000,page});
+    history.replaceState({wnJoinPage:page},'',location.pathname);
     return;
   }
   let saved;
   try{saved=JSON.parse(sessionStorage.getItem(wnJoinStore))}catch{}
   const valid=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{32}$/.test(v);
-  if(saved&&valid(saved.id)&&valid(saved.invite)&&Number.isFinite(saved.until)&&saved.until>Date.now()&&saved.until<=Date.now()+86400000&&!location.hash&&!location.search){
+  if(saved&&saved.page&&saved.page===history.state?.wnJoinPage&&valid(saved.id)&&valid(saved.invite)&&Number.isFinite(saved.until)&&saved.until>Date.now()&&saved.until<=Date.now()+86400000&&!location.hash&&!location.search){
     wnManagedPending=saved;
   }else wnRememberJoin(null);
 }
@@ -4318,6 +4329,7 @@ async function wnManagedSync(force=false){
     if(epoch!==wnManagedEpoch||revision!==wnManagedCatalogRevision||result.accountId!==owner)return;
     const incoming=result.links; if(!Array.isArray(incoming))throw Error('Invalid list catalog');
     const ids=new Set(incoming.map(l=>l.id));
+    wnPruneDrafts(false,ids);
     for(const l of state.links.slice())if(l.managed&&!ids.has(l.id))wnDropManaged(l.id);
     deviceLinks=deviceLinks.filter(l=>!ids.has(l.id));
     const oldIds=new Set(state.links.map(l=>l.id));
@@ -4471,6 +4483,7 @@ function renderSavedItems() {
     es ? 'Cerrar' : 'Close'
   );
 
+  $('savedName').setAttribute('aria-label',es?'Nombre del artículo guardado':'Saved item name');
   $('savedName').placeholder =
     es ? 'Guardar un artículo…' : 'Save a new item…';
 
@@ -4511,6 +4524,8 @@ function renderSavedItems() {
 
     button.type = 'button';
     button.className = 'saved-chip';
+    const verb=savedEditing?(es?'Editar artículo guardado':'Edit saved item'):(es?'Añadir a la lista':'Add to list');
+    button.setAttribute('aria-label',verb+' · '+item.name+(item.qty?' · '+item.qty:''));
 
     if (validSavedPhoto(item.photo)) {
       const image = document.createElement('img');
@@ -4645,7 +4660,16 @@ $('savedToggle').onclick = () => {
 
   renderSavedItems();
 };
-$('savedClose').onclick = closeSavedItems;
+function wnDismissSaved(){
+  closeSavedItems();
+  ($('savedToggle').getClientRects().length?$('savedToggle'):$('itemName')).focus();
+}
+$('savedClose').onclick=wnDismissSaved;
+$('savedPanel').addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.defaultPrevented&&!e.target.closest('dialog')){
+    e.preventDefault();wnDismissSaved();
+  }
+});
 
 $('savedEdit').onclick = () => {
   savedEditing = !savedEditing;
@@ -4925,7 +4949,7 @@ function categoryForItem(name) {
   return '📦 Other';
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hide');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').classList.add('hide'),4500)}
-// A confirmed action retires its key immediately. Never persist drafts or recipient IDs.
+// A confirmed action retires its key immediately. The retry store holds no drafts or recipient IDs.
 // Only opaque retry tokens and request fingerprints go on disk. Retain them for the
 // same 30 minutes as drafts so a lost response plus reload can safely reuse the ID.
 const wnAttempts=new Map(),wnRetryStore='wn-unconfirmed-v1',wnRetryWindow=30*60*1000;
@@ -4979,14 +5003,14 @@ async function api(path,data){
   if(creating){
     attempt=importing?await wnAttempt('recipe',wnManagedAccount,[data.name,data.recipeItems])
       :await wnAttempt('create',wnManagedAccount,[data.name,data.template||'',!!data.starter,data.starter?data.language:null]);
-  }else if(adding){
+  }else if(adding&&!data.submissionId){
     const fields=[data.id,data.name,data.qty,data.category,data.amountCents,data.dueDate];
     if(data.image)fields.push(data.image);
     attempt=await wnAttempt('add',wnManagedAccount,fields);
   }
   if(epoch!==wnManagedEpoch)throw Error('Account changed');
   if(attempt)data={...data,submissionId:attempt.submissionId};
-  const bounded=creating||adding||path==='/api/leave'||(path==='/api/action'&&['check','done','resumeShopping','start','lastCall','lastCallResponse'].includes(data.action))||['catalog','join','preview-invite'].some(part=>path==='/api/identity/managed-lists/'+part);
+  const bounded=creating||adding||data?.action==='editTemplateItem'||path==='/api/leave'||(path==='/api/action'&&['check','done','resumeShopping','start','lastCall','lastCallResponse'].includes(data.action))||['catalog','join','preview-invite','share'].some(part=>path==='/api/identity/managed-lists/'+part);
   const controller=bounded?new AbortController():null;
   const timeout=bounded?setTimeout(()=>controller.abort(),15000):null;
   try{
@@ -5029,7 +5053,8 @@ async function api(path,data){
 }
 
 
-function linkFor(l){return `${location.origin}/?list=${encodeURIComponent(l.id)}&key=${encodeURIComponent(l.key)}`}
+// Keep legacy list credentials out of the URL sent to a link preview service.
+function linkFor(l){return `${location.origin}/?open=list#wnlist=${encodeURIComponent(l.id)}.${encodeURIComponent(l.key)}`}
 
 function getLink(){return state.links.find(l=>l.id===current)}
 function getList(){return lists[current]}
@@ -5410,7 +5435,13 @@ async function wnListRead(link){
     return {data};
   }finally{clearTimeout(timer);}
 }
-let refreshInProgress = false;
+let refreshInProgress = false,wnReadEpoch=0;
+// A delayed response that began before a disconnection cannot prove the list is current.
+window.addEventListener('offline',()=>{
+  wnReadEpoch++;
+  for(const link of state.links)wnStaleLists.add(link.id);
+  window.wnNetworkStatus?.();
+});
 
 async function refresh(silent=true,verify=false) {
   if (refreshInProgress || !navigator.onLine) return;
@@ -5421,9 +5452,10 @@ async function refresh(silent=true,verify=false) {
   : [...state.links];
 
 for(const l of linksToRefresh){
-  const requestRevision=actionRevision;
+  const requestRevision=actionRevision,readEpoch=wnReadEpoch;
   try{
     const {data,status}=await wnListRead(l);
+    if(!navigator.onLine||readEpoch!==wnReadEpoch)continue;
     if(busy||requestRevision!==actionRevision||!state.links.some(x=>x.id===l.id&&x.key===l.key))continue;
     if(!data){
       if(l.managed&&status===404)wnDropManaged(l.id);
@@ -5514,7 +5546,7 @@ $('wnIdleResume').onclick=async function(){
 function wnFocusList(id){
   if(!id||current)return;
   const el=Array.from($('lists').querySelectorAll('[data-open]')).find(row=>row.dataset.open===id);
-  if(el&&el.getClientRects().length)el.focus({preventScroll:true});
+  if(el&&el.getClientRects().length)el.querySelector('.wn-list-open')?.focus({preventScroll:true});
 }
 function isListUpdate(event) {
   return [
@@ -5552,16 +5584,6 @@ function hasNewActivity(listId) {
   );
 }
   function applyOptimisticUpdate(list, action, extra) {
-  if (action === 'add') {
-    list.items.unshift({
-      id: 'temp-' + crypto.randomUUID(),
-      name: extra.name,
-      qty: extra.qty || '',
-      done: false,
-      addedDuring: list.shopping?.id || null
-    });
-  }
-
   if (action === 'check') {
     const item = list.items.find(
       i => i.id === extra.itemId
@@ -5741,7 +5763,7 @@ function wnMetaHTML(i){
 function wnItemLabel(item,before='',after=''){
   return `data-wn-before="${escapeHTML(before)}" data-wn-after="${escapeHTML(after)}" aria-label="${escapeHTML(before+item.name+after)}"`;
 }
-function wnTemplateEditButton(i){return wnSpec()?`<button type="button" class="outline wn-template-edit" data-wn-edit="${escapeHTML(i.id)}" ${wnItemLabel(i,wnLang('Edit ','Editar '))}><svg class="wn-row-icon wn-row-icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 5 5 5M4 20l5-1 12-12a2 2 0 0 0-5-5L4 14Z"/></svg></button>`:'';}
+function wnTemplateEditButton(i){return wnSpec()?`<button type="button" class="outline wn-template-edit" data-wn-edit="${escapeHTML(i.id)}" aria-haspopup="dialog" ${wnItemLabel(i,wnLang('Edit ','Editar '))}><svg class="wn-row-icon wn-row-icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 5 5 5M4 20l5-1 12-12a2 2 0 0 0-5-5L4 14Z"/></svg></button>`:'';}
 function wnRenderTemplate(list){
   const kind=list?.template||'',spec=wnTemplates[kind],bill=kind==='bills';
   $('detail').dataset.wnTemplate=spec?kind:'';
@@ -5749,7 +5771,8 @@ function wnRenderTemplate(list){
   $('itemName').placeholder=bill?wnLang('Add a bill…','Añadir factura…'):t('addItem');
   $('itemName').setAttribute('aria-label',bill?wnLang('Bill name','Nombre de factura'):t('itemName'));
   if(!spec)return;
-  $('count').textContent=list.items.filter(i=>!i.done).length+' '+(bill?wnLang('unpaid','sin pagar'):wnLang('remaining','pendientes'));
+  const leftCount=list.items.filter(i=>!i.done).length;
+  $('count').textContent=leftCount+' '+(bill?wnLang('unpaid','sin pagar'):wnLang('remaining',leftCount===1?'pendiente':'pendientes'));
   if(kind==='groceries'||kind==='dinner')return;
   $('needToGetHeading').textContent=bill?wnLang('Unpaid','Sin pagar'):wnLang('To do','Pendientes');
   $('completedHeading').textContent=bill?wnLang('Paid','Pagadas'):wnLang('Completed','Completados');
@@ -5848,8 +5871,14 @@ $('wnEditDialog').addEventListener('close',()=>{
   if($('wnEditDialog').open)return;
   wnEditTarget=null;$('wnEditForm').reset();$('wnEditStatus').textContent='';wnChoices.replaceChildren();wnLockFields(false);
 });
-function wnOpenDetails(item=null){
+function wnOpenDetails(item=null,resuming=false){
   const spec=wnSpec();if(!spec||busy)return;
+  const prior=wnEdits.get(current);
+  if(prior&&!resuming){
+    if(prior.id===(item?.id||null)){wnResumeEdit(prior);return;}
+    if(!confirm(wnLang('Discard your unfinished edit and edit a different item?','¿Descartar el cambio pendiente para editar otro artículo?')))return;
+    wnStoreItem(current,true,null);window.wnRenderAdd();
+  }
   wnChoices.replaceChildren();wnLockFields(false);$('wnEditSave').disabled=false;
   wnEditTarget={list:current,id:item?.id||null,original:item&&wnEditSnapshot(item),basis:item&&priceMemoryKey(item),epoch:wnManagedEpoch};
   $('wnEditTitle').textContent=item?wnLang('Edit item','Editar elemento'):wnKind()==='bills'?wnLang('Add bill','Añadir factura'):wnLang('Add item','Añadir elemento');
@@ -5861,7 +5890,13 @@ function wnOpenDetails(item=null){
   $('wnEditDateWrap').hidden=!spec.date;$('wnEditDateLabel').textContent=wnLang('Due date (optional)','Fecha límite (opcional)');$('wnEditDate').value=item?.dueDate||'';
   $('wnEditSave').textContent=wnLang('Save','Guardar');$('wnEditCancel').textContent=wnLang('Cancel','Cancelar');$('wnEditStatus').textContent='';if(!$('wnEditDialog').open)$('wnEditDialog').showModal();
 }
-$('wnEditCancel').onclick=()=>$('wnEditDialog').close();
+$('wnEditCancel').onclick=()=>{
+  if(wnCurrentEditor(wnEditTarget)&&!busy&&wnEditTarget.draft){
+    wnStoreItem(current,true,null);window.wnRenderAdd();
+  }
+  $('wnEditDialog').close();
+};
+$('wnEditDialog').addEventListener('close',()=>window.wnRenderAdd());
 $('wnEditForm').onsubmit=async e=>{
   e.preventDefault();if(!wnCurrentEditor(wnEditTarget)||wnEditTarget.conflict||busy||$('wnEditSave').disabled)return;
   const name=$('wnEditName').value.trim();if(!name)return;
@@ -5874,25 +5909,45 @@ $('wnEditForm').onsubmit=async e=>{
     }
     if(target.id&&!item){wnEditConflict(target,null);return;}
     const price=item&&wnKind()!=='bills'?resolvedItemPrice(item).cents:null;
-    let choice;
-    if(validBudgetPrice(price)&&target.basis!==priceMemoryKey({name,qty})&&target.basis===priceMemoryKey(item)){
+    // The price choice travels with the private draft, never the shared payload.
+    let choice=target.draft?.priceChoice;
+    if(choice===undefined&&validBudgetPrice(price)&&target.basis!==priceMemoryKey({name,qty})&&target.basis===priceMemoryKey(item)){
       choice=await wnChangePrice(item,name,qty,price);
       if(choice===undefined)return;
     }
     if(!wnCurrentEditor(target))return;
+    if(!navigator.onLine){
+      const d=wnKeepEdit(target,'offline');
+      $('wnEditStatus').textContent=d.submissionId?wnLang('Save unconfirmed. Retry when online.','Guardado sin confirmar. Reintenta al reconectarte.'):
+        d.persisted?wnLang('Offline. Draft kept on this device. Save when online.','Sin conexión. Borrador en este dispositivo. Guarda al reconectarte.'):wnLang('Offline. Keep this tab open.','Sin conexión. Mantén abierta esta pestaña.');
+      return;
+    }
     wnLockFields(true);
-    if(await act(target.id?'editTemplateItem':'add',{name,qty,...details,...(target.id?{itemId:target.id,editGuard:target.original}:{})})){
-      if(current!==target.list||wnManagedEpoch!==target.epoch)return;
-      const latest=getList()?.items.find(i=>i.id===target.id);
-      if(choice!==undefined&&latest&&priceMemoryKey(latest)!==priceMemoryKey({name,qty})){
-        toast(wnLang('Details changed. Check the price.','Cambiaron los datos. Revisa el precio.'));
-      }else if(choice!==undefined&&latest&&!wnSaveLine(latest,choice)){
-        delete budgetForList().prices[target.id];render();
-        toast(wnLang('Item changed. Price could not be saved.','El artículo cambió. No se guardó el precio.'));
+    const draft=wnKeepEdit(target,'saving',choice);
+    const payload={name,qty,...details,submissionId:draft.submissionId,receiptSince:draft.since,...(target.id?{itemId:target.id,editGuard:target.original}:{})};
+    await wnDraftReceipt(draft,target.list,payload);
+    if(!wnCurrentEditor(target)){draft.state='unknown';return;}
+    wnStoreItem(target.list,true,draft);
+    $('wnEditStatus').textContent=wnLang('Saving…','Guardando…');
+    const ok=await act(target.id?'editTemplateItem':'add',payload);
+    if(wnManagedEpoch!==target.epoch||wnEdits.get(target.list)!==draft)return;
+    if(ok){
+      if(current!==target.list&&draft.priceChoice!==undefined&&draft.receipt){
+        // Returning to the original list reconciles its price in that list's budget.
+        draft.state='unknown';wnStoreItem(target.list,true,draft);return;
       }
+      wnStoreItem(target.list,true,null);
+      window.wnRenderAdd();
+      wnShowSync(target.list,'ok','Saved','Guardado');
+      if(current!==target.list||wnManagedEpoch!==target.epoch)return;
+      wnApplyEditPrice(draft);
       $('wnEditDialog').close();
-    }else if(wnCurrentEditor(target)&&!target.conflict)$('wnEditStatus').textContent=wnLang('Save not confirmed. Check the list before retrying.','Guardado sin confirmar. Revisa la lista antes de reintentar.');
-  }finally{if(wnEditTarget===target){$('wnEditSave').disabled=!!target.conflict;if(!target.conflict)wnLockFields(false);}}
+    }else{
+      draft.state=target.conflict||!draft.submissionId?'draft':'unknown';
+      wnStoreItem(target.list,true,draft);window.wnRenderAdd();
+      if(wnCurrentEditor(target)&&!target.conflict)$('wnEditStatus').textContent=!draft.submissionId?wnLang('Not saved. Review your edit.','No se guardó. Revisa el cambio.'):wnLang('Save unconfirmed. Tap Save to retry safely.','Guardado sin confirmar. Pulsa Guardar para reintentar.');
+    }
+  }finally{if(wnEditTarget===target){$('wnEditSave').disabled=!!target.conflict;if(!target.conflict)wnLockFields(target.draft?.state==='unknown');}}
 };
 $('wnBillFilters').addEventListener('click',event=>{
   const button=event.target.closest('button[data-view]');
@@ -5976,11 +6031,11 @@ async function act(action, extra = {}) {
     extra={tripId:shop?.id||null,checkoutVersion:shop?.checkoutVersion,...extra};
   }
   const previousList = structuredClone(lists[l.id]);
-  const check=action==='check'?wnBeginCheck(l.id):null;
+  const check=action==='check'?wnBeginCheck(l.id):null,saveEpoch=wnReadEpoch;
   let verify=false;
 
   try {
-    // Update the screen immediately.
+    // Keep new items in the draft area until the server acknowledges them.
     applyOptimisticUpdate(lists[l.id], action, extra);
     render();
 
@@ -6005,14 +6060,14 @@ senderEndpoint:endpoint,
       const {review}=error.review;
       if(!review||!await wnConfirmCheckout(error.review)){verify=true;return false}
       const now=getList()?.shopping;
-      if($('itemName').value.trim()||$('qty').value.trim()||!navigator.onLine||epoch!==wnManagedEpoch||
+      if(wnEdits.has(l.id)||$('itemName').value.trim()||$('qty').value.trim()||!navigator.onLine||epoch!==wnManagedEpoch||
          current!==l.id||!wnIsShopper(now)||now.id!==extra.tripId||now.checkoutVersion!==extra.checkoutVersion)
         throw Error('Trip changed');
       result=await api('/api/action',{...payload,review});
     }
 
     if(epoch!==wnManagedEpoch)return false;
-    if(check&&!Array.isArray(result?.list?.items))throw Error('Missing list');
+    if((check||action==='add'||action==='editTemplateItem')&&!Array.isArray(result?.list?.items))throw Error('Missing list');
     if(action==='done')window.wnDiscoveryCheck?.();
     // Replace temporary information with confirmed data.
     if (epoch===wnManagedEpoch&&state.links.some(link => link.id === l.id)) {
@@ -6025,7 +6080,7 @@ senderEndpoint:endpoint,
           toast(wnLang('Item added. The shopper can see you’re still adding.','Artículo agregado. Quien compra puede ver que sigues agregando.'));
         }
       }
-      if(check){
+      if(check&&navigator.onLine&&saveEpoch===wnReadEpoch){
         if(check.slow)wnShowSync(l.id,'ok','Saved','Guardado');
         wnListVerified(l.id,result.list);
       }
@@ -6054,15 +6109,39 @@ senderEndpoint:endpoint,
       return false;
     }
 
+    if(extra.submissionId&&(e.status===400||e.status===409&&e.message!=='Retry window changed'||e.message==='Item not found')){
+      // A rejected request may be corrected. A missing acknowledgement must
+      // keep the original values and token for the server's duplicate check.
+      for(const d of [wnAdds.get(l.id),wnEdits.get(l.id)]){
+        if(d?.submissionId===extra.submissionId){delete d.submissionId;delete d.receipt;delete d.priceChoice;}
+      }
+    }
     if(action==='editTemplateItem'&&(e.message==='Item changed'||e.message==='Item not found')){
       if(wnEditTarget?.original===extra.editGuard)wnEditConflict(wnEditTarget,e.conflicts);
       verify=true;return false;
+    }
+    if(action==='add'||action==='editTemplateItem'){
+      if(e.message==='Retry window changed'){
+        verify=true;
+        toast(wnLang('Too many changes to verify. Review the list before discarding this draft.','Hay demasiados cambios para verificar. Revisa la lista antes de descartar el borrador.'));
+        return false;
+      }
+      if(!e.status||e.status>=500||e.status===404){
+        wnStaleLists.add(l.id);verify=true;
+        if(!extra.submissionId)toast(wnLang('Save unconfirmed. Check the latest list.','Guardado sin confirmar. Revisa la lista actualizada.'));
+        return false;
+      }
     }
     if(e.message==='Trip changed'||['resumeShopping','done','start','lastCall','lastCallResponse'].includes(action)){
       verify=true;
       if(e.message==='Shopper only')toast(wnLang('Only the shopper can do that.','Solo quien compra puede hacerlo.'));
       else if(e.review||e.message==='Shopping list changed')toast(wnLang('The list changed. Review the latest items and replies before trying again.','La lista cambió. Revisa los artículos y las respuestas antes de volver a intentarlo.'));
       else toast(wnLang('Couldn’t confirm the trip. Check the list before retrying.','No se pudo confirmar la compra. Revisa la lista antes de volver a intentarlo.'));
+      return false;
+    }
+    if(action==='reorder'){
+      verify=true;
+      toast(wnLang('Order not confirmed. Check the list before trying again.','No se confirmó el orden. Revisa la lista antes de volver a intentarlo.'));
       return false;
     }
     toast(extra.removeGuard
@@ -6615,6 +6694,35 @@ function wnAmountEditor(previous,target=null){
   });
 }
 
+function wnBudgetSummary(list) {
+  let total = 0;
+  let cart = 0;
+  let needed = 0;
+  let missing = 0, missingCart = 0, pricedCart = 0, pricedNeeded = 0;
+
+  for (const item of wnBudgetItems(list)) {
+    const price = resolvedItemPrice(item).cents;
+
+    if (!Number.isInteger(price) || price < 0) {
+      missing++;
+      if (item.done) missingCart++;
+      continue;
+    }
+
+    total += price;
+
+    if (item.done) {
+      pricedCart++;
+      cart += price;
+    } else {
+      pricedNeeded++;
+      needed += price;
+    }
+  }
+
+  return { total, cart, needed, missing, missingCart, pricedCart, pricedNeeded };
+}
+
 function renderBudget(list) {
   const budget = budgetForList();
 
@@ -6634,12 +6742,6 @@ function renderBudget(list) {
     budgetText(
       '← Back to list',
       '← Volver a la lista'
-    );
-
-  $('budgetShortcutCartLabel').textContent =
-    budgetText(
-      'In cart',
-      'En el carrito'
     );
 
   $('openBudgetPage').disabled = !list || busy;
@@ -6673,27 +6775,7 @@ function renderBudget(list) {
   renderPriceMemory();
 renderPriceWatch();
 
-  let total = 0;
-  let cart = 0;
-  let needed = 0;
-  let missing = 0;
-
-  for (const item of wnBudgetItems(list)) {
-    const price = resolvedItemPrice(item).cents;
-
-    if (!Number.isInteger(price) || price < 0) {
-      missing++;
-      continue;
-    }
-
-    total += price;
-
-    if (item.done) {
-      cart += price;
-    } else {
-      needed += price;
-    }
-  }
+  const { total, cart, needed, missing, missingCart, pricedCart, pricedNeeded } = wnBudgetSummary(list);
 
   $('budgetSet').textContent =
     budget.limit === null
@@ -6720,16 +6802,20 @@ renderPriceWatch();
   $('budgetNeededLabel').textContent =
     budgetText('Still to get', 'Por comprar');
 
-  $('budgetTotal').textContent = budgetMoney(total);
-  $('budgetCart').textContent = budgetMoney(cart);
-$('budgetShortcutCart').textContent =
-  budgetMoney(cart);
+  // An unpriced item isn't free. Keep priced subtotals visible while flagging gaps.
+  const cartText = missingCart && !pricedCart ? '—' : budgetMoney(cart);
+  $('budgetShortcutCartLabel').textContent = missingCart
+    ? budgetText(missingCart === 1 ? '1 price missing' : missingCart + ' prices missing',
+                 missingCart === 1 ? 'Falta 1 precio' : 'Faltan ' + missingCart + ' precios')
+    : budgetText('In cart', 'En el carrito');
+  $('budgetTotal').textContent = missing && !pricedCart && !pricedNeeded ? '—' : budgetMoney(total);
+  $('budgetCart').textContent = cartText;
+  $('budgetShortcutCart').textContent = cartText;
   $('budgetShortcutCart').classList.toggle('wn-wide-price',cart>=100000);
 
-$('budgetNeeded').textContent =
-  budgetMoney(needed);
+  $('budgetNeeded').textContent = missing > missingCart && !pricedNeeded ? '—' : budgetMoney(needed);
 
-  const balance = budget.limit === null
+  const balance = budget.limit === null || missing
     ? null
     : budget.limit - total;
 
@@ -6907,6 +6993,16 @@ function wnSaveLine(item,cents){
     if(priceMemoryEnabled)rememberItemPrice(item,cents);
   }
   render();return true;
+}
+function wnApplyEditPrice(d){
+  const choice=d.priceChoice;
+  if(choice===undefined||!d.id)return;
+  const latest=getList()?.items.find(i=>i.id===d.id);
+  if(!latest||priceMemoryKey(latest)!==priceMemoryKey(d)||(choice!==null&&!validBudgetPrice(choice))){
+    toast(wnLang('Details changed. Check the price.','Cambiaron los datos. Revisa el precio.'));
+  }else if(!wnSaveLine(latest,choice)){
+    toast(wnLang('Item changed. Price could not be saved.','El artículo cambió. No se guardó el precio.'));
+  }
 }
 function wnChangePrice(item,name,qty,cents){
   return new Promise(resolve=>{
@@ -7196,6 +7292,7 @@ function renderLastCall(list) {
 async function respondToLastCall(response,participantChoice=false) {
   const stamp=wnManagedEpoch;
   if($('wnParticipant').dataset.sending)return;
+  if(response==='good'&&wnFinishBlockedByEdit())return;
   if(response==='good'&&($('itemName').value.trim()||$('qty').value.trim()||wnAdds.get(current)?.state==='unknown')){
     toast(wnLang('Add or clear your unfinished item first.','Primero agrega el artículo pendiente o borra los campos.'));$('itemName').focus();return;
   }
@@ -7585,9 +7682,30 @@ function render(){
 
   wnDeviceShow.hidden=!(wnManagedAccount&&deviceLinks.length);
   wnDeviceShow.textContent=wnLang('Show lists saved on this device','Mostrar listas guardadas en este dispositivo');
-  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);const wnFocusedList=document.activeElement?.matches('#lists [data-open]')?document.activeElement.dataset.open:null;
-  $('lists').innerHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" ${wnRecipeCard(x)?'data-recipe="true"':''} data-open="${escapeHTML(l.id)}" role="button" tabindex="0" style="cursor:pointer"><span><strong>${wnTr.html(x?.name||l.name||'Shared list')}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small>${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(wnLive(x.shopping)?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small class="wn-list-age">${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${language==='es'?'Más acciones de lista':'More list actions'}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
-  if(wnFocusedList)queueMicrotask(()=>{if(document.activeElement===document.body)wnFocusList(wnFocusedList)});
+  rememberActiveList();updatePushPanel();let list=getList();$('home').classList.toggle('hide',!!current);$('detail').classList.toggle('hide',!current);
+  const listHost=$('lists');
+  const focusedCard=document.activeElement?.closest('#lists [data-open]');
+  const focusPart=focusedCard && ['.wn-list-open','.wn-fav','summary','[data-close]'].find(s=>document.activeElement.matches(s));
+  const openCards=new Set([...listHost.querySelectorAll('.wn-list-more[open]')].map(m=>m.closest('[data-open]').dataset.open));
+  const listHTML=state.links.length?state.links.map(l=>{let x=lists[l.id];return `<div class="card listcard" ${wnRecipeCard(x)?'data-recipe="true"':''} data-open="${escapeHTML(l.id)}" style="cursor:pointer"><span class="wn-list-open" role="button" tabindex="0" aria-describedby="wnListInfo-${escapeHTML(l.id)}"><strong>${wnTr.html(x?.name||l.name||wnLang('Shared list','Lista compartida'))}</strong>${hasNewActivity(l.id)?'<span class="wn-polish-new wn-polish-list-new">'+t('newBadge')+'</span>':''}${!l.managed?'<small>'+wnLang('Saved on this device','Guardada en este dispositivo')+'</small>':''}<small id="wnListInfo-${escapeHTML(l.id)}">${wnStaleLists.has(l.id)?wnLang('Waiting for connection','Esperando conexión'):x?wnRemainingLabel(x)+(wnLive(x.shopping)?' <span class="wn-polish-live"><span class="shopping-status-dot" aria-hidden="true"></span>'+t('shoppingNow')+'</span>':''):t('connecting')}</small>${x?.updatedAt?`<small class="wn-list-age">${t('updated')} ${timeAgo(x.updatedAt)}</small>`:''}</span><details class="wn-list-more"><summary aria-label="${wnLang('More actions for ','Más acciones para ')}${escapeHTML(x?.name||l.name||wnLang('Shared list','Lista compartida'))}">⋯</summary><div class="wn-list-menu"><button type="button" data-close="${escapeHTML(l.id)}">${l.managed&&l.owner?(language==='es'?'Eliminar lista':'Delete list'):l.managed?wnLang('Leave list','Salir de la lista'):(language==='es'?'Quitar de Mis listas':'Remove from My Lists')}</button></div></details></div>`}).join(''):`<div class="empty">${t('noLists')}</div>`;
+  // Polling should not interrupt a list action or reset keyboard focus.
+  if(current&&openCards.size)for(const m of listHost.querySelectorAll('.wn-list-more[open]'))m.open=false;
+  if(listHost.wnMarkup!==listHTML||listHost.wnEpoch!==wnManagedEpoch){
+    const sameOwner=listHost.wnEpoch===wnManagedEpoch;
+    listHost.wnEpoch=wnManagedEpoch;
+    listHost.wnMarkup=listHTML;
+    listHost.innerHTML=listHTML;
+    if(!current&&sameOwner){
+      for(const card of listHost.querySelectorAll('[data-open]')){
+        if(openCards.has(card.dataset.open))card.querySelector('.wn-list-more').open=true;
+      }
+      if(focusPart)queueMicrotask(()=>{
+        if(document.activeElement!==document.body||current||listHost.wnEpoch!==wnManagedEpoch)return;
+        const card=[...listHost.querySelectorAll('[data-open]')].find(r=>r.dataset.open===focusedCard.dataset.open);
+        (card?.querySelector(focusPart)||$('create')).focus({preventScroll:true});
+      });
+    }
+  }
 renderLastCall(current ? list : null);
 $('detail').classList.toggle('wn-list-waiting',!!current&&!list);
 
@@ -7648,7 +7766,8 @@ function rows(done) {
         <button
           type="button"
           class="name"
-          data-photo-item="${escapeHTML(i.id)}"
+          data-photo-item="${escapeHTML(i.id)}" aria-haspopup="dialog"
+          aria-description="${wnLang('Open item details and photo','Abrir detalles y foto del artículo')}"
         >
           ${wnTr.html(i.name)}
           ${i.qty ? `<small class="muted">· ${escapeHTML(i.qty)}</small>` : ''}${wnMetaHTML(i)}${wnListOutcome(i)}
@@ -7669,11 +7788,12 @@ function rows(done) {
   title="${wnLang('Remove · 10 seconds to undo','Quitar · 10 segundos para deshacer')}"
   ${wnItemLabel(i,wnLang('Remove ','Quitar '))}><svg class="wn-row-icon wn-row-icon-remove" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7M14 10v7"/></svg></button>
 
-${!done ? `
+${!done&&!bills&&a.length>1 ? `
   <button class="drag-handle"
     type="button"
     data-drag="${escapeHTML(i.id)}"
-    ${wnItemLabel(i,wnLang('Drag to reorder ','Arrastrar para reordenar '))}><svg class="wn-row-icon wn-row-icon-reorder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="19" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+    aria-haspopup="dialog" title="${wnLang('Drag or choose a position','Arrastra o elige una posición')}"
+    ${wnItemLabel(i,wnLang('Move ','Mover '))}><svg class="wn-row-icon wn-row-icon-reorder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="19" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg></button>
 ` : ''}
 </div></div>
 
@@ -7809,7 +7929,7 @@ $('nameForm').onsubmit=async e=>{
       'Estás a cargo de la compra. Si sales, se interrumpirá sin marcarse como completa.');
   }else line('To return, ask a member to share the list again.',
     'Para volver, pídele a un miembro que te comparta la lista otra vez.');
-  if(wnAdds.has(id))line('Your unfinished item won’t be saved.','No se guardará el artículo pendiente.');
+  if(wnAdds.has(id)||wnEdits.has(id))line('Your unfinished item won’t be saved.','No se guardará el artículo pendiente.');
   const stay=wnButton(wnLang('Stay on list','Seguir en la lista'),()=>sheet.close(),'primary');
   const leave=wnButton(wnLang('Leave list','Salir de la lista'),()=>sheet.close('leave'));
   stay.autofocus=true;sheet.append(stay,leave);
@@ -7867,7 +7987,7 @@ $('nameForm').onsubmit=async e=>{
 }
 $('back').onclick = event => {
   const returning=current,keyboard=event.isTrusted&&event.detail===0;
-  if(keyboard)requestAnimationFrame(()=>{wnFocusList(returning);if(document.activeElement?.dataset.open===returning)document.activeElement.scrollIntoView({block:'nearest'})});
+  if(keyboard)requestAnimationFrame(()=>{wnFocusList(returning);if(document.activeElement?.closest('[data-open]')?.dataset.open===returning)document.activeElement.scrollIntoView({block:'nearest'})});
   closeSavedItems();
   current = null;
   render();
@@ -7887,7 +8007,7 @@ $('lists').onclick=e=>{
   if(e.target.closest('.wn-list-more'))return;
   let b=e.target.closest('[data-open]');
   if(b){
-const fromKeyboard=b.matches(':focus-visible');
+const fromKeyboard=b.querySelector('.wn-list-open')?.matches(':focus-visible');
 current=b.dataset.open;
 wnRememberListTap(e);
 wnListToolsShow(null);
@@ -7904,6 +8024,11 @@ $('membersList').innerHTML = `<p class="muted" style="font-size:13px">${t('loadi
   }
 };
 $('lists').onkeydown=e=>{
+  if(e.key==='Escape'){
+    const menu=e.target.closest('.wn-list-more[open]');
+    if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary').focus()}
+    return;
+  }
   if(e.key !== 'Enter' && e.key !== ' ') return;
 
   if(e.target.closest('.wn-list-more'))return;
@@ -7916,37 +8041,207 @@ $('lists').onkeydown=e=>{
     target.click();
   
 };
-// Keep unfinished list entries in memory only, scoped to the current account and list.
-const wnAdds=new Map(),wnAddHint=document.createElement('div');
-wnAddHint.id='wnPendingAdd';wnAddHint.hidden=true;wnAddHint.setAttribute('role','status');
-$('addForm').after(wnAddHint);
+// Local item drafts. A draft is never a queued write. Only a confirmed session
+// with access to this list may restore it. Never persist the list key or photos.
+const wnAdds=new Map(),wnEdits=new Map(),wnDraftTask=new Map();
+const wnDraftKey=(id,edit)=>'item-draft-v1:'+(edit?'edit:':'add:')+id;
+const wnDraftSession=()=>localStorage.getItem('wn-session-refresh-v2')||'initial';
+const wnNewNonce=()=>crypto.randomUUID().replaceAll('-','');
+function wnFinishBlockedByEdit(){
+  if(!wnEdits.has(current))return false;
+  toast(wnLang('Resume or discard your unfinished edit first.','Primero retoma o descarta el cambio pendiente.'));
+  $('wnPendingEdit').querySelector('button').focus();
+  return true;
+}
+function wnDraftAllowed(id){
+  return wnManagedAccount&&wnManagedAccount===wnPrivate.owner&&state.links.some(l=>l.id===id&&l.managed);
+}
+function wnPruneDrafts(all=false,allowed=null){
+  if(!wnPrivate.owner)return;
+  try{
+    const prefix=wnPrivate.key('item-draft-v1:');
+    for(const k of Object.keys(localStorage)){
+      if(!k.startsWith(prefix))continue;
+      let d;
+      try{d=JSON.parse(localStorage.getItem(k))}catch{}
+      if(all||!d||d.marker!==wnDraftSession()||!Number.isFinite(d.time)||Date.now()-d.time>=wnRetryWindow||
+        d.time>Date.now()+60000||(allowed&&!allowed.has(k.slice(k.lastIndexOf(':')+1))))localStorage.removeItem(k);
+    }
+  }catch{}
+}
+function wnStoreItem(id,edit,d){
+  const map=edit?wnEdits:wnAdds, key=wnDraftKey(id,edit);
+  const prior=map.get(id);
+  if(d)map.set(id,d);else map.delete(id);
+  clearTimeout(wnDraftTask.get(key));wnDraftTask.delete(key);
+  if(!wnPrivate.owner)return;
+  try{
+    if(!d){
+      const saved=wnPrivate.read(key,{});
+      if(prior&&saved.version===prior.version)wnPrivate.removeItem(key);
+      return;
+    }
+    d.persisted=false;
+    if(!wnDraftAllowed(id))return;
+    d.time=Date.now();d.marker=wnDraftSession();d.version=wnNewNonce();
+    wnPrivate.setItem(key,JSON.stringify(d));d.persisted=true;
+    wnDraftTask.set(key,setTimeout(()=>{wnDraftTask.delete(key);wnPruneDrafts()},wnRetryWindow+5));
+  }catch{
+    // Keep the current draft visible in this tab. Do not recover an older
+    // version if the browser refused to save the latest input.
+    try{if(prior&&wnPrivate.read(key,{}).version===prior.version)wnPrivate.removeItem(key)}catch{}
+  }
+}
+function wnRestoreItem(id,edit){
+  const map=edit?wnEdits:wnAdds;
+  if(!id||!lists[id]||map.has(id)||!wnDraftAllowed(id))return;
+  const key=wnDraftKey(id,edit);
+  try{
+    const d=wnPrivate.read(key,{});
+    if(!d.version)return;
+    if(d.marker!==wnDraftSession()||!Number.isFinite(d.time)||Date.now()-d.time>=wnRetryWindow||
+      d.time>Date.now()+60000||typeof d.name!=='string'||typeof d.qty!=='string'||
+      (edit&&(!d.fields||d.id&&!d.original))){wnPrivate.removeItem(key);return}
+    d.state=d.submissionId?'unknown':'restored';d.persisted=true;
+    map.set(id,d);
+    wnDraftTask.set(key,setTimeout(()=>{wnDraftTask.delete(key);wnPruneDrafts()},Math.max(1,d.time+wnRetryWindow-Date.now()+5)));
+  }catch{}
+}
+// Match the server's wn_submission digest. This retires an interrupted save
+// even if the item has since been renamed or removed by another member.
+const wnLastReceipt=edit=>getList()?.[edit?'recentEdits':'recentAdds']?.at(-1)||'';
+async function wnDraftReceipt(d,id,data){
+  if(!wnDraftAllowed(id)||!crypto.subtle)return;
+  try{
+    const fields=[id,data.name,data.qty,data.category,data.amountCents,data.dueDate,d.id||null];
+    const json=JSON.stringify([wnManagedAccount,d.id?'editTemplateItem':'add',d.submissionId,fields])
+      .replace(/[\x7f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(json));
+    d.receipt=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+  }catch{/* The server still checks the submission ID on explicit retry. */}
+}
+function wnDraftRow(id,edit){
+  const row=document.createElement('div'),note=document.createElement('span');
+  row.id=id;row.hidden=true;row.className='wn-item-draft';note.setAttribute('role','status');
+  const retry=document.createElement('button'),discard=document.createElement('button');
+  for(const b of [retry,discard]){b.type='button';b.className='outline'}
+  row.append(note,retry,discard);$('addForm').after(row);
+  discard.onclick=()=>{
+    if(busy||!current)return;
+    wnStoreItem(current,edit,null);
+    if(!edit){$('addForm').reset();updateSavedStar();$('itemName').focus();}
+    window.wnRenderAdd();
+  };
+  retry.onclick=()=>{
+    if(!edit){$('addForm').requestSubmit();return}
+    const draft=wnEdits.get(current);
+    if(draft)wnResumeEdit(draft);
+  };
+  return d=>{
+    row.hidden=!d;
+    if(!edit)$('addForm').classList.toggle('wn-retry',!!d&&['unknown','offline','restored'].includes(d.state));
+    if(!d){if(note.textContent)note.textContent='';return}
+    const saving=d.state==='saving';
+    const label=saving?wnLang('Saving…','Guardando…'):
+      d.state==='unknown'?wnLang('Save unconfirmed. Retry checks for an earlier save.','Guardado sin confirmar. Al reintentar se comprueba si ya se guardó.'):
+      !d.persisted?wnLang('Unsent · Only in this tab','Sin enviar · Solo en esta pestaña'):
+      d.state==='restored'?wnLang('Draft restored · Not sent','Borrador recuperado · Sin enviar'):
+      d.state==='offline'||!navigator.onLine?wnLang('Draft on this device · Not sent','Borrador en este dispositivo · Sin enviar'):
+      wnLang('Draft · 30 min on this device','Borrador · 30 min en este dispositivo');
+    const message=edit&&d.name?d.name+' · '+label:label;
+    if(note.textContent!==message)note.textContent=message;
+    discard.hidden=saving;discard.disabled=busy;
+    const clearText=wnLang('Discard','Descartar');
+    if(discard.textContent!==clearText)discard.textContent=clearText;
+    retry.hidden=saving||(!edit&&!['unknown','offline','restored'].includes(d.state));
+    retry.disabled=busy||(!edit&&!navigator.onLine);
+    const retryText=edit?wnLang('Resume edit','Retomar cambio'):
+      d.state==='unknown'?wnLang('Retry save','Reintentar'):wnLang('Add item','Añadir');
+    if(retry.textContent!==retryText)retry.textContent=retryText;
+  };
+}
+const wnAddHint=wnDraftRow('wnPendingAdd',false),wnEditHint=wnDraftRow('wnPendingEdit',true);
 let wnAddView=null;
 window.wnResetAdds=id=>{
-  if(id)wnAdds.delete(id);else wnAdds.clear();
+  if(id){
+    for(const edit of [false,true]){
+      wnStoreItem(id,edit,null);
+      try{wnPrivate.removeItem(wnDraftKey(id,edit))}catch{}
+    }
+  }
+  else{
+    wnPruneDrafts(true);wnAdds.clear();wnEdits.clear();
+    wnDraftTask.forEach(t=>clearTimeout(t));wnDraftTask.clear();
+  }
   if(!id||id===wnAddView){
-    wnAddView=null;wnAddHint.hidden=true;wnAddHint.textContent='';
+    wnAddView=null;wnAddHint(null);wnEditHint(null);
     $('itemName').value=$('qty').value='';$('itemName').readOnly=$('qty').readOnly=false;
   }
 };
 window.wnRenderAdd=()=>{
+  if(current&&getList()){
+    for(const edit of [false,true]){
+      wnRestoreItem(current,edit);
+      const d=(edit?wnEdits:wnAdds).get(current);
+      if(!d?.receipt||d.state==='saving'||!getList()[d.id?'recentEdits':'recentAdds']?.includes(d.receipt))continue;
+      wnStoreItem(current,edit,null);
+      if(!edit)wnAddView=null;
+      else wnApplyEditPrice(d);
+      if(edit&&wnEditTarget?.draft===d&&wnCurrentEditor(wnEditTarget))$('wnEditDialog').close();
+      wnShowSync(current,'ok','Earlier save confirmed','Guardado anterior confirmado');
+    }
+  }
   const d=wnAdds.get(current);
-  if(wnAddView!==current){
-    wnAddView=current;$('itemName').value=d?.name||'';$('qty').value=d?.qty||'';
+  if(wnAddView!==current||d&&d!==wnAddViewDraft){
+    wnAddView=current;
+    if($('itemName').value!==(d?.name||''))$('itemName').value=d?.name||'';
+    if($('qty').value!==(d?.qty||''))$('qty').value=d?.qty||'';
     updateSavedStar();
   }
-  $('itemName').readOnly=$('qty').readOnly=d?.state==='saving';
-  const msg=d?.state==='saving'?wnLang('Saving item…','Guardando…'):
-    d?.state==='unknown'?wnLang('Save unconfirmed. Check the list before tapping + again.','Guardado sin confirmar. Revisa la lista antes de pulsar + otra vez.'):
-    d?.state==='offline'?(navigator.onLine?wnLang('Back online. Tap + to add.','Conexión restablecida. Pulsa + para agregar.'):
-    wnLang('Offline. Item not added. Reconnect, then tap +.','Sin conexión. No se agregó. Reconéctate y pulsa +.')):'';
-  wnAddHint.hidden=!msg;if(wnAddHint.textContent!==msg)wnAddHint.textContent=msg;
+  wnAddViewDraft=d;
+  $('itemName').readOnly=$('qty').readOnly=d?.state==='saving'||d?.state==='unknown';
+  wnAddHint(d);wnEditHint(wnEdits.get(current));
 };
+let wnAddViewDraft;
 for(const ev of ['online','offline'])window.addEventListener(ev,window.wnRenderAdd);
 $('addForm').addEventListener('input',()=>{
-  if(!current||wnAdds.get(current)?.state==='saving')return;
+  if(!current||$('itemName').readOnly)return;
   const name=$('itemName').value,qty=$('qty').value;
-  if(name||qty)wnAdds.set(current,{name,qty});else wnAdds.delete(current);
+  wnStoreItem(current,false,name||qty?{name,qty}:null);
   window.wnRenderAdd();
+});
+function wnKeepEdit(target,state,choice){
+  const fields={};
+  for(const [key,input] of Object.entries(wnFieldInputs))fields[key]=$(input).value;
+  const d={id:target.id,name:fields.name,qty:fields.qty,original:target.original,fields,state};
+  if(state==='offline'&&target.draft?.submissionId)return target.draft;
+  if(state==='saving'){
+    if(choice!==undefined)d.priceChoice=choice;
+    d.submissionId=target.draft?.submissionId||wnNewNonce();
+    d.since=target.draft?.since??wnLastReceipt(d.id);
+  }
+  target.draft=d;wnStoreItem(target.list,true,d);
+  return d;
+}
+function wnResumeEdit(d){
+  if(busy||!getList())return;
+  const item=d.id&&getList().items.find(i=>i.id===d.id);
+  wnOpenDetails(item||null,true);
+  if(!wnCurrentEditor(wnEditTarget))return;
+  Object.assign(wnEditTarget,{id:d.id,original:d.original,draft:d});
+  for(const [key,input] of Object.entries(wnFieldInputs))$(input).value=d.fields[key]||'';
+  if(d.id&&!item)wnEditConflict(wnEditTarget,null);
+  else if(d.state==='unknown'){
+    wnLockFields(true);
+    $('wnEditStatus').textContent=wnLang('Save unconfirmed. Tap Save to retry safely.','Guardado sin confirmar. Pulsa Guardar para reintentar.');
+  }
+  else $('wnEditStatus').textContent=wnLang('Review your draft before saving.','Revisa tu borrador antes de guardar.');
+}
+$('wnEditForm').addEventListener('input',()=>{
+  if(!wnCurrentEditor(wnEditTarget)||wnEditTarget.conflict||busy||$('wnEditName').readOnly)return;
+  const d=wnKeepEdit(wnEditTarget,'draft');
+  $('wnEditStatus').textContent=d.persisted?wnLang('Draft · 30 min on this device','Borrador · 30 min en este dispositivo'):
+    wnLang('Draft only in this tab','Borrador solo en esta pestaña');
 });
 $('addForm').onsubmit = async e => {
   e.preventDefault();
@@ -7959,7 +8254,8 @@ $('addForm').onsubmit = async e => {
 
   if (!name) return;
   if(!current||$('wnRepeat')?.open||wnAdds.get(current)?.state==='saving')return;
-  if(!navigator.onLine){wnAdds.set(current,{name,qty,state:'offline'});window.wnRenderAdd();return}
+  const prior=wnAdds.get(current);
+  if(!navigator.onLine){wnStoreItem(current,false,{...prior,name,qty,state:prior?.submissionId?'unknown':'offline'});window.wnRenderAdd();return}
   const epoch=wnManagedEpoch;
   const normalizeName=v=>String(v).normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
   if(wnKind()!=='bills'&&getList()?.items.some(i=>!i.done&&normalizeName(i.name)===normalizeName(name))){
@@ -7975,16 +8271,22 @@ $('addForm').onsubmit = async e => {
     if(!proceed||busy||epoch!==wnManagedEpoch||current!==originalList||$('itemName').value.trim()!==name||$('qty').value.trim()!==qty)return;
   }
 
-  const pending={name,qty,state:'saving'};
-  wnAdds.set(originalList,pending);window.wnRenderAdd();
+  const pending={name,qty,state:'saving',submissionId:prior?.submissionId||wnNewNonce(),since:prior?.since??wnLastReceipt(false)};
+  wnStoreItem(originalList,false,pending);window.wnRenderAdd();
   let saved=false;
-  try{saved=await act('add',{name,qty})}finally{
+  try{
+    await wnDraftReceipt(pending,originalList,pending);
+    if(epoch!==wnManagedEpoch||current!==originalList||wnAdds.get(originalList)!==pending)return;
+    wnStoreItem(originalList,false,pending);
+    saved=await act('add',{name,qty,submissionId:pending.submissionId,receiptSince:pending.since});
+  }finally{
     if(epoch===wnManagedEpoch&&wnAdds.get(originalList)===pending){
-      if(saved)wnAdds.delete(originalList);else pending.state='unknown';
+      if(saved)wnStoreItem(originalList,false,null);
+      else{pending.state=pending.submissionId?'unknown':'restored';wnStoreItem(originalList,false,pending)}
       if(current===originalList){
         if(saved){
           $('addForm').reset();updateSavedStar();
-          wnShowSync(current,'ok','List updated','Lista actualizada');
+          wnShowSync(current,'ok','Saved','Guardado');
         }
         window.wnRenderAdd();
       }
@@ -8002,7 +8304,14 @@ $('detail').addEventListener('change',async e=>{
   }
   if(done&&window.wnCheckLinkedItem&&!await window.wnCheckLinkedItem(e.target,listId,itemId))return;
   if(current!==listId||!e.target.isConnected)return;
+  const keyFocus=e.target.matches(':focus-visible') && document.activeElement===e.target;
   const saved=await act('check',{itemId,done,separateFromPickup:marker});
+  if(keyFocus&&current===listId&&document.activeElement===document.body&&!document.querySelector('dialog[open]')){
+    const visible=[...$('detail').querySelectorAll('[data-check]')].filter(c=>c.getClientRects().length&&!c.disabled);
+    const focus=visible.find(c=>c.dataset.check===itemId)||visible[0]||
+      (wnKind()==='bills'?$('wnBillFilters').querySelector('[aria-pressed=true]'):$('wnCompletedPanel').querySelector('summary'));
+    focus?.focus();
+  }
   if(!saved && current===listId && e.target.isConnected){
     e.target.checked=!!getList()?.items.find(i=>i.id===itemId)?.done;
   }
@@ -8018,14 +8327,48 @@ $('detail').addEventListener('click',e=>{let b=e.target.closest('[data-remove]')
 
 let draggingItem = null;
 let dragMoved = false;
+function wnMoveChoice(handle){
+  const listId=current,epoch=wnManagedEpoch,itemId=handle.dataset.drag;
+  const snapshot=()=>getList()?.items.filter(i=>!i.done).map(i=>i.id)||[];
+  const order=snapshot(),index=order.indexOf(itemId);
+  if(index<0||order.length<2||busy||$('wnMoveChoice'))return;
+  const name=handle.closest('.item').querySelector('button.name [data-wn-tr]')?.textContent||'';
+  const dialog=wnSheet(wnLang('Move ','Mover ')+name,'wnMoveChoice');
+  async function move(step){
+    dialog.close();
+    if(epoch!==wnManagedEpoch||listId!==current)return;
+    if(JSON.stringify(order)!==JSON.stringify(snapshot())){
+      toast(wnLang('List changed. Choose again.','La lista cambió. Vuelve a elegir.'));
+      return;
+    }
+    const target=index+step;
+    [order[index],order[target]]=[order[target],order[index]];
+    const done=getList().items.filter(i=>i.done).map(i=>i.id);
+    const ok=await act('reorder',{order:order.concat(done),reorderGuard:snapshot()});
+    if(epoch!==wnManagedEpoch||current!==listId)return;
+    if(ok)toast(wnLang(name+' moved to position '+(target+1),name+' se movió a la posición '+(target+1)));
+    if(document.activeElement!==document.body||document.querySelector('dialog[open]'))return;
+    const row=[...$('items').querySelectorAll('[data-drag]')].find(el=>el.dataset.drag===itemId);
+    row?.closest('.item').querySelector('.wn-more-item')?.focus();
+  }
+  if(index>0)dialog.append(wnButton(wnLang('Move up','Subir'),()=>move(-1)));
+  if(index<order.length-1)dialog.append(wnButton(wnLang('Move down','Bajar'),()=>move(1)));
+  dialog.append(wnButton(wnLang('Cancel','Cancelar'),()=>dialog.close()));
+  dialog.showModal();
+}
+$('items').addEventListener('click',e=>{
+  const handle=e.target.closest('[data-drag]');
+  if(handle&&e.detail===0)wnMoveChoice(handle);
+});
 
 $('items').addEventListener('pointerdown', e => {
   const handle = e.target.closest('.drag-handle');
-  if (!handle || draggingItem || busy) return;
+  if (!handle || e.button!==0 || !e.isPrimary || draggingItem || busy) return;
 
   const item = handle.closest('.item');
   if (!item) return;
 
+  item.wnOrderBeforeDrag=getList().items.filter(i=>!i.done).map(i=>i.id);
   draggingItem = item;
   dragMoved = false;
   $('items').setPointerCapture(e.pointerId);
@@ -8057,13 +8400,19 @@ $('items').addEventListener('pointermove', e => {
   dragMoved = true;
 });
 
-$('items').addEventListener('pointerup', async () => {
+$('items').addEventListener('pointerup', async event => {
+  const origin=draggingItem?.querySelector('[data-drag]');
+  const reorderGuard=draggingItem?.wnOrderBeforeDrag;
   if (!draggingItem) return;
 
   draggingItem.classList.remove('dragging');
   draggingItem = null;
 
-  if (!dragMoved) return;
+  if (!dragMoved) {
+    const tapped=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-drag]');
+    if(tapped&&tapped===origin)wnMoveChoice(origin);
+    return;
+  }
   dragMoved = false;
 
   const order = [...$('items').querySelectorAll('[data-drag]')]
@@ -8072,7 +8421,10 @@ $('items').addEventListener('pointerup', async () => {
   const list = getList();
   const completed = list.items.filter(i => i.done).map(i => i.id);
 
-  await act('reorder', {order: [...order, ...completed]});
+  if(!await act('reorder',{order:[...order,...completed],reorderGuard})){
+    delete $('items').dataset.lastHTML;
+    render();
+  }
 });
 
 $('items').addEventListener('pointercancel', () => {
@@ -8080,6 +8432,7 @@ $('items').addEventListener('pointercancel', () => {
     draggingItem.classList.remove('dragging');
     draggingItem = null;
     dragMoved = false;
+    delete $('items').dataset.lastHTML;
     render();
   }
 });
@@ -8090,6 +8443,42 @@ const TRIP_BUDGET_KEY =
   'need-anything-trip-budgets-v1';
 
 let tripBudgetHistory = {};
+
+// A checkout can finish while the phone is offline or the page is closing.
+// The shared list gets a random reference only. Keep prices in this profile.
+const wnCheckoutKey = 'checkout-in-progress-v1';
+let wnSendingCheckout;
+function wnPendingBudgets() {
+  const stored = wnPrivate.read(wnCheckoutKey, []);
+  const pending = stored.filter(row =>
+    row?.budget?.prices && /^[a-f0-9]{32}$/.test(row.ref) &&
+    Number.isFinite(row.at) && Date.now() - row.at < 72 * 3600000
+  ).slice(-8);
+  if (stored.length !== pending.length) wnWriteBudgets(pending);
+  return pending;
+}
+function wnWriteBudgets(rows) {
+  try {
+    if (rows.length) wnPrivate.setItem(wnCheckoutKey, JSON.stringify(rows.slice(-8)));
+    else wnPrivate.removeItem(wnCheckoutKey);
+  } catch {} // Checkout can still save normally once the server replies.
+}
+function wnRecoverBudgets(list) {
+  if (!list || !current || !wnPrivate.owner || wnPrivate.owner !== wnManagedAccount) return;
+  const pending = wnPendingBudgets();
+  if (!pending.length) return;
+  const trips = shoppingTrips(list);
+  const remaining = pending.filter(row => {
+    if (row.listId !== current || row.ref === wnSendingCheckout) return true;
+    const trip = trips.find(t => t.id === row.tripId);
+    if (!trip) return true;
+    if (trip.checkoutRef !== row.ref || tripBudgetHistory[tripBudgetKey(current, trip.id)]) return false;
+    if (!saveTripBudget(current, trip, row.budget)) return true;
+    toast(wnLang('Shopping finished. Add a receipt in History.', 'Compra finalizada. Agrega un recibo en el historial.'));
+    return false;
+  });
+  if (remaining.length !== pending.length) wnWriteBudgets(remaining);
+}
 
 // Identify a private trip budget
 function tripBudgetKey(listId, tripId) {
@@ -8110,7 +8499,7 @@ function saveTripBudget(listId, trip, budget) {
   const key = tripBudgetKey(listId, trip.id);
 
   const updated = {
-    ...tripBudgetHistory,
+    ...wnPrivate.read(TRIP_BUDGET_KEY, tripBudgetHistory),
     [key]: {
       limit: budget.limit,
       prices,
@@ -8134,6 +8523,7 @@ function saveTripBudget(listId, trip, budget) {
     );
 
     tripBudgetHistory = next;
+    return true;
 
   } catch {
     toast(budgetText(
@@ -8309,7 +8699,7 @@ function saveActualTripTotal(target, total) {
     target.trip.id
   );
 
-  const updated = {...receiptHistory};
+  const updated = {...wnPrivate.read(RECEIPT_KEY, receiptHistory)};
 
   if (total === null) {
 
@@ -8474,26 +8864,20 @@ function detectReceiptTotal(text) {
 
   for (const line of text.split(/\r?\n/)) {
 
-    if (
-      !/\b(total|amount due|grand total|balance due|total a pagar)\b/i.test(line)
-    ) continue;
+    if (!/\b(total|amount due|balance due|importe a pagar|saldo a pagar)\b/i.test(line)) continue;
 
-    if (
-      /\b(subtotal|sub total|tax|change|savings|discount|cash|tendered|items)\b/i.test(line)
-    ) continue;
+    // Only offer one unambiguous, nonnegative charge for manual confirmation.
+    if (/\b(sub[ -]?total|tax(?:es)?|change|savings?|discount|cash|tendered|items?|refund|return|credit issued)\b/i.test(line) ||
+        /\b(impuestos?|iva|cambio|ahorros?|descuentos?|efectivo|artículos?|reembolso|devoluci[oó]n)\b/i.test(line) ||
+        /[()−–-]/.test(line)) continue;
+    const amounts = line.match(/\d+(?:[.,]\d+)*/g);
+    if (amounts?.length !== 1) continue;
 
-    const amounts = line.match(
-      /\d[\d,]*\.\d{2}\b/g
-    );
+    const amount = amounts[0];
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}$/.test(amount) &&
+        !/^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{2}$/.test(amount)) continue;
 
-    if (!amounts?.length) continue;
-
-    const amount = Number(
-      amounts[amounts.length - 1]
-        .replace(/,/g, '')
-    );
-
-    const cents = Math.round(amount * 100);
+    const cents = Number(amount.replace(/[.,]/g, ''));
 
     if (validBudgetPrice(cents)) {
 
@@ -9065,6 +9449,7 @@ $('insightsAll').onclick = () => {
 };
 // Display shopping history
 function renderTripHistory(list) {
+  wnRecoverBudgets(list);
   renderSpendingInsights(list);
 
   const panel = $('tripHistoryPanel');
@@ -9262,7 +9647,8 @@ function captureTripBudget(list) {
 
   const prices = {};
 
-  for (const item of list.items) {
+  for (const item of wnBudgetItems(list)) {
+    if (!item.done) continue;
     prices[item.id] =
       resolvedItemPrice(item).cents;
   }
@@ -9416,6 +9802,7 @@ async function finishShoppingTrip() {
   const listId = current;
   const tripId = list.shopping.id;
 
+  if(wnFinishBlockedByEdit())return;
   const draft=wnAdds.get(listId);
   if(draft?.state==='saving'){
     toast(wnLang('Saving item…','Guardando el artículo…'));return;
@@ -9434,7 +9821,18 @@ async function finishShoppingTrip() {
   if(busy||wnUnverified.get(listId)?.size){
     toast(wnLang('Wait for item changes to be confirmed.','Espera a que se confirmen los cambios.'));return;
   }
-  const success = await act('done',{tripId});
+  const epoch = wnManagedEpoch;
+  const checkoutRef = crypto.randomUUID().replaceAll('-', '');
+  if (budget) wnWriteBudgets([...wnPendingBudgets(), {listId, tripId, budget, ref: checkoutRef, at: Date.now()}]);
+  wnSendingCheckout = checkoutRef;
+  let success;
+  try {
+    success = await act('done', {tripId, checkoutRef});
+  } finally {
+    if (wnSendingCheckout === checkoutRef) wnSendingCheckout = null;
+  }
+  if (epoch !== wnManagedEpoch) return;
+  if (!success && current === listId) wnRecoverBudgets(getList());
 
   if (!success) return;
 
@@ -9443,7 +9841,9 @@ async function finishShoppingTrip() {
   if (!trip || trip.id !== tripId) return;
 
   // Save the private financial snapshot
-  saveTripBudget(listId, trip, budget);
+  if (saveTripBudget(listId, trip, budget)) {
+    wnWriteBudgets(wnPendingBudgets().filter(row => row.listId !== listId || row.tripId !== tripId));
+  }
 
   if (current !== listId) return;
 
@@ -9493,6 +9893,8 @@ $('deleteList').onclick = () => {
 $('share').onclick=async()=>{
   const l=getLink(),owner=wnManagedAccount;
   if(!l)return;
+  if($('share').hasAttribute('aria-busy'))return;
+  $('share').setAttribute('aria-busy','true');
   let url;
   try{
     url=await wnManagedShare(l);
@@ -9507,15 +9909,15 @@ $('share').onclick=async()=>{
     if(e.name==='AbortError'||owner!==wnManagedAccount||current!==l.id)return;
     if(url)prompt(t('copyLink'),url);
     else toast(wnLang('Couldn’t create a link. Try again.','No se pudo crear el enlace. Inténtalo de nuevo.'));
-  }
+  }finally{$('share').removeAttribute('aria-busy')}
 };
 $('enablePush').classList.toggle('hide', notificationPermission() === 'granted');updatePushPanel();
 async function init() {
   wnCaptureJoin();
-  let q = new URLSearchParams(location.search);
-  let id = q.get('list');
-  let key = q.get('key');
-
+  // Read older links as well as the new fragment-only device link.
+  const fragment=location.hash.match(/^#wnlist=([A-Za-z0-9_-]{32})\.([A-Za-z0-9_-]{32})$/);
+  const q=new URLSearchParams(location.search);
+  const id=fragment?.[1]||q.get('list'),key=fragment?.[2]||q.get('key');
   if(id&&key){
     pendingDeviceLink={id,key,name:'Shared list'};
     history.replaceState({},'',location.pathname);
@@ -11878,7 +12280,7 @@ document.getElementById('saveMyEmblem')
   function setPeopleBusy(busy) {
     peopleBusy = busy;
     peopleDialog.querySelectorAll('button,input').forEach(element => {
-      if (element.id !== 'closePeople') element.disabled = busy;
+      if (!['closePeople','wnBackBlocked'].includes(element.id)) element.disabled = busy;
     });
   }
 
@@ -12790,6 +13192,7 @@ document.getElementById('saveMyEmblem')
         return ['check',x.pickupCorrected?tr('Pickup corrected','Recogida corregida'):tr(who+' confirmed pickup',who+' confirmó la recogida'),
           x.pickupCorrected?tr('Not picked up yet','Aún sin recoger'):(x.replacement?.status==='approved'&&x.replacement.name||(ask?original:x.responseText))];
       }
+      if(x.shopAddition&&x.editors?.length>1)return ['lists',tr('New items on your trip','Nuevos artículos en tu compra'),x.listName];
       if(x.shopAddition)return ['lists',tr(who+' added to your trip',who+' agregó algo a tu compra'),x.listName];
       if(window.wuts?.proposed?.(x))return [art,tr(who+' suggested a replacement',who+' sugirió un reemplazo'),x.latest||original];
       if(k==='quick_ask_completed')return [art,ask?tr('Request closed','Solicitud cerrada'):tr('Offer closed','Oferta cerrada'),window.wnFavorStatus?.(x)||original];
@@ -12995,6 +13398,7 @@ document.getElementById('saveMyEmblem')
         liSending=liQuery.disabled=false;await liLoad(epoch);
         if(liValid(epoch)&&liSearch===seq+1&&!liQuery.value&&liResults.childElementCount)liStatus.textContent=message;
       });
+      cancel.setAttribute('aria-label',cancel.textContent+' · @'+row.username);
       box.append(info,cancel);liPending.append(box);
     }
     liPending.hidden=false;
@@ -13023,6 +13427,7 @@ document.getElementById('saveMyEmblem')
           const button=actions.querySelector('button');
           button.disabled=true;
           button.textContent=state==='member'?wnLang('Member','Miembro'):wnLang('Invited','Invitación enviada');
+          button.setAttribute('aria-label',button.textContent+' · @'+item.person.username);
         };
         peopleButton(actions,naT('Invite'),async()=>{
           if(!liValid(epoch)||liSending||liSearch!==seq||card.dataset.invited)return;
@@ -13038,6 +13443,7 @@ document.getElementById('saveMyEmblem')
           }catch(error){if(liValid(epoch))liStatus.textContent=error.message;}
           finally{if(liValid(epoch)){liSending=false;liQuery.disabled=false;liResults.querySelectorAll('button').forEach(b=>b.disabled=!!b.closest('[data-invited]'));}}
         },true);
+        actions.querySelector('button').setAttribute('aria-label',wnLang('Invite @','Invitar a @')+item.person.username);
         if(['member','invited'].includes(item.inviteState))mark(item.inviteState);
         liResults.append(card);
       }
@@ -13046,20 +13452,31 @@ document.getElementById('saveMyEmblem')
   }
   $('share').onclick=()=>{
     const l=getLink();if(!l)return;
-    if(listInviteDialog.open)return;
+    if(listInviteDialog.open||$('share').hasAttribute('aria-busy'))return;
     if(l.managed&&!l.owner){toast(language==='es'?'Solo el propietario puede invitar.':'Only the owner can invite people.');return;}
     liClear();liLink={id:l.id,key:l.key};liOwner=activeIdentity?.id||null;
     liQuery.hidden=!liOwner;liQuery.disabled=false;
-    liEl('listInviteTitle').textContent=wnLang('Invite to list','Invitar a la lista');
+    liEl('listInviteTitle').textContent=wnLang('Invite to this list','Invitar a esta lista');
     liEl('listInviteClose').setAttribute('aria-label',wnLang('Close','Cerrar'));
-    liEl('listInviteLink').lastChild.textContent=wnLang('Share link','Compartir enlace');
+    liEl('listInviteLink').lastChild.textContent=wnLang('Share list link','Compartir enlace de la lista');
     liRevoke.hidden=!(l.managed&&l.owner&&liOwner);
     liRevoke.disabled=false;liRevoke.textContent=wnLang('Cancel unused links','Cancelar enlaces sin usar');
     liQuery.placeholder=wnLang('@username','@usuario');
     liQuery.setAttribute('aria-label',wnLang('Find a connection by username','Buscar por nombre de usuario'));
     let disclosure=$('wnShareNote');
     if(!disclosure){disclosure=wnEl('p','','muted');disclosure.id='wnShareNote';liQuery.before(disclosure);}
-    disclosure.textContent=wnLang('People who join can see and change items and see list activity. Shopping history and any shared totals may be visible to members.','Quienes se unan podrán ver y editar artículos y consultar la actividad, el historial y los totales compartidos.');
+    disclosure.replaceChildren(wnEl('strong',getList()?.name||l.name||''),wnEl('span',
+      wnLang('Members can edit items and see shared photos, activity, shopping history and shared totals.',
+             'Los miembros pueden editar artículos y ver fotos compartidas, actividad, historial de compras y totales compartidos.')));
+    let linkNote=liEl('wnListLinkNote');
+    if(!linkNote){
+      linkNote=wnEl('small',null,'muted');linkNote.id='wnListLinkNote';
+      liEl('listInviteLink').setAttribute('aria-describedby',linkNote.id);
+      liEl('listInviteLink').after(linkNote);
+    }
+    linkNote.textContent=l.managed?
+      wnLang('One use within 24 hours. Anyone with the link can join.', 'Un solo uso en 24 horas. Quien tenga el enlace puede unirse.'):
+      wnLang('Anyone with this link can open and edit the list.', 'Quien tenga el enlace puede abrir y editar la lista.');
     listInviteDialog.showModal();
     if(liOwner)void liLoad(liEpoch);else liStatus.textContent=naT('Sign in to invite your connections, or share a link.');
   };
@@ -13194,7 +13611,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
           entry.remove();buttons.remove();feedback.textContent=naT('Reply sent');summary.textContent=naT('Reply sent');
           wnInlineReceipt(panel,{...request,response:decision,responseText:text});
           if(!item.readAt){try{
-            await identityRequest('notifications/read',{notificationId:item.id});
+            await identityRequest('notifications/read',{notificationId:item.id,editBatch:item.editBatch});
             if(!noteOpen(gg,ee))return;item.readAt=new Date().toISOString();card.classList.remove('unread');card.querySelector('.wn-inbox-mark-read')?.remove();
             const stamp=card.querySelector('.notification-person small');if(stamp)stamp.textContent=naT('Read')+' · '+new Date(item.createdAt).toLocaleString();
             noteBadge(Math.max(0,noteUnread-1));
@@ -13259,7 +13676,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       }
       noteButton(menuActions,item.kind==='connection_request'?(language==='es'?'Ver solicitudes de conexión':'View connection requests'):(language==='es'?'Ver contactos':'View connections'),()=>noteRun(async(g,e)=>{
         if(!activeIdentity||peopleNav.disabled||peopleBusy||qaBusy||circlesBusy||document.getElementById('wnQuickRequest').open&&document.getElementById('wnQRClose').disabled){noteEl('notificationStatus').textContent=language==='es'?'Espera a que termine la acción actual.':'Please wait for the current action to finish.';return;}
-        if(!item.readAt)await identityRequest('notifications/read',{notificationId:item.id});
+        if(!item.readAt)await identityRequest('notifications/read',{notificationId:item.id,editBatch:item.editBatch});
         if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e))return;
         if(peopleBusy||qaBusy||circlesBusy||document.getElementById('wnQuickRequest').open&&document.getElementById('wnQRClose').disabled){noteEl('notificationStatus').textContent=language==='es'?'Espera a que termine la acción actual.':'Please wait for the current action to finish.';return;}
         const category=item.kind==='connection_request'?'incoming':'connected';
@@ -13291,7 +13708,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
       const direction=item.kind==='quick_ask_response'?'sent':'received';
       const result=await identityRequest('quick-ask/list',{direction,offset:0,recipientId:item.quickAskRecipientId});
       if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e))return;
-      if(!item.readAt)await identityRequest('notifications/read',{notificationId:item.id});
+      if(!item.readAt)await identityRequest('notifications/read',{notificationId:item.id,editBatch:item.editBatch});
       if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e))return;
       if(!result.items?.length){await noteLoad(g,e);if(noteOpen(g,e))noteEl('notificationStatus').textContent=naT('This request is no longer available.');return;}
       if(qaDialog.open||qaNav.disabled){noteEl('notificationStatus').textContent=naT('Close Quick Ask first and try again.');return;}
@@ -13304,7 +13721,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
     }),true);
     if(!item.readAt){
       noteButton(menuActions,naT('Mark as read'),()=>noteRun(async(g,e)=>{
-        await identityRequest('notifications/read',{notificationId:item.id});
+        await identityRequest('notifications/read',{notificationId:item.id,editBatch:item.editBatch});
         if(noteOpen(g,e)) await noteLoad(g,e);
       }));
       menuActions.lastElementChild.classList.add('wn-inbox-mark-read');
@@ -13768,7 +14185,7 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
         translate:(el,body)=>wnTr.message(el,body),
         group:async x=>{
           if(!noteOpen(g,e)||circlesBusy||circlesDialog.open)return;
-          await identityRequest('notifications/read',{notificationId:x.id});
+          await identityRequest('notifications/read',{notificationId:x.id,editBatch:x.editBatch});
           if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e)||circlesBusy||circlesDialog.open)return;
           noteDialog.close();clearCircles();circlesOwner=activeIdentity.id;circlesDialog.show();
           naResetCircleUI();selectedSharedCircle={id:x.circleId,name:x.circleName};
@@ -13779,7 +14196,8 @@ const receipt=wnReplyNode('p',naT('Reply')+': '+qaResponse(request),'wn-qa-sent'
           const qr=document.getElementById('wnQuickRequest');
           if((current&&($('itemName').value.trim()||$('qty').value.trim())||qaDialog.open&&qaView==='compose'||qr.open&&document.getElementById('wnQRText').value.trim()||circlesDialog.open)&&!confirm(language==='es'?'¿Salir sin guardar?':'Leave this screen without saving?'))return;
           if(!noteOpen(g,e)||liNavigationBlocked()||!state.links.some(l=>l.id===x.listId&&l.managed))throw Error(naT('List unavailable'));
-          await identityRequest('notifications/read',{notificationId:x.id});
+          const receipt=await identityRequest('notifications/read',{notificationId:x.id,editBatch:x.editBatch,openingList:x.listId});
+          if(receipt.status==='unavailable')throw Error(naT('List unavailable'));
           if(!noteOpen(g,e)||!await noteVerify(g)||!noteOpen(g,e)||liNavigationBlocked())return;
           const owner=noteOwner;
           noteDialog.close();
@@ -14474,7 +14892,7 @@ icon.setAttribute('aria-hidden','true');
       if(!navigator.onLine){
         message=pending||saving
           ?wnLang('Offline. Change unconfirmed.','Sin conexión. Cambio sin confirmar.')
-          :wnLang('Offline. Changes won’t save.','Sin conexión. No se guardarán los cambios.');
+          :wnLang('Offline. Changes won’t sync.','Sin conexión. Los cambios no se sincronizarán.');
       }else if(saving&&wnSavingCheck.slow){
         kind='saving';message=wnLang('Saving…','Guardando…');
       }else if(pending){
@@ -14483,6 +14901,8 @@ icon.setAttribute('aria-hidden','true');
         message=getList()
           ?wnLang('Can’t refresh. List may be out of date.','No se pudo actualizar. La lista podría estar desactualizada.')
           :wnLang('Can’t load this list yet.','Aún no se puede cargar la lista.');
+      }else if(!current&&state.links.some(l=>wnStaleLists.has(l.id))&&!$('home').classList.contains('hide')){
+        message=wnLang('Some lists may be out of date. Checking…','Algunas listas podrían estar desactualizadas. Comprobando…');
       }else if(wnSyncNotice?.id===current){
         kind=wnSyncNotice.kind;message=wnLang(wnSyncNotice.en,wnSyncNotice.es);
       }
@@ -14527,23 +14947,34 @@ icon.setAttribute('aria-hidden','true');
     if(path.startsWith('quick-ask/')&&options.headers&&activeIdentity)options.headers['X-WutNeed-Account']=activeIdentity.id;
     const owner=activeIdentity?.id;
     if(sending&&!navigator.onLine)throw Error(wnLang('Offline. Reconnect and tap Send.','Sin conexión. Vuelve a conectarte y pulsa Enviar.'));
-    const limit=!entrySignal&&(sending||['people/block-preview','people/block-checked','people/remove','managed-lists/revoke','quick-ask/list','quick-ask/thread','quick-ask/close','quick-ask/respond','list-invitations/search','list-invitations/cancel','list-invitations/send','people/list','shared-circles/list'].includes(path));
+    const accountAction=['register','recover','logout','delete'].includes(path);
+    const limit=!entrySignal&&(sending||accountAction||['people/block-preview','people/block-checked','people/remove','managed-lists/revoke','quick-ask/list','quick-ask/thread','quick-ask/close','quick-ask/respond','list-invitations/search','list-invitations/cancel','list-invitations/send','people/list','shared-circles/list'].includes(path));
     const guard=limit?new AbortController():null;
     if(guard)options.signal=guard.signal;
-    const timer=guard?setTimeout(()=>guard.abort(),15000):null;
+    const timer=guard?setTimeout(()=>guard.abort(),accountAction?20000:15000):null;
     const uncertain=()=>Error(data?.category==='other'&&data?.message?.startsWith('[Quick Request] ')
       ?wnLang('Send unconfirmed. Check My Asks before retrying.','Envío sin confirmar. Revisa Mis solicitudes antes de volver a intentarlo.')
       :wnLang('Send unconfirmed. Check My Offers before retrying.','Envío sin confirmar. Revisa Mis ofertas antes de volver a intentarlo.'));
+    // A dropped reply can follow a successful write. Never repeat it automatically.
+    const unconfirmed=()=>Error({
+      register:wnLang('Account creation unconfirmed. Reconnect and try signing in with your new username and password.','No se confirmó la creación de la cuenta. Vuelve a conectarte e intenta iniciar sesión con los datos nuevos.'),
+      recover:wnLang('Password change unconfirmed. Reconnect and try signing in with your new password first.','No se confirmó el cambio de contraseña. Vuelve a conectarte e intenta iniciar sesión primero con tu nueva contraseña.'),
+      logout:wnLang('Sign-out unconfirmed. Reconnect and refresh before handing over this device.','No se confirmó el cierre de sesión. Vuelve a conectarte y actualiza antes de prestar el dispositivo.'),
+      delete:wnLang('Deletion unconfirmed. Reconnect and check your account before trying again.','No se confirmó la eliminación. Vuelve a conectarte y comprueba tu cuenta antes de intentarlo de nuevo.')
+    }[path]);
     let response,result;
     try{
       response=await fetch('/api/identity/'+path,options);
       result=await response.json();
     }catch(err){
       if(sending)throw uncertain();
+      if(accountAction)throw unconfirmed();
       if(guard?.signal.aborted)throw Error(wnLang('Connection timed out. Refresh to check.','Se agotó el tiempo. Actualiza para comprobarlo.'));
       throw err;
     }finally{clearTimeout(timer)}
     if(sending&&(owner!==activeIdentity?.id||response.status>=500))throw uncertain();
+    if(accountAction&&(response.status>=500||
+        (response.ok&&['register','recover'].includes(path)&&(!result?.identity?.id||!result?.recoveryKey))))throw unconfirmed();
     if (!response.ok) {
       const error = new Error(
         naT(result.error || 'Connection failed')
@@ -14596,7 +15027,11 @@ icon.setAttribute('aria-hidden','true');
     }
   }
   $('wnEntryLogin').onclick=()=>{profileButton.click();usernameInput.focus();};
-  $('wnEntryNew').onclick=()=>{profileButton.click();wnAccountMode('create');$('identityNewUsername').focus();};
+  $('wnEntryNew').onclick=()=>{
+    const welcome=$('wnUWelcome');
+    if(!wnManagedPending&&!pendingDeviceLink&&welcome?.firstLook){welcome.showModal();$('wnUWStandard').click();return;}
+    profileButton.click();wnAccountMode('create');$('identityNewUsername').focus();
+  };
   $('wnEntryRetry').onclick=async()=>{
     initialAlertCheck=false;
     await loadIdentity();
@@ -14753,7 +15188,14 @@ paintEmblem(
   wnLoginNote.id='wnLoginNote';
   wnLoginNote.setAttribute('role','alert');
   passwordInput.after(wnLoginNote);
-  passwordInput.addEventListener('input',()=>wnLoginNote.textContent='');
+  function clearLoginError(){
+    wnLoginNote.textContent='';
+    for(const field of [usernameInput,passwordInput])field.removeAttribute('aria-invalid');
+  }
+  for(const field of [usernameInput,passwordInput]){
+    field.setAttribute('aria-describedby','wnLoginNote');
+    field.addEventListener('input',clearLoginError);
+  }
   profileDialog.addEventListener('close',()=>{wnLoginNote.textContent='';$('identityNewPassword').value='';});
   loginForm.addEventListener(
     'submit',
@@ -14770,7 +15212,7 @@ paintEmblem(
         );
 
       submitButton.disabled = true;
-      wnLoginNote.textContent='';
+      clearLoginError();
       submitButton.textContent=status.textContent=wnLang('Signing in…','Iniciando sesión…');
       loginForm.setAttribute('aria-busy','true');
       usernameInput.readOnly=passwordInput.readOnly=true;
@@ -14788,6 +15230,7 @@ paintEmblem(
           },controller.signal
         );
 
+        if(!result?.identity?.id)throw Error('Missing account');
         renderIdentity(result.identity);
 
         loginForm.reset();
@@ -14798,11 +15241,15 @@ paintEmblem(
 
       } catch (error) {
         status.textContent='';
-        wnLoginNote.textContent=error.status===429?
-          wnLang('Too many attempts. Wait a moment before trying again.','Demasiados intentos. Espera un momento antes de volver a intentarlo.'):
-          [400,401,403].includes(error.status)?
+        const invalid=error.status===400||error.status===401;
+        if(invalid)for(const field of [usernameInput,passwordInput])field.setAttribute('aria-invalid','true');
+        wnLoginNote.textContent=invalid?
           wnLang('Check your username and re-enter your password.','Revisa tu usuario y vuelve a escribir tu contraseña.'):
-          wnLang('Sign-in wasn’t confirmed. Check your connection and try again.','No se confirmó el inicio de sesión. Revisa tu conexión y vuelve a intentarlo.');
+          error.status===429?
+          wnLang('Too many attempts. Wait a few minutes before trying again.','Demasiados intentos. Espera unos minutos y vuelve a intentarlo.'):
+          controller.signal.aborted?
+          wnLang('Sign-in timed out. Re-enter your password to try again.','Se agotó el tiempo para iniciar sesión. Vuelve a escribir tu contraseña e inténtalo de nuevo.'):
+          wnLang('Sign-in unconfirmed. Check your connection and re-enter your password.','No se confirmó el inicio de sesión. Revisa la conexión y vuelve a escribir tu contraseña.');
       } finally {
         clearTimeout(timeout);
         usernameInput.readOnly=passwordInput.readOnly=false;
@@ -14810,7 +15257,10 @@ paintEmblem(
         loginForm.removeAttribute('aria-busy');
         submitButton.textContent=wnLang('Sign in','Iniciar sesión');
         passwordInput.value='';
-        if(wnLoginNote.textContent&&profileDialog.open)passwordInput.focus();
+        if(wnLoginNote.textContent&&profileDialog.open){
+          passwordInput.focus();
+          wnLoginNote.scrollIntoView({block:'nearest'});
+        }
         submitButton.disabled = false;
         identityBusy = false;
       }
@@ -14881,7 +15331,7 @@ if(wnDiscoverableLabel&&wnDiscoverableNote&&!createForm.querySelector('.wn-signu
   createForm.insertBefore(disclosure,createForm.querySelector('button[type="submit"]'));
 }
 function wnAccountMode(mode){
-  if(!identityBusy)wnLoginNote.textContent='';
+  if(!identityBusy)clearLoginError();
   if(identityBusy)return;
   for(const [name,form] of [['login',loginForm],['create',createForm],['recover',recoverForm]]){
     form.classList.toggle('hide',name!==mode);if(name!==mode)form.reset();
@@ -14891,6 +15341,10 @@ function wnAccountMode(mode){
   wnAuthCreateToggle.classList.toggle('hide',mode!=='login');
   wnAuthRecoverToggle.classList.toggle('hide',mode!=='login');
   wnAuthDialog.dataset.wnAccountMode=mode;
+  wnAccountLabels(mode);
+  status.textContent='';
+}
+function wnAccountLabels(mode){
   const es=language==='es';
   const accountCopy={
     login: (wnManagedPending||pendingDeviceLink)?(es?['Te han invitado','Inicia sesión para continuar con esta lista.']:['You’re invited','Log in to continue with this list.']):es?['Bienvenido de nuevo','Inicia sesión para ver tus listas compartidas.']:['Welcome back','Log in to see your shared lists.'],
@@ -14916,7 +15370,6 @@ function wnAccountMode(mode){
       ' · '+(discoverable.checked?wnLang('On','Sí'):wnLang('Off','No'));};
     discoverable.onchange=showSearch;showSearch();
   }
-  status.textContent='';
 }
 document.getElementById('identityCreateToggle').addEventListener('click',()=>wnAccountMode('create'));
 document.getElementById('identityRecoverToggle').addEventListener('click',()=>{
@@ -14924,9 +15377,17 @@ document.getElementById('identityRecoverToggle').addEventListener('click',()=>{
   wnAccountMode('recover');
   $('identityRecoverUsername').value=username;
 });
-wnBackToSignIn.addEventListener('click',()=>wnAccountMode('login'));
+wnBackToSignIn.addEventListener('click',()=>{
+  if(identityBusy)return;
+  const name=wnAuthDialog.dataset.wnAccountMode==='recover'?$('identityRecoverUsername'):$('identityNewUsername');
+  const value=name.value.trim();
+  wnAccountMode('login');usernameInput.value=value;
+  (value?passwordInput:usernameInput).focus();
+});
 profileButton.addEventListener('click',()=>{if(!activeIdentity&&recoveryNotice.classList.contains('hide'))wnAccountMode('login');});
 
+$('identityRecoverForm').querySelector('label[for=identityRecoverKey]').replaceChildren(wnLocalized('span','Recovery key','Clave de recuperación'));
+$('identityRecoverForm').querySelector('label[for=identityRecoverPassword]').replaceChildren(wnLocalized('span','New password (8–128 characters)','Nueva contraseña (8 a 128 caracteres)'));
 const recoverKey=$('identityRecoverKey');
 const recoverUser=$('identityRecoverUsername');
 const recoverLogin=$('identityUsername');
@@ -14950,7 +15411,7 @@ wnRecoveryHelp.append(wnLocalized('summary','Missing your recovery key?','¿No t
   wnLocalized('p','Check your password manager or Downloads for WUTNEED-recovery-key.txt. If you saved your password, use autofill to log in. A username alone cannot reset a password. A new account won’t restore your lists.',
   'Busca WUTNEED-recovery-key.txt en Descargas o revisa tu gestor de contraseñas. Si guardaste tu contraseña, usa el autocompletado. Tu nombre de usuario no basta para restablecerla. Una cuenta nueva no recupera tus listas.'));
 recoveryHint.after(wnRecoveryHelp);
-wnRecoveryHelp.after(wnLocalized('p','To reset your password, use your recovery key or its .txt file. A shopping backup (.json) can’t reset it.','Para restablecer tu contraseña usa tu clave o su archivo .txt. Una copia de compras (.json) no sirve para esto.'));
+wnRecoveryHelp.after(wnLocalized('p','Use your latest recovery key (.txt). Resetting signs out your other devices and replaces the key. A shopping backup (.json) can’t reset a password.','Usa tu clave más reciente (.txt). Al restablecer la contraseña se cerrará la sesión en tus otros dispositivos y se reemplazará la clave. Una copia de compras (.json) no sirve para esto.'));
 recoverKey.after(keyButton,keyFile,keyFeedback);
 keyButton.onclick=()=>{keyFile.value='';keyFile.click();};
 let keySelection=0;
@@ -15000,23 +15461,36 @@ downloadRecovery.onclick=()=>{
   status.textContent=wnLang('Check Downloads for WUTNEED-recovery-key.txt. Keep the file private.','Busca WUTNEED-recovery-key.txt en Descargas. Guarda el archivo en privado.');
 };
 recoveryOutput.after(wnRecoveryActions);
-let wnNewlyRegistered=false;
-function showRecoveryKey(key) {
+let wnNewlyRegistered=false,wnFirstRoute=null;
+let wnKeyWasReset=false;
+function wnKeyLabels(rotated){
   const es=language==='es';
   wnAuthHeading.textContent=es?'Guarda tu clave de recuperación':'Save your recovery key';
   wnAuthDialog.dataset.wnAccountMode='recovery-key';
   recoveryNotice.querySelector('strong').hidden=true;
   recoveryNotice.querySelector('.wn-auth-step')?.remove();
   const note=recoveryNotice.querySelector('p');
-  if(note)note.textContent=es?
+  if(note&&rotated)note.textContent=wnLang('Password changed. Your old key no longer works. Save this new key privately for your next reset.','Contraseña actualizada. La clave anterior ya no funciona. Guarda esta nueva clave en un lugar privado para la próxima vez.');
+  else if(note)note.textContent=es?
     'Si pierdes la contraseña, necesitarás esta clave. Solo se muestra ahora. Guárdala en un gestor de contraseñas o en un archivo privado. Nunca la compartas.':
     'If you lose your password, you’ll need this key. We only show it once. Keep it in your password manager or save the file on a private device. Never share it.';
   const done=document.getElementById('identityRecoveryDone');done.querySelector('span').textContent=es?'Guardé mi clave':'I saved my key';
+}
+function showRecoveryKey(key,rotated=false) {
+  wnKeyWasReset=rotated;
+  wnKeyLabels(rotated);
   profileDialog.scrollTop=0;
   recoveryOutput.textContent = key;
   recoveryNotice.classList.remove('hide');
   memberPanel.classList.add('hide');
 }
+new MutationObserver(()=>{
+  const mode=wnAuthDialog.dataset.wnAccountMode, entry=document.documentElement.dataset.entry;
+  if(entry==='guest'||entry==='retry')wnEntryView(entry);
+  if(!wnAuthDialog.open)return;
+  if(mode==='recovery-key'&&!recoveryNotice.classList.contains('hide'))wnKeyLabels(wnKeyWasReset);
+  else if(!activeIdentity&&['login','recover','create'].includes(mode))wnAccountLabels(mode);
+}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 // Show a deliberate decision after login or recovery. Retry always checks membership
 // first, including when the previous join succeeded but the response was lost.
 function wnOfferJoin(){
@@ -15026,11 +15500,16 @@ function wnOfferJoin(){
   const title=d.firstElementChild,description=wnEl('p'),status=wnEl('p');
   status.setAttribute('role','status');
   const submit=wnButton('',()=>{},'primary full');
-  const cancel=wnButton(wnLang('Decline','Rechazar'),()=>d.close());
+  const clear=()=>{if(wnManagedPending===pending)wnRememberJoin(null)};
+  const cancel=wnButton(wnLang('Decline','Rechazar'),()=>{clear();d.close()});
   const valid=()=>d.open&&wnManagedPending===pending&&activeIdentity?.id===owner&&wnManagedEpoch===epoch;
   let joining=false;
-  d.addEventListener('cancel',e=>{if(joining)e.preventDefault()});
-  d.addEventListener('close',()=>{if(wnManagedPending===pending)wnRememberJoin(null)});
+  d.addEventListener('cancel',e=>{if(joining)e.preventDefault();else clear()});
+  d.addEventListener('close',()=>{
+    clear();
+    // A second link may have arrived while the previous sheet was closing.
+    if(wnManagedPending)queueMicrotask(wnOfferJoin);
+  });
   d.append(description,status,submit,cancel);
   const data={accountId:owner,id:pending.id,invite:pending.invite};
   async function check(join=false){
@@ -15077,7 +15556,7 @@ function wnOfferJoin(){
         wnRememberJoin(null);
         title.textContent=account?wnLang('Check your account','Revisa tu cuenta'):wnLang('Invitation unavailable','Invitación no disponible');
         description.textContent=account?wnLang('Sign in again and reopen the original link.','Vuelve a iniciar sesión y abre de nuevo el enlace original.'):
-          wnLang('This link may have expired or already been used. Ask the list owner for a new link.','Este enlace puede haber caducado o haberse usado. Pídele otro a quien creó la lista.');
+          wnLang('This link may have expired, been used or been canceled. Ask the list owner for a new link.','Es posible que el enlace haya caducado o que alguien lo haya usado o cancelado. Pídele otro a quien creó la lista.');
         submit.hidden=true;cancel.textContent=wnLang('Close','Cerrar');
       }else{
         status.textContent=wnLang('We couldn’t confirm access. Check your connection and try again.','No pudimos confirmar el acceso. Revisa tu conexión e inténtalo de nuevo.');
@@ -15092,12 +15571,22 @@ function wnOfferJoin(){
   d.showModal();void check();
 }
 document.addEventListener('close',e=>{if(e.target.id!=='wnListJoin'&&wnManagedPending)queueMicrotask(wnOfferJoin)},true);
-function wnFirstChoice(){
-  const d=wnSheet(wnLang('Who do you usually pick things up for?','¿Para quién sueles hacer compras?'),'wnFirstStep');
-  d.append(wnEl('p',wnLang('Ask a friend what they need or start a shopping list for yourself.','Pregunta a alguien qué necesita o crea tu propia lista de compras.')),
-    wnButton(wnLang('Find a person','Buscar a alguien'),()=>{d.close();window.wnFindContact()},'primary full'),
-    wnButton(wnLang('Start my own list','Crear mi propia lista'),()=>{d.close();$('navLists').click();$('create').click()}),
-    wnButton(wnLang('Skip for now','Omitir por ahora'),()=>d.close()));
+function wnFirstChoice(route){
+  const solo=route==='solo';
+  const title=solo?wnLang('Start your first list','Crea tu primera lista'):
+    route==='family'?wnLang('Shop with family','Compra en familia'):
+    route==='friends'?wnLang('Shop with friends','Compra con tus amigos'):
+    wnLang('Where would you like to start?','¿Por dónde quieres empezar?');
+  const d=wnSheet(title,'wnFirstStep');
+  const icon=wnEl('img');icon.alt='';icon.src=wnStage2Art[solo?'lists':route==='family'?'groups/family':'people'];
+  d.prepend(icon);
+  const find=wnButton(wnLang('Find a person','Buscar a alguien'),()=>{d.close();window.wnFindContact()});
+  const create=wnButton(wnLang('Start my own list','Crear mi propia lista'),()=>{d.close();$('navLists').click();$('create').click()});
+  const actions=solo?[create,find]:[find,create];
+  actions[0].className='primary full';
+  d.append(wnEl('p',solo?wnLang('Add what you need. Your list stays private until you share it.','Agrega lo que necesitas. Tu lista es privada hasta que la compartas.'):
+    wnLang('Find someone by @username. Once they accept, you can offer to pick something up.','Busca a alguien por su @usuario. Cuando acepte, podrás ofrecerte a traerle algo.')),
+    ...actions,wnButton(wnLang('Skip for now','Omitir por ahora'),()=>d.close(),'wn-start-skip'));
   d.showModal();
 }
 window.wnFindContact=function(returnToDraft=false){
@@ -15129,7 +15618,9 @@ document.getElementById('identityRecoveryDone')
     renderIdentity(activeIdentity);
     profileDialog.close();
     window.scrollTo(0,0);
-    if(first&&activeIdentity)wnFirstChoice();
+    const route=wnFirstRoute;
+    wnFirstRoute=null;
+    if(first&&activeIdentity&&route!=='skip')wnFirstChoice(route);
   });
 
 profileDialog.addEventListener('cancel', event => {
@@ -15176,6 +15667,7 @@ createForm.addEventListener('submit', async event => {
     createForm.reset();
     createForm.classList.add('hide');
     wnNewlyRegistered=true;
+    profileDialog.dispatchEvent(new Event('wn-first-session'));
     showRecoveryKey(result.recoveryKey);
     status.textContent = '';
 
@@ -15205,6 +15697,9 @@ recoverForm.addEventListener('submit', async event => {
   submitButton.disabled = true;
   status.textContent=wnLang('Recovering your account…','Recuperando tu cuenta…');
   keyFeedback.textContent='';keySelection++;
+  recoverForm.setAttribute('aria-busy','true');
+  for(const field of recoverForm.elements)field.disabled=true;
+  wnBackToSignIn.disabled=true;
 
   try {
     const result = await identityRequest('recover', {
@@ -15224,21 +15719,20 @@ recoverForm.addEventListener('submit', async event => {
     renderIdentity(result.identity);
     recoverForm.reset();
     recoverForm.classList.add('hide');
-    showRecoveryKey(result.recoveryKey);
+    showRecoveryKey(result.recoveryKey,true);
     status.textContent = '';
 
   } catch (error) {
-    status.textContent = error.message;
-
+    status.textContent=error.status===401?
+      wnLang('Check your username and use your most recent key.','Revisa tu usuario y usa tu clave más reciente.'):
+      error.status===429?wnLang('Too many attempts. Wait 15 minutes before trying again.','Demasiados intentos. Espera 15 minutos antes de volver a intentarlo.'):error.message;
+    if(profileDialog.open)status.scrollIntoView({block:'nearest'});
   } finally {
-    document.getElementById(
-      'identityRecoverPassword'
-    ).value = '';
-
-    document.getElementById(
-      'identityRecoverKey'
-    ).value = '';
-
+    recoverKey.value='';keyFile.value='';
+    $('identityRecoverPassword').value='';
+    recoverForm.removeAttribute('aria-busy');
+    for(const field of recoverForm.elements)field.disabled=false;
+    wnBackToSignIn.disabled=false;
     submitButton.disabled = false;
     identityBusy = false;
   }
@@ -15247,7 +15741,7 @@ recoverForm.addEventListener('submit', async event => {
 document.getElementById('wnPersonalizeChoose').addEventListener('click',()=>{document.getElementById('wnPersonalizePrompt').classList.add('hide');document.getElementById('openEmblemEditor').click();});
 document.getElementById('wnPersonalizeSkip').addEventListener('click',()=>{document.getElementById('wnPersonalizePrompt').classList.add('hide');profileDialog.close();});
 profileDialog.addEventListener('close', () => {
-  wnNewlyRegistered=false;
+  wnNewlyRegistered=false;wnFirstRoute=null;
   document.getElementById('wnPersonalizePrompt').classList.add('hide');
   wnAccountMode('login');
   createForm.reset();
@@ -15473,7 +15967,7 @@ profileDialog.addEventListener('close', () => {
         wnLists.append(row);
       }
       if(previousFocus&&previousFocus.isConnected&&document.activeElement===document.body)previousFocus.focus({preventScroll:true});
-      const count=rows.filter(row=>selected.has(row.dataset.open)).length;wnListCount.textContent=language==='es'?`${rows.length} ${rows.length===1?'lista':'listas'} · ${count} ${count===1?'favorito':'favoritos'}`:`${rows.length} ${rows.length===1?'list':'lists'} · ${count} ${count===1?'favorite':'favorites'}`;
+      const count=rows.filter(row=>selected.has(row.dataset.open)).length;wnListCount.textContent=language==='es'?`${rows.length} ${rows.length===1?'lista':'listas'} · ${count} ${count===1?'favorita':'favoritas'}`:`${rows.length} ${rows.length===1?'list':'lists'} · ${count} ${count===1?'favorite':'favorites'}`;
     }finally{wnFaveObserver.observe(wnLists,{childList:true});}
   }
   new MutationObserver(()=>{
@@ -15492,17 +15986,19 @@ profileDialog.addEventListener('close', () => {
   // A public app invitation is not a connection, list or Circle invitation.
   Object.assign(naSpanish,{
     'Join me on WutNeed?':'Únete a mí en WutNeed?',
-    'Life is better together. Try WutNeed? — free to use, no ads.':'La vida es mejor juntos. Prueba WutNeed? — gratis, sin anuncios.',
+    'Share the app':'Compartir la app',
+    'Share shopping lists and help each other pick things up.':'Comparte listas de compras y ayuda a los demás con sus encargos.',
+    'WutNeed? app QR code':'Código QR de la app WutNeed?',
     'App link copied.':'Enlace de la aplicación copiado.',
     'Copy this app link:':'Copia este enlace de la aplicación:',
     'Public app link':'Enlace público de la aplicación'
   });
-  const wnPublicInviteURL='https://need-anything.onrender.com/';
+  const wnPublicInviteURL='https://wutneed.onrender.com/';
   function wnMakeAppInvite(id,dialog){
     const row=document.createElement('div');row.id=id;row.className='wn-public-invite';
     const button=document.createElement('button');button.type='button';button.className='wn-public-invite-button';
     const copy=document.createElement('span');copy.className='wn-invite-copy';
-    copy.append(wnLocalized('strong','Invite people to WutNeed?','Invita a personas a WutNeed?'),wnLocalized('small','Share the app — no list or Group invitation.','Comparte la aplicación, sin invitar a una lista ni a un grupo.'));
+    copy.append(wnLocalized('strong','Share the app','Compartir la app'),wnLocalized('small','Share the app — no list or Group invitation.','Comparte la aplicación, sin invitar a una lista ni a un grupo.'));
     button.append(polishIcon('send'),copy,polishIcon('chevron'));
     const status=document.createElement('p');status.className='wn-invite-status';status.setAttribute('role','status');
     const link=document.createElement('input');link.type='url';link.readOnly=true;link.value=wnPublicInviteURL;link.hidden=true;link.setAttribute('aria-label',naT('Public app link'));
@@ -15511,7 +16007,7 @@ profileDialog.addEventListener('close', () => {
       if(button.disabled)return;
       button.disabled=true;status.textContent='';link.hidden=true;
       try{
-        const payload={title:naT('Join me on WutNeed?'),text:naT('Life is better together. Try WutNeed? — free to use, no ads.'),url:wnPublicInviteURL};
+        const payload={title:naT('Join me on WutNeed?'),text:naT('Share shopping lists and help each other pick things up.'),url:wnPublicInviteURL};
         if(typeof navigator.share==='function'){
           try{if(typeof navigator.canShare!=='function'||navigator.canShare(payload)){await navigator.share(payload);return;}}
           catch(err){if(err?.name==='AbortError')return;}
@@ -15535,9 +16031,6 @@ profileDialog.addEventListener('close', () => {
   const wnSimpleInvite=document.getElementById('wnPeopleInviteAppRow');
   if(!wnSimpleInvite)throw new Error('Missing My People invitation');
   wnSearchPanel.after(wnPeopleTools);wnPeopleTools.append(wnSimpleInvite,polishPrivacy);
-  const wnInviteLabel=wnSimpleInvite.querySelector('.wn-invite-copy strong');
-  wnInviteLabel.replaceWith(wnLocalized('strong','Invite to app','Invitar a la app'));
-  wnSimpleInvite.querySelector('button').setAttribute('aria-label',naT('Invite people to WutNeed?'));
   const wnPrivacyLabel=wnPrivacySummary.querySelector('span[data-na-static]');
   if(wnPrivacyLabel)wnPrivacyLabel.replaceWith(wnLocalized('span','Privacy settings','Privacidad'));
   wnSearchHelp.replaceChildren(wnLocalized('span','Can’t find someone? Check their username or privacy settings.','¿No encuentras a alguien? Verifica su usuario o privacidad.'));
@@ -15941,7 +16434,7 @@ profileDialog.addEventListener('close', () => {
     function bounded(text,max=1000){text=String(text??'').trim();if(!text||text.length>max)throw Error('Enter text between 1 and '+max+' characters.');return text;}
     function unique(items,match){const out=items.filter(match);if(out.length!==1)throw Error(out.length?'More than one match. Use a unique name in the app.':'No exact match found. Check the name in the app.');return out[0];}
     function closePanel(){haltVoice();choice=null;recipeDraft=null;nextItem=null;skipItems.clear();clearPending();id('wnUCommand').value='';last='';id('wnUStatus').textContent='';id('wnURepeat').hidden=true;if(panel.open)panel.close();if(visible(origin))origin.focus();else if(origin===shortcut)id('openIdentityProfile').focus();}
-    function navigate(target){if(!visible(target))throw Error('This view is not available here. Sign in or close the current view first.');closePanel();target.click();}
+    function navigate(target){if(origin===id('wnProfileAccess')&&profileDialog.open)profileDialog.close();if(!visible(target))throw Error('This view is not available here. Sign in or close the current view first.');closePanel();target.click();}
     const closeIds={identityProfileDialog:'closeIdentityProfile',peopleDialog:'closePeople',circlesDialog:'closeCircles',notificationDialog:'closeNotifications',qaDialog:'qaClose',budgetPage:'closeBudgetPage',tripSummaryDialog:'tripSummaryClose',photoDialog:'photoDone',savedItemDialog:'savedItemCancel',backupDialog:'backupClose',wnQuickRequest:'wnQRClose'};
     async function pages(path,data,owner){let offset=0,seen=new Set(),items=[];for(let i=0;i<20;i++){if(seen.has(offset))throw Error('Could not verify all choices. Use the standard interface.');seen.add(offset);const r=await identityRequest(path,{...data,offset});ensureOwner(owner);if(!Array.isArray(r.items))throw Error('Unexpected response.');items.push(...r.items);if(r.nextOffset==null)return items;offset=r.nextOffset;}throw Error('Too many choices to verify safely. Use the standard interface.');}
     async function ask(group,recipient,message){noOtherView();const owner=account();recipient=bounded(recipient,100);message=bounded(message,500);const rows=await pages(group?'shared-circles/list':'people/list',group?{}:{category:'connected'},owner);const row=unique(rows,x=>norm(group?x.name:x.person?.username)===norm(recipient.replace(/^@/,'')));const target=group?row.id:row.connectionId;if(!target)throw Error('Recipient unavailable.');const label=group?'group '+row.name:'@'+row.person.username;prepare('Send Quick Ask to '+label+': '+message,async()=>{ensureOwner(owner);const result=await identityRequest('quick-ask/send',{category:'other',message,connectionIds:group?[]:[target],circleId:group?target:null,replyMinutes:null});ensureOwner(owner);if(!Number.isInteger(result.recipientCount))throw Error(wnLang('Check My Asks before retrying.','Revisa Mis solicitudes antes de volver a intentarlo.'));return 'Quick Ask sent to '+result.recipientCount+' '+(result.recipientCount===1?'person.':'people.');},()=>!modal()&&!qaBusy);}
@@ -15950,7 +16443,7 @@ profileDialog.addEventListener('close', () => {
     async function readNotes(){const owner=account();const r=await identityRequest('notifications/list',{offset:0});ensureOwner(owner);if(r.ownerId&&r.ownerId!==owner)throw Error('Account changed.');if(!Array.isArray(r.items))throw Error('Could not read notifications.');const unread=r.items.filter(x=>!x.readAt);const describe=x=>{const actor=x.actor?.username||x.actor?.displayName||x.actorUsername||'Someone';return actor+': '+String(x.kind||'activity').replace(/_/g,' ')+(x.circleName?' '+x.circleName:'')+(x.listName?' '+x.listName:'');};tell('Unread notifications: '+(Number.isInteger(r.unreadCount)?r.unreadCount:unread.length)+'. '+(unread.slice(0,5).map(describe).join('. ')||'No unread notifications on this page.')+(r.hasMore?' More notifications are available in the inbox.':''),{read:true});}
     function listAction(action,extra,description,item){const l=listRequired(),listId=current,link=getLink(),owner=activeIdentity?.id??null;prepare(description+' on '+l.name,async()=>{if(!await act(action,extra))throw Error('The app could not confirm the change. Check the list before retrying.');return 'Saved: '+description+'.';},()=>!modal()&&!busy&&current===listId&&getLink()===link&&(activeIdentity?.id??null)===owner&&!!getList()&&(!item||getList().items.some(x=>x.id===item.id&&x.done===item.done))&&(action!=='start'||!getList().shopping)&&(action!=='lastCall'||(getList().shopping?.id===l.shopping?.id&&!getList().shopping?.lastCall)));}
     async function confirm(){if(!pending){tell('Nothing is waiting for confirmation.');return;}const p=pending;clearPending();if(Date.now()>p.until||p.owner!==(activeIdentity?.id??null)||!p.valid()||!panel.open||document.hidden)throw Error('The request expired or the context changed. Start again.');tell(await p.action());}
-    async function run(raw){if(working||!panel.open||document.hidden)return;stopListen();stopSpeech();let original=String(raw||'').trim().replace(/[.!?]+$/,'');let v=norm(original);const aliases={'abrir listas':'open lists','abrir ofertas':'open quick offers','abrir solicitudes':'open quick request','leer mi lista':'read my list','leer notificaciones':'read notifications','quién está comprando':'who is shopping','volver':'go back','inicio':'go home','ayuda':'help','repite':'repeat','deja de escuchar':'stop listening','qué sigue':'what is next','lo tengo':'got it','deshacer':'undo that',"what's left to get":'read my list','what is left to get':'read my list','how much have i spent':'read budget','anyone add anything':'anyone add anything'};if(aliases[v])original=aliases[v];else original=original.replace(/^agrega[r]? /i,'add ').replace(/^quita[r]? /i,'remove ').replace(/ a mi lista de /i,' to my ');v=norm(original);id('wnUCommand').value='';working=true;controls();try{
+    async function run(raw){if(working||!panel.open||document.hidden)return;stopListen();stopSpeech();let original=String(raw||'').trim().replace(/[.!?]+$/,'');let v=norm(original);const aliases={'abrir listas':'open lists','abrir ofertas':'open quick offers','abrir solicitudes':'open quick request','leer mi lista':'read my list','leer notificaciones':'read notifications','quién está comprando':'who is shopping','volver':'go back','inicio':'go home','ayuda':'help','repite':'repeat','deja de escuchar':'stop listening','qué sigue':'what is next','lo tengo':'got it','deshacer':'undo that',"what's left to get":'read my list','what is left to get':'read my list','how much have i spent':'read budget','leer presupuesto':'read budget','cuánto hemos gastado':'read budget','anyone add anything':'anyone add anything'};if(aliases[v])original=aliases[v];else original=original.replace(/^agrega[r]? /i,'add ').replace(/^quita[r]? /i,'remove ').replace(/ a mi lista de /i,' to my ');v=norm(original);id('wnUCommand').value='';working=true;controls();try{
       if(['turn off accessibility','disable accessibility','turn off hands free','turn off hands-free','hide accessibility button','turn off hands free mode'].includes(v)){setHands(false,v.includes('accessibility'));return;}if(['turn on accessibility','enable accessibility','turn on hands free','turn on hands-free','turn on hands free mode'].includes(v)){prefs.shortcut=true;prefs.spoken=true;savePrefs();syncHands();tell('Hands-free mode is on.');return;}if(['confirm','confirm action','yes','sí','si','confirmar'].includes(v)){await confirm();return;}
       if(['cancel','cancel action','no','cancelar'].includes(v)){choice=null;recipeDraft=null;clearPending();tell('Canceled. Nothing changed.');return;}
       if(['repeat','repeat last response'].includes(v)){if(last)speak(last);return;}
@@ -15987,7 +16480,23 @@ profileDialog.addEventListener('close', () => {
       if(['open groups','open my groups','open groups'].includes(v)){noOtherView();const b=id('navQuickAsk');if(!visible(b))throw Error('Quick Ask is not available. Sign in first.');closePanel();b.click();if(qaDialog.open)wnInlineOpen('invites');return;}
       let m=original.match(/^open list\s+(.+)$/i);if(m){noOtherView();const name=norm(m[1]);if(current)throw Error('Return to My Lists first.');const row=unique([...id('lists').querySelectorAll('[data-open]')],x=>visible(x)&&norm(x.querySelector('strong')?.textContent)===name);navigate(row);return;}
       if(['read my list','read list'].includes(v)){const l=listRequired();const needed=l.items.filter(x=>!x.done);tell(l.name+'. '+needed.length+tr(' needed. ',' por comprar. ')+needed.slice(0,30).map(x=>[x.name,x.qty].filter(Boolean).join(', ')).join('. ')+(needed.length>30?tr('. Open the list for more items.','. Abre la lista para ver más artículos.'):''),{read:true});return;}
-      if(['read budget','how much have we spent'].includes(v)){const l=listRequired(),budget=budgetForList();if(!budget.enabled){tell('Smart Budget is off for this list.');return;}let total=0,cart=0,missing=0;for(const item of wnBudgetItems(l)){const p=resolvedItemPrice(item).cents;if(!Number.isInteger(p)||p<0){missing++;continue;}total+=p;if(item.done)cart+=p;}tell('Estimated total '+budgetMoney(total)+'. In cart '+budgetMoney(cart)+'. '+(budget.limit==null?'No budget limit set.':'Projected balance '+budgetMoney(budget.limit-total)+'.')+' '+missing+' items without prices.',{read:true});return;}
+      if(['read budget','how much have we spent'].includes(v)){
+        const list=listRequired(),budget=budgetForList();
+        if(!budget.enabled){tell(tr('Smart Budget is off for this list.','El presupuesto inteligente está desactivado para esta lista.'));return;}
+        const {total,cart,missing,pricedCart,pricedNeeded}=wnBudgetSummary(list);
+        const parts=[];
+        if(missing){
+          parts.push(tr(missing===1?'One item needs a price.':missing+' items need prices.',
+                        missing===1?'Falta un precio.':'Faltan '+missing+' precios.'));
+          if(pricedCart||pricedNeeded)parts.push(tr('Subtotal for priced items ','Subtotal de artículos con precio ')+budgetMoney(total)+'.');
+          parts.push(tr('Add the missing prices for a complete estimate.','Agrega los precios que faltan para completar la estimación.'));
+        }else{
+          parts.push(tr('Estimated total ','Total estimado ')+budgetMoney(total)+'.',tr('In cart ','En el carrito ')+budgetMoney(cart)+'.');
+          parts.push(budget.limit==null?tr('No budget limit set.','No hay presupuesto establecido.'):
+            tr('Projected balance ','Saldo estimado ')+budgetMoney(budget.limit-total)+'.');
+        }
+        tell(parts.join(' '),{read:true});return;
+      }
       if(['who is shopping','shopping status'].includes(v)){const rows=state.links.map(x=>lists[x.id]).filter(x=>wnLive(x?.shopping));tell(rows.length?rows.map(x=>x.shopping.by+tr(' is shopping for ',' está de compras para ')+x.name).join('. '):tr('No active shopping trips in your loaded lists.','Nadie está de compras en las listas cargadas.'),{read:true});return;}
       if(['read received requests','read my requests','read my messages','read sent requests','read notifications'].includes(v)){const f=()=>v==='read notifications'?readNotes():readRequests(v==='read sent requests'?'sent':'received');if(prefs.privateRead){prepare('Read private content aloud?',async()=>{await f();return last;},()=>true);}else await f();return;}
       m=original.match(/^reply to\s+(@?\S+)\s+with\s+(.+)$/i);if(m){await reply(m[1],m[2]);return;}
@@ -16007,7 +16516,7 @@ profileDialog.addEventListener('close', () => {
     for(const [label,command] of shortcuts){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>void run(command));id('wnUShortcuts').append(b);}
     for(const [k,label] of [['spoken','Spoken confirmations'],['patient','Longer voice session (5 minutes)'],['privateRead','Ask before reading private messages aloud'],['large','Larger voice controls'],['contrast','High contrast in Universal'],['motion','Reduce animations'],['shortcut','Hands-free mode']]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.wnPref=k;c.checked=prefs[k];c.addEventListener('change',()=>{if(k==='shortcut'){setHands(c.checked);return;}prefs[k]=c.checked;savePrefs();if(k==='spoken'&&!c.checked)stopSpeech();});l.append(c,document.createTextNode(label));id('wnUOptions').append(l);}
     id('wnUSpeed').value=String(prefs.speed);id('wnUSpeed').onchange=e=>{prefs.speed=Number(e.target.value);savePrefs();};
-    function label(){id('wnUCommand').placeholder=tr('e.g. Add milk','Ej.: Abrir listas');const labels={wnUTitle:tr('Accessibility','Accesibilidad'),wnUIntro:tr('Use your voice, type a request or choose a quick action. Voice may be processed by your browser provider.','Comandos básicos en español; funciones avanzadas en inglés. El proveedor del navegador puede procesar tu voz.'),wnULabel:tr('Type or dictate a command','Escribe o dicta un comando'),wnURun:tr('Run','Ir'),wnUListen:tr('Start voice assistant','Iniciar asistente de voz'),wnUQuestion:tr('WutNeed? Voice Assistant','Asistente de voz de WutNeed?'),wnUOnce:tr('Listen once','Escuchar una vez'),wnUExample:es()?'Prueba “Abrir listas”.':SR?'Try “Read my list” or “Who is shopping?”':'Use your device’s voice control or keyboard dictation.',wnUStop:'Stop listening',wnUHelp:'What can I say?',wnURepeat:'Repeat last response',wnUConfirm:'Confirm action',wnUCancel:'Cancel action',wnUSettings:'Your preferences',wnUSpeedLabel:'Speaking speed',wnUPrivacy:'The optional voice assistant listens one turn at a time for up to two minutes (five with the longer session setting) after you start it. It can continue after Open lists or Go home. It stops when you close the panel, open another view, leave the app, stay silent or an error occurs. Browser speech recognition may send audio to its provider. WutNeed does not store audio through this feature. Spoken content may be heard by others.',wnUClose:tr('Close','Cerrar')};for(const [k,v] of Object.entries(labels))id(k).textContent=naT(v);
+    function label(){id('wnUCommand').placeholder=tr('e.g. Add milk','Ej.: Abrir listas');const labels={wnUTitle:tr('Accessibility','Accesibilidad'),wnUIntro:tr('Your browser may process speech when you start listening.','Comandos básicos en español y avanzados en inglés. Tu navegador puede procesar el audio al iniciar la escucha.'),wnULabel:tr('Type or dictate a command','Escribe o dicta un comando'),wnURun:tr('Run','Ir'),wnUListen:tr('Start voice assistant','Iniciar asistente de voz'),wnUQuestion:tr('WutNeed? Voice Assistant','Asistente de voz de WutNeed?'),wnUOnce:tr('Listen once','Escuchar una vez'),wnUExample:es()?'Prueba “Abrir listas”.':SR?'Try “Read my list” or “Who is shopping?”':'Use your device’s voice control or keyboard dictation.',wnUStop:'Stop listening',wnUHelp:'What can I say?',wnURepeat:'Repeat last response',wnUConfirm:'Confirm action',wnUCancel:'Cancel action',wnUSettings:tr('Voice preferences','Preferencias de voz'),wnUSpeedLabel:'Speaking speed',wnUPrivacy:'The optional voice assistant listens one turn at a time for up to two minutes (five with the longer session setting) after you start it. It can continue after Open lists or Go home. It stops when you close the panel, open another view, leave the app, stay silent or an error occurs. Browser speech recognition may send audio to its provider. WutNeed does not store audio through this feature. Spoken content may be heard by others.',wnUClose:tr('Close','Cerrar')};for(const [k,v] of Object.entries(labels))id(k).textContent=naT(v);
       for(const el of panel.querySelectorAll('#wnUActions summary,#wnUShortcuts button,#wnUOptions label,#wnUPreferences label,#wnUDisableAll,#wnULocale option')){
         for(const n of el.childNodes)if(n.nodeType===3&&n.data.trim()){
           if(!n.wnEn)n.wnEn=n.data;
@@ -16017,10 +16526,26 @@ profileDialog.addEventListener('close', () => {
       const device=id('wnUVoiceChoice')?.options[0];
       if(device)device.text=naT('Device default');
       controls();}
-    function open(b){if(panel.open)return;origin=b;clearPending();labelSizes();label();panel.showModal();id('wnUActions').open=false;id('wnUPreferences').open=false;id('wnUTitle').focus();panel.scrollTop=0;last='';id('wnUStatus').textContent=tr('Ready when you are.','Todo listo.');id('wnURepeat').hidden=true;voiceState('');}
-    function entry(parent,profile=false){if(!parent)return;const cls=profile?'wn-u-profile-entry':'wn-u-optional-entry';let b=parent.querySelector(':scope > .'+cls);if(!b){b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-haspopup','dialog');b.innerHTML=profile?`<span class="wn-u-row-icon">${emblem}</span><span class="wn-u-entry-copy"><strong data-na-static="Accessibility">Accessibility</strong></span><span aria-hidden="true" class="wn-u-chevron">›</span>`:emblem;b.setAttribute('aria-label',profile?naT('Accessibility'):naT('Voice Assistant'));b.addEventListener('click',()=>{if(profile){id('identityProfileDialog').close();open(id('openIdentityProfile'));}else open(b);});if(profile){parent.insertBefore(b,id('naNotificationSettingsRow'));}else parent.append(b);}if(!profile){b.hidden=!prefs.shortcut;if(b.getAttribute('aria-label')!==naT('Voice Assistant'))b.setAttribute('aria-label',naT('Voice Assistant'));}}
+    function open(b){if(panel.open)return;origin=b;clearPending();labelSizes();label();panel.showModal();id('wnUActions').open=false;id('wnUPreferences').open=false;
+      const speech=id('wnSpeechTools');
+      if(speech)speech.open=!!b?.classList.contains('wn-u-optional-entry');
+      id('wnUTitle').focus();panel.scrollTop=0;last='';id('wnUStatus').textContent='';id('wnURepeat').hidden=true;voiceState('');}
+    function entry(parent,profile=false){if(!parent)return;const cls=profile?'wn-u-profile-entry':'wn-u-optional-entry';let b=parent.querySelector(':scope > .'+cls);if(!b){b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-haspopup','dialog');b.innerHTML=profile?`<span class="wn-u-row-icon">${emblem}</span><span class="wn-u-entry-copy"><strong data-na-static="Accessibility">Accessibility</strong></span><span aria-hidden="true" class="wn-u-chevron">›</span>`:emblem;b.setAttribute('aria-label',profile?naT('Accessibility'):naT('Voice Assistant'));b.addEventListener('click',()=>{if(profile){open(id('wnProfileAccess')||b);}else open(b);});if(profile){parent.insertBefore(b,id('naNotificationSettingsRow'));}else parent.append(b);}if(!profile){b.hidden=!prefs.shortcut;if(b.getAttribute('aria-label')!==naT('Voice Assistant'))b.setAttribute('aria-label',naT('Voice Assistant'));}}
     Object.assign(naSpanish,{'Accessibility':'Accesibilidad','Voice Assistant':'Asistente de voz','My Profile':'Mi perfil','Quick Offers':'Ofertas rápidas'});
-    function enhance(){entry(settings,true);entry(id('openIdentityProfile')?.parentElement);for(const k of Object.keys(closeIds)){if(k!=='identityProfileDialog')entry(id(k));}const b=settings.querySelector('.wn-u-profile-entry');const label=naT('Accessibility');if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label);const copy=b.querySelector('strong');if(copy.textContent!==label)copy.textContent=label;const labels={'openIdentityProfile':'My Profile','navPeople':'My People','navQuickAsk':'Quick Offers','wnAppearanceOpen':'Appearance','naNotificationSettings':'Notification Settings','openBackup':'Backup & Restore','openEmblemEditor':'Customize My Emblem','openBudgetPage':'Smart Budget'};for(const [k,v] of Object.entries(labels)){const el=id(k),name=naT(v);if(el&&el.getAttribute('aria-label')!==name)el.setAttribute('aria-label',name);}for(const el of document.querySelectorAll('.wn-u-optional-entry')){const n=naT('Voice Assistant');if(el.getAttribute('aria-label')!==n)el.setAttribute('aria-label',n);}for(const e of document.querySelectorAll('#lists [data-open]')){const name=e.querySelector('strong')?.textContent?.trim();if(name){const s=tr('Open list ','Abrir lista ')+name;if(e.getAttribute('aria-label')!==s)e.setAttribute('aria-label',s);}}}
+    function enhance(){entry(settings,true);entry(id('openIdentityProfile')?.parentElement);for(const k of Object.keys(closeIds)){if(k!=='identityProfileDialog')entry(id(k));}const b=settings.querySelector('.wn-u-profile-entry');const label=naT('Accessibility');if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label);const copy=b.querySelector('strong');if(copy.textContent!==label)copy.textContent=label;const labels={'openIdentityProfile':'My Profile','navPeople':'My People','navQuickAsk':'Quick Offers','wnAppearanceOpen':'Appearance','naNotificationSettings':'Notification Settings','openBackup':'Backup & Restore','openEmblemEditor':'Customize My Emblem','openBudgetPage':'Smart Budget'};for(const [k,v] of Object.entries(labels)){const el=id(k),name=naT(v);if(el&&el.getAttribute('aria-label')!==name)el.setAttribute('aria-label',name);}for(const el of document.querySelectorAll('.wn-u-optional-entry')){const n=naT('Voice Assistant');if(el.getAttribute('aria-label')!==n)el.setAttribute('aria-label',n);}for(const row of document.querySelectorAll('#lists [data-open]')){
+        const name=row.querySelector('strong')?.textContent?.trim();
+        if(!name)continue;
+        const action=row.querySelector('[data-close]'),star=row.querySelector('.wn-fav');
+        const rename=(node,verb)=>{const label=verb+name;if(node&&node.getAttribute('aria-label')!==label)node.setAttribute('aria-label',label)};
+        rename(row.querySelector('.wn-list-open'),tr('Open list ','Abrir lista '));
+        rename(row.querySelector('summary'),tr('More actions for ','Más acciones para '));
+        if(action)rename(action,action.textContent+' · ');
+        if(star){
+          rename(star,star.getAttribute('aria-pressed')==='true'?tr('Remove favorite: ','Quitar de favoritos: '):tr('Mark as favorite: ','Marcar como favorita: '));
+          star.title=star.getAttribute('aria-label');
+        }
+      }
+    }
     id('wnUForm').onsubmit=e=>{e.preventDefault();void run(id('wnUCommand').value);};id('wnUListen').onclick=startConversation;id('wnUOnce').onclick=listen;id('wnUStop').onclick=()=>{haltVoice();if(!working)clearPending();voiceState('Voice assistant stopped.');};id('wnUHelp').onclick=()=>void run('help');id('wnURepeat').onclick=()=>void run('repeat');id('wnUConfirm').onclick=()=>void run('confirm');id('wnUCancel').onclick=()=>void run('cancel');id('wnUClose').onclick=()=>{if(!working)closePanel();};panel.addEventListener('cancel',e=>{e.preventDefault();if(!working)closePanel();});panel.addEventListener('close',()=>{haltVoice();clearPending();});document.addEventListener('visibilitychange',()=>{if(document.hidden){haltVoice();clearPending();}});window.addEventListener('pagehide',()=>{haltVoice();clearPending();});
     settings.prepend(naPeopleRow);
     // V4: separate request view, existing authenticated messaging transport.
@@ -16028,7 +16553,8 @@ profileDialog.addEventListener('close', () => {
     const qr=document.createElement('dialog');qr.id='wnQuickRequest';qr.setAttribute('aria-labelledby','wnQRTitle');
     // Human by design: a message-first composer; history is a separate view.
     Object.assign(naSpanish,{'Big or small, it’s okay to ask.':'Sea grande o pequeño, está bien pedir ayuda.','I could use a little help with...':'Me vendría bien un poco de ayuda con...','Who would you like to ask?':'¿A quién te gustaría pedir ayuda?','Send Request':'Enviar solicitud','Shared with your selected recipients.':'Compartido con los destinatarios que elijas.','You’ve reached out.':'Has pedido ayuda.','Sometimes, all it takes is asking.':'A veces, solo hace falta pedir ayuda.','I’ve got you.':'Cuenta conmigo.','Not this time.':'Esta vez no.','Quick Offers':'Ofertas rápidas','Quick Ask':'Pide algo','My Groups':'Mis grupos','Manage group':'Administrar grupo','Need a little help?':'¿Necesitas un poco de ayuda?','Sometimes we all do.':'A veces todos la necesitamos.','What do you need?':'¿Qué necesitas?','Send Quick Ask':'Enviar solicitud rápida','No connections yet.':'Aún no tienes contactos.','No groups yet.':'Aún no tienes grupos.','Loading your people and groups…':'Cargando tus contactos y grupos…','Connect with a person first.':'Conéctate con alguien primero.'});
-    qr.innerHTML=`<div class="wn-u-top"><button id="wnQRBack" type="button" aria-label="Back" hidden>←</button><h2 id="wnQRTitle" tabindex="-1">Quick Ask</h2><button id="wnQRClose" type="button" aria-label="Close">×</button></div><section id="wnQRCompose"><div class="wn-qr-hero"><span class="wn-qr-hero-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 11a8 8 0 0 1-8 8H9l-5 2 1-5a8 8 0 1 1 15-5z"/><path d="M9 8a3 3 0 1 1 4 3v2m0 3h.01"/></svg></span><h3 data-na-static="What do you need?">What do you need?</h3><p data-na-static="Big or small, it’s okay to ask.">Big or small, it’s okay to ask.</p></div><form id="wnQRForm"><textarea id="wnQRText" required maxlength="${500-REQ.length}" rows="4" placeholder="What do you need?" data-na-placeholder="What do you need?" data-na-aria-label="What do you need?" aria-label="What do you need?"></textarea><h3 data-na-static="Who would you like to ask?">Who would you like to ask?</h3><section class="wn-qr-recipient-card"><h4 data-na-static="My People">My People</h4><div id="wnQRPeople" class="wn-qr-choices" role="group" data-na-aria-label="My People" aria-label="My People"></div></section><section class="wn-qr-recipient-card"><h4 data-na-static="My Groups">My Groups</h4><div id="wnQRGroups" class="wn-qr-groups" role="group" data-na-aria-label="My Groups" aria-label="My Groups"></div></section><button type="submit" class="primary" id="wnQRSend" disabled data-na-static="Send Request">Send Request</button></form></section><section id="wnQRSuccess" hidden><div class="wn-qr-hero"><span aria-hidden="true" class="wn-qr-success-mark">✓</span><h3 tabindex="-1" id="wnQRSuccessTitle" data-na-static="You’ve reached out.">You’ve reached out.</h3><p data-na-static="Sometimes, all it takes is asking.">Sometimes, all it takes is asking.</p><p id="wnQRCount"></p></div><button id="wnQRDone" type="button" data-na-static="Done">Done</button></section><p id="wnQRStatus" role="status" aria-live="polite"></p><section id="wnQRHistoryView" hidden><div class="wn-u-grid"><button id="wnQRReceived" type="button" data-na-static="Received">Received</button><button id="wnQRSent" type="button" data-na-static="Sent">Sent</button></div><div id="wnQRHistory"></div></section>`;
+    naSpanish['View my asks']='Ver mis solicitudes';
+    qr.innerHTML=`<div class="wn-u-top"><button id="wnQRBack" type="button" aria-label="Back" hidden>←</button><h2 id="wnQRTitle" tabindex="-1">Quick Ask</h2><button id="wnQRClose" type="button" aria-label="Close">×</button></div><section id="wnQRCompose"><div class="wn-qr-hero"><span class="wn-qr-hero-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 11a8 8 0 0 1-8 8H9l-5 2 1-5a8 8 0 1 1 15-5z"/><path d="M9 8a3 3 0 1 1 4 3v2m0 3h.01"/></svg></span><h3 data-na-static="What do you need?">What do you need?</h3><p data-na-static="Big or small, it’s okay to ask.">Big or small, it’s okay to ask.</p></div><form id="wnQRForm"><textarea id="wnQRText" required maxlength="${500-REQ.length}" rows="4" placeholder="What do you need?" data-na-placeholder="What do you need?" data-na-aria-label="What do you need?" aria-label="What do you need?"></textarea><h3 data-na-static="Who would you like to ask?">Who would you like to ask?</h3><section class="wn-qr-recipient-card"><h4 data-na-static="My People">My People</h4><div id="wnQRPeople" class="wn-qr-choices" role="group" data-na-aria-label="My People" aria-label="My People"></div></section><section class="wn-qr-recipient-card"><h4 data-na-static="My Groups">My Groups</h4><div id="wnQRGroups" class="wn-qr-groups" role="group" data-na-aria-label="My Groups" aria-label="My Groups"></div></section><button type="submit" class="primary" id="wnQRSend" disabled data-na-static="Send Request">Send Request</button></form></section><section id="wnQRSuccess" hidden><div class="wn-qr-hero"><span aria-hidden="true" class="wn-qr-success-mark">✓</span><h3 tabindex="-1" id="wnQRSuccessTitle" data-na-static="You’ve reached out.">You’ve reached out.</h3><p data-na-static="Sometimes, all it takes is asking.">Sometimes, all it takes is asking.</p><p id="wnQRCount"></p></div><button id="wnQRDone" type="button" data-na-static="View my asks">View my asks</button></section><p id="wnQRStatus" role="status" aria-live="polite"></p><section id="wnQRHistoryView" hidden><div class="wn-u-grid"><button id="wnQRReceived" type="button" data-na-static="Received">Received</button><button id="wnQRSent" type="button" data-na-static="Sent">Sent</button></div><div id="wnQRHistory"></div></section>`;
     document.body.append(qr);let qrEpoch=0,qrWorking=false,qrOwner=null,qrTargets=new Map(),qrDirection='received',qrView='compose',qrSelected=new Set(),qrSelectedGroups=new Set();
     const askLinks=id('offerShortcuts').cloneNode(true);
     askLinks.id='askLinks';
@@ -16237,12 +16763,19 @@ profileDialog.addEventListener('close', () => {
     for(const [k,d] of [['wnQRReceived','received'],['wnQRSent','sent']])id(k).onclick=()=>void qrRun(async g=>{qrStatus('');await qrHistory(d,g);});
     const navRequest=document.createElement('button');navRequest.type='button';navRequest.id='navQuickRequest';navRequest.className='nav-button';navRequest.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2 1.2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M10 9a2.5 2.5 0 1 1 4 2c-1.5 1-2 1.5-2 3m0 2h.01"/></svg><span>Quick Ask</span>';id('navQuickAsk').after(navRequest);navRequest.onclick=()=>{const direction=navRequest.dataset.wnDirection||null;delete navRequest.dataset.wnDirection;qrOpen(direction);};
     const onboard=document.createElement('dialog');onboard.id='wnUWelcome';onboard.className='wn-approved-welcome';onboard.setAttribute('aria-labelledby','wnUWTitle');onboard.innerHTML=`<div class="wn-welcome-brand" aria-hidden="true">WutNeed<span>?</span></div><img class="wn-welcome-art" loading="lazy" src="/assets/entry/fist.webp" alt="" aria-hidden="true"><h2 id="wnUWTitle">A little help makes a big difference.</h2><p id="wnUWCopy">Share a list. Shop together. Make every day easier.</p><button class="primary" type="button" id="wnUWStandard">Get started</button><button type="button" class="wn-welcome-link" id="wnUWLogin">I already have an account</button><details class="wn-welcome-accessibility"><summary id="wnUWAccessSummary">Accessibility options</summary><div><button type="button" id="wnUWHands">Hands-free experience</button><button type="button" id="wnUWPrefs">Accessibility settings</button></div></details><p class="wn-welcome-footer" id="wnUWFooter">Thoughtfulness made simple.</p><button type="button" id="wnUWCreate" hidden>Create an account</button>`;document.body.append(onboard);
-    onboard.addEventListener('wn-entry-access', event => {
-      open(event.detail);
-      id('wnUPreferences').open=true;
-    });
-    let welcomeSeen=false;try{welcomeSeen=localStorage.getItem('wn-universal-welcome-v5')==='1';}catch{}function chooseWelcome(mode){welcomeSeen=true;try{localStorage.setItem('wn-universal-welcome-v5','1');}catch{}onboard.close();if(mode==='hands'){prefs.shortcut=true;prefs.spoken=true;savePrefs();open(id('openIdentityProfile'));}else if(mode==='prefs'){open(id('openIdentityProfile'));id('wnUPreferences').open=true;}}id('wnUWStandard').onclick=()=>{chooseWelcome('standard');if(!activeIdentity){profileButton.click();wnAccountMode('create');}};for(const [key,mode] of [['wnUWCreate','create'],['wnUWLogin','login']])id(key).onclick=()=>{chooseWelcome('standard');profileButton.click();wnAccountMode(mode);};id('wnUWHands').onclick=()=>chooseWelcome('hands');id('wnUWPrefs').onclick=()=>chooseWelcome('prefs');onboard.addEventListener('cancel',e=>{e.preventDefault();chooseWelcome('standard');});
-    function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=es()?'Invitar':'Invite';if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Pide algo':'Quick Ask');const rLabel=es()?'Pide algo':'Quick Ask';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!wnManagedPending&&!pendingDeviceLink&&!welcomeSeen&&wnIdentityChecked&&!activeIdentity&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','Share a list. Ask for help.\nReturn the favor.','Comparte una lista. Pide ayuda.\nDevuelve el favor.'],['wnUWCopy','Share a list. Shop together. Make every day easier.','Comparte una lista. Compren juntos. Haz cada día más fácil.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','Sign in','Iniciar sesión'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility settings','Configuración de accesibilidad'],['wnUWAccessSummary','Accessibility options','Opciones de accesibilidad'],['wnUWFooter','Thoughtfulness made simple.','Un gesto sencillo puede hacer mucho.']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
+    onboard.addEventListener('wn-entry-access', event => open(event.detail));
+    let welcomeSeen=false;try{welcomeSeen=localStorage.getItem('wn-universal-welcome-v5')==='1';}catch{}function chooseWelcome(mode){welcomeSeen=true;try{localStorage.setItem('wn-universal-welcome-v5','1');}catch{}onboard.close();if(mode==='hands'){prefs.shortcut=true;prefs.spoken=true;savePrefs();open(id('openIdentityProfile'));}else if(mode==='prefs'){open(id('openIdentityProfile'));id('wnUPreferences').open=true;}}function startSignup(choice){
+      if(activeIdentity)return;
+      wnFirstRoute=choice;
+      chooseWelcome('standard');profileButton.click();wnAccountMode('create');
+    }
+    id('wnUWStandard').onclick=()=>{
+      if(wnManagedPending||pendingDeviceLink||!onboard.firstLook)return startSignup(null);
+      onboard.firstLook(startSignup);
+    };
+    onboard.artFor=key=>wnStage2Art[key];
+    for(const [key,mode] of [['wnUWCreate','create'],['wnUWLogin','login']])id(key).onclick=()=>{chooseWelcome('standard');profileButton.click();wnAccountMode(mode);};id('wnUWHands').onclick=()=>chooseWelcome('hands');id('wnUWPrefs').onclick=()=>chooseWelcome('prefs');onboard.addEventListener('cancel',e=>{e.preventDefault();chooseWelcome('standard');});
+    function enhance4(){const access=settings.querySelector('.wn-u-profile-entry'),notify=id('naNotificationSettingsRow'),invite=id('wnInviteAppRow');const order=[access,wnAppearanceRow,backupRow,languageRow,invite,notify,polishPrivacy].filter(Boolean);let previous=null;for(const row of order){if(row.parentElement!==settings||(previous?previous.nextElementSibling!==row:settings.firstElementChild!==row)){settings.insertBefore(row,previous?previous.nextElementSibling:settings.firstElementChild);}previous=row;}if(invite){const label=invite.querySelector('.wn-invite-copy strong');const caption=tr('Share the app','Compartir la app');if(label&&label.textContent!==caption)label.textContent=caption;const button=invite.querySelector('button');if(button&&button.getAttribute('aria-label')!==caption)button.setAttribute('aria-label',caption);}const badge=id('identityLargeEmblem');if(badge){const name=tr('Edit emblem','Editar emblema');if(badge.getAttribute('aria-label')!==name)badge.setAttribute('aria-label',name);}syncHands();navRequest.disabled=!activeIdentity||id('navQuickAsk').disabled;if(qr.open&&activeIdentity?.id!==qrOwner)qr.close();const offer=id('navQuickAsk').querySelector('[data-na-static]');const title=es()?'Ofertas rápidas':'Quick Offers';if(offer&&offer.textContent!==title)offer.textContent=title;id('navQuickAsk').setAttribute('aria-label',title);navRequest.setAttribute('aria-label',es()?'Pide algo':'Quick Ask');const rLabel=es()?'Pide algo':'Quick Ask';if(navRequest.lastElementChild.textContent!==rLabel)navRequest.lastElementChild.textContent=rLabel;if(!wnManagedPending&&!pendingDeviceLink&&!welcomeSeen&&wnIdentityChecked&&!activeIdentity&&!document.hidden&&!document.querySelector('dialog[open]')&&!location.search&&!location.hash&&!current){id('wnUWCreate').hidden=true;id('wnUWLogin').hidden=!!activeIdentity;for(const [key,en,sp] of [['wnUWTitle','Heading to the store?\nSee what everyone needs.','¿Vas a la tienda?\nPregunta qué hace falta.'],['wnUWCopy','Share a list. Shop together. Make every day easier.','Comparte una lista. Compren juntos. Haz cada día más fácil.'],['wnUWStandard','Get started','Empezar'],['wnUWCreate','Create an account','Crear cuenta'],['wnUWLogin','Sign in','Iniciar sesión'],['wnUWHands','Hands-free experience','Experiencia manos libres'],['wnUWPrefs','Accessibility settings','Configuración de accesibilidad'],['wnUWAccessSummary','Accessibility options','Opciones de accesibilidad'],['wnUWFooter','Thoughtfulness made simple.','Un gesto sencillo puede hacer mucho.']])id(key).textContent=language==='es'?sp:en;onboard.showModal();id('wnUWStandard').focus();}}
     // Curated recipe suggestions (not an external AI or recipe database).
     const recipes={tacos:['tortillas','ground beef','cheese','lettuce','tomatoes','taco seasoning'],spaghetti:['spaghetti','tomato sauce','ground beef','garlic','parmesan'],pancakes:['flour','eggs','milk','baking powder','butter'],chili:['beans','ground beef','tomatoes','onion','chili powder'],salad:['lettuce','tomatoes','cucumber','salad dressing'],sandwiches:['bread','cheese','lettuce','sandwich filling'],omelet:['eggs','cheese','butter'],soup:['broth','carrots','celery','onion','potatoes']};
     let recipeDraft=null,lastAdded=null,nextItem=null,choice=null,pendingPlan=null,skipItems=new Set();function ownerNow(){return activeIdentity?.id??null;}
@@ -16312,15 +16845,16 @@ profileDialog.addEventListener('close', () => {
     toggle.append(titleEasy,stateEasy);mode.append(toggle,helpEasy,saveEasy);
     readTitle.before(mode);
     const shortcut=document.createElement('button');
+    const shortcutLabel=document.createElement('span');shortcut.append(shortcutLabel);
     shortcut.id='wnEasyShortcut';shortcut.type='button';shortcut.setAttribute('aria-haspopup','dialog');
     shortcut.addEventListener('click',()=>open(shortcut));
     id('openNotifications').before(shortcut);
     function syncEasy(){
       const on=isEasy();
       toggle.setAttribute('aria-checked',String(on));
-      titleEasy.textContent=shortcut.textContent=tr('Easy Mode','Modo fácil');
+      titleEasy.textContent=shortcutLabel.textContent=tr('Easy Mode','Modo fácil');
       stateEasy.textContent=on?tr('On','Sí'):tr('Off','No');
-      helpEasy.textContent=tr('Bigger buttons, simpler lists and a clear way Home. Applies to this device.','Botones grandes, listas sencillas y acceso directo a Inicio en este dispositivo.');
+      helpEasy.textContent=tr('Bigger buttons, simpler lists and a shortcut to Home.','Botones grandes, listas sencillas y un acceso a Inicio.');
       shortcut.setAttribute('aria-label',tr('Easy Mode settings','Ajustes del modo fácil'));
     }
     toggle.addEventListener('click',()=>{
@@ -16335,7 +16869,7 @@ profileDialog.addEventListener('close', () => {
     function labelSizes(){
       readTitle.textContent=tr('Text size','Tamaño del texto');
       handsCopy.firstElementChild.textContent=tr('Hands-Free Mode','Modo manos libres');
-      handsCopy.lastElementChild.textContent=tr('Show the blue shortcut for voice navigation.','Muestra el acceso azul para navegar por voz.');
+      handsCopy.lastElementChild.textContent=tr('Show the voice shortcut and speak confirmations.','Muestra el acceso de voz y lee las confirmaciones.');
       const names=es()?{small:'Pequeño',standard:'Normal',large:'Grande'}:wnSizes;
       for(const option of readSizes.children)option.textContent=names[option.dataset.choice];
       wnRenderTypography();
@@ -16343,9 +16877,14 @@ profileDialog.addEventListener('close', () => {
 
     const activation=document.createElement('div');activation.className='wn-v5-activation';const handsLabel=document.createElement('label');handsLabel.htmlFor='wnUHands';const handsCopy=document.createElement('span');handsCopy.append(line('strong',''),line('small',''));const hands=document.createElement('input');hands.type='checkbox';hands.id='wnUHands';hands.setAttribute('role','switch');handsLabel.append(handsCopy,hands);activation.append(handsLabel);panel.querySelector('.wn-u-hero').before(activation);const duplicate=id('wnUOptions').querySelector('[data-wn-pref=shortcut]');duplicate.closest('label').remove();hands.onchange=()=>{if(working){syncHands();return;}setHands(hands.checked);};
     const disableAll=makeButton('Turn off voice and shortcuts',()=>{if(!working)setHands(false,true);});disableAll.id='wnUDisableAll';panel.append(disableAll);
-    function syncHands(){hands.checked=prefs.shortcut;disableAll.hidden=!(prefs.shortcut||prefs.spoken||prefs.large||prefs.contrast||prefs.motion);for(const c of id('wnUOptions').querySelectorAll('[data-wn-pref]'))c.checked=!!prefs[c.dataset.wnPref];}
-    function setHands(on,all=false){if(!on){haltVoice();choice=null;recipeDraft=null;nextItem=null;clearPending();if(all){for(const k of ['spoken','large','contrast','motion','patient'])prefs[k]=false;}prefs.spoken=false;}else prefs.spoken=true;prefs.shortcut=on;savePrefs();syncHands();if(panel.open){tell(on?'Hands-free mode is on. Start the Voice Assistant when ready.':'Hands-free mode is off. You can turn it on again here.');if(!on)stopSpeech();}}
+    function syncHands(){hands.checked=prefs.shortcut;disableAll.hidden=!(prefs.shortcut||prefs.spoken);for(const c of id('wnUOptions').querySelectorAll('[data-wn-pref]'))c.checked=!!prefs[c.dataset.wnPref];}
+    function setHands(on,all=false){if(!on){haltVoice();choice=null;recipeDraft=null;nextItem=null;clearPending();if(all){for(const k of ['spoken','patient'])prefs[k]=false;}prefs.spoken=false;}else prefs.spoken=true;prefs.shortcut=on;savePrefs();syncHands();if(panel.open){tell(on?'Hands-free mode is on. Start the Voice Assistant when ready.':'Hands-free mode is off. You can turn it on again here.');if(!on)stopSpeech();}}
     const preferences=id('wnUPreferences');const voiceLabel=line('label','Assistant voice');voiceLabel.htmlFor='wnUVoiceChoice';const voices=document.createElement('select');voices.id='wnUVoiceChoice';function fillVoices(){voices.replaceChildren(new Option(naT('Device default'),''));for(const v of window.speechSynthesis?.getVoices()||[])voices.add(new Option(v.name+' ('+v.lang+')',v.voiceURI));voices.value=prefs.voice;}voices.onchange=()=>{prefs.voice=voices.value;savePrefs();};fillVoices();window.speechSynthesis?.addEventListener('voiceschanged',fillVoices);const localeLabel=line('label','Recognition language');localeLabel.htmlFor='wnULocale';const locale=document.createElement('select');locale.id='wnULocale';locale.add(new Option('English','en-US'));locale.add(new Option('Español (basic commands)','es-US'));locale.value=prefs.locale;locale.onchange=()=>{prefs.locale=locale.value;savePrefs();};preferences.append(voiceLabel,voices,localeLabel,locale);
+    panel.addEventListener('wn-hide-voice',()=>{
+      haltVoice();
+      if(!working)clearPending();
+    });
+    new MutationObserver(()=>{if(panel.open){labelSizes();label();}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
     const oldEnhance=enhance;enhance=function(){oldEnhance();enhance4();};let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;enhance();});}});observer.observe(document.body,{childList:true,subtree:true});savePrefs();label();enhance();controls();
   })();
 
@@ -16498,6 +17037,7 @@ profileDialog.addEventListener('close', () => {
       if(on&&homeActions.nextElementSibling!==by('lists'))by('lists').before(homeActions);
       if(!on&&listDivider.nextElementSibling!==homeActions)listDivider.after(homeActions);
       by('share').textContent=t('invite');
+      by('share').setAttribute('aria-label',lang('Invite to this list','Invitar a esta lista'));
       if(by('detail').dataset.wnTemplate!=='bills')by('itemName').placeholder=t('addItem');
       extra.setAttribute('aria-expanded','false');
       if(on)wnListToolsShow(null);
@@ -16603,6 +17143,8 @@ profileDialog.addEventListener('close', () => {
     }
     // Leave the reward unread on the account until the shopper is safely back on Home.
     let deferredFor=null,discoveryTimer=null;
+    // Keep the initial signup and first task clear. Unopened rewards stay on the account.
+    by('identityProfileDialog').addEventListener('wn-first-session',()=>{deferredFor=activeIdentity?.id||null;});
     function canReveal(){
       if(!discoveryOwner||discoveryOwner!==activeIdentity?.id||deferredFor===discoveryOwner||
          !discoveries.pending?.length||inCase||document.hidden||current||dash.hidden||!homeSelected||
@@ -16815,22 +17357,22 @@ profileDialog.addEventListener('close', () => {
       const pageDialogs=new Set([qaDialog,qrPage,peopleDialog,circlesDialog]);
       const active=()=>activeIdentity&&!root.hasAttribute('data-entry');
       const shown=node=>!!node?.getClientRects().length;
-      const tab=()=>qaDialog.open?2:qrPage.open?3:peopleDialog.open||circlesDialog.open?4:
+      const tab=()=>qaDialog.open?2:qrPage.open?3:(peopleDialog.open&&peopleDialog.dataset.blockOverlay!=='none')||circlesDialog.open?4:
         current||!homeSelected?1:0;
       const layerOrder=[];
       function layers(){
         // Track opening order, including pickers added to the DOM on demand.
         for(let i=layerOrder.length-1;i>=0;i--)
-          if(!layerOrder[i].open||!layerOrder[i].isConnected)layerOrder.splice(i,1);
+          if(!layerOrder[i].open||!layerOrder[i].isConnected||(layerOrder[i]===peopleDialog&&!peopleDialog.dataset.blockOverlay))layerOrder.splice(i,1);
         for(const d of document.querySelectorAll('dialog[open]'))
-          if(!pageDialogs.has(d)&&!layerOrder.includes(d))layerOrder.push(d);
+          if((!pageDialogs.has(d)||d.dataset.blockOverlay)&&!layerOrder.includes(d))layerOrder.push(d);
         return layerOrder;
       }
       const itemMenu=()=>by('detail').querySelector('.wn-more-item[aria-expanded=true]');
       const savedOpen=()=>by('savedToggle').getAttribute('aria-expanded')==='true';
       const listTool=()=>!by('membersPanel').hidden?by('wnCloseMembers'):
         !by('tripHistoryPanel').hidden?by('wnListHistory'):null;
-      const peopleSub=()=>peopleDialog.open&&peopleDialog.dataset.peopleView!=='connected';
+      const peopleSub=()=>peopleDialog.open&&!peopleDialog.dataset.blockOverlay&&peopleDialog.dataset.peopleView!=='connected';
       const groupBack=()=>[by('sharedBack'),by('backToCircles')].find(shown);
       function levels(i){
         let n=layers().length;
@@ -17014,7 +17556,7 @@ profileDialog.addEventListener('close', () => {
         const onBar=nav.contains(target);
         if(t.clientX<28||t.clientX>innerWidth-28||(!onBar&&target.closest(controls)))return;
         const button=target.closest('button,[role=button]');
-        if(button&&!onBar&&!button.matches('.wn-r-card[data-kind],.listcard[data-open],.category[data-category]'))return;
+        if(button&&!onBar&&!button.matches('.wn-r-card[data-kind],.listcard[data-open],.wn-list-open,.category[data-category]'))return;
         const i=tab();
         if(!canSwipe(i))return;
         for(let el=target;el&&el!==document.body;el=el.parentElement){
@@ -17670,8 +18212,10 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   wnHumanInvites.hidden=true;
   wnPeopleTools.hidden=true;
   const peopleAppInvite=document.getElementById('wnPeopleInviteAppRow');
-  wnSearchForm.querySelector('.row').append(peopleAppInvite);
   const peopleAppInviteButton=peopleAppInvite.querySelector('button');
+  const appShareActions=document.createElement('div');
+  appShareActions.id='wnAppShareActions';
+  wnSearchForm.after(appShareActions);
   const appQrButton=document.createElement('button');
   appQrButton.type='button';
   appQrButton.id='wnPeopleAppQr';
@@ -17685,38 +18229,39 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   appQrButton.replaceChildren(wnUtilityEmblem('qr'));
   polishSearchButton.replaceChildren(wnUtilityEmblem('search'));
   appQrButton.setAttribute('aria-haspopup','dialog');
-  appQrButton.setAttribute('aria-label',language==='es'?'Código QR de WutNeed?':'WutNeed? app QR code');
-  polishSearchButton.after(appQrButton);
+  appQrButton.append(wnLocalized('span','QR code','Código QR'));
+  appQrButton.dataset.naAriaLabel='WutNeed? app QR code';
+  appQrButton.setAttribute('aria-label',naT('WutNeed? app QR code'));
+  appShareActions.append(peopleAppInvite,appQrButton);
   const appQrDialog=document.createElement('dialog');
   appQrDialog.id='wnPeopleQrDialog';
   appQrDialog.setAttribute('aria-labelledby','wnPeopleQrTitle');
   const appQrTitle=wnLocalized('h2','Scan to open WutNeed?','Escanea para abrir WutNeed?');
   appQrTitle.id='wnPeopleQrTitle';
   const appQrImage=document.createElement('img');
-  appQrImage.alt='QR code for the WutNeed? app';
-  appQrImage.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASgAAAEoAQAAAADDfFG0AAABr0lEQVR4nO2ZwWrEMAxE55X9/1+eHiQnTpvSPZRIBRl2ccyDDMJSRjbWG+PjHWiooYYa6lHqJUnE3MKsybbaV31RvGRJQlhek3O1RFdXKuIlIjoYGWMhH6t91VdTzjDx2Bv/G/XaH2JjSQZdfFlX9WXxOqIT4cqKf6x2VV8Vr8w/jDGx0bRlZVf1RfHacy8Cdpb6Il1dqfBf3v9Z9stH1Lqqf55imawtWMuwhr2o0dWcsgTSqvIsf+/xX7cUQlHo0+UDPn1Yc/VPU1hOX6/sIC0je/qhL2P5rzASZP+YGyvta1/1VfU+Pogmd1c0RUbTP/5EIYzT02cMM26lurpRq390uvtsIn31GV3VF+VjJuXyW5mT5K9EV2+K8xAHkG1Jthj/dUsZOYv8MvpWHOpMPt5RRkTuOUsZSLHbKnW1o1bpOh84C/5xathVfVW9j7k300Ue7Ez9uo7L/ZCyLWJFLe892qqv67ejTkWLvc4opt/+jSIbI2HL9ipv1br6UJf7ofMI2jhaScZP3FHhUCP/Vhrax/FOc/WPUwDp8bcP5vjV7+Pivx5541BDDTXU31Cfvli0YdV7QiMAAAAASUVORK5CYII=';
+  appQrImage.alt=''; // The adjacent link provides the same destination.
+  appQrImage.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASgAAAEoAQAAAADDfFG0AAABgUlEQVR42u2awW7DMAxD+Yb9/y9zB8mOnTrBjhvA9pK4PD3INCUX6xefL0UVVVRR/TXVtyRRz0YWkjGSx2p43XnJRc3gei5uk2V47bwGHSPjWXGDWXg9qLCYzOJfz/U1cNEFRXi98lrrydhFzOF15sUKq77bangtjrW+SZaQbz+E17G+3NnLyBu38NrqqzJqvdyc3uH1qbIsA2YEVruXy/PDa1eZci5bCFfQF6KbovDaVNU34lFrwkau1fD6VFGcYJg/rOk1vO55gplQqROyWqPkifN+xGVb5e/YBQ8ynzj7vUR7VU8m+oAk9XXMq3a1290IWchcwMJrz6se7TXLKIerKwqvD5V7KNEZoqyLnI9nFULMDeg2Mpz89Taf6Dh/7U51BAuvze/neKKuhbCMhOXM74/n47wJqpzKYv+prwOv637IHnmMZYeG142XJjYuA8PjOjK8zqqZ6t1nZvLqWWWPc7KI9TAs/fZDP9SsuFJG/Tcg+f4tf2WnRRVVVP9I9QPUr7Fc+kNEtAAAAABJRU5ErkJggg==';
   const appQrLink=wnLocalized('a','Open WutNeed?','Abrir WutNeed?');
   appQrLink.href=wnPublicInviteURL;
   const appQrClose=wnLocalized('button','Close','Cerrar');
   appQrClose.type='button';
   appQrClose.onclick=()=>appQrDialog.close();
-  appQrDialog.append(appQrTitle,appQrImage,appQrLink,appQrClose);
+  appQrDialog.append(appQrTitle,appQrImage,
+    wnLocalized('p','This opens the app. Your lists stay private.', 'Se abre la app sin compartir tus listas.'),
+    appQrLink,appQrClose);
   document.body.append(appQrDialog);
   appQrButton.onclick=()=>{if(!appQrDialog.open)appQrDialog.showModal();};
   peopleDialog.addEventListener('close',()=>appQrDialog.close());
 
-  peopleAppInviteButton.dataset.wnIconTitle=peopleAppInviteButton.dataset.naAriaLabel='Invite to WutNeed?';
-  peopleAppInviteButton.setAttribute('aria-label',naT('Invite to WutNeed?'));
-  peopleAppInviteButton.title=naT('Invite to WutNeed?');
-  wnSearchForm.after(
+  peopleAppInviteButton.dataset.wnIconTitle='Share the app';
+  peopleAppInviteButton.title=naT('Share the app');
+  appShareActions.after(
     peopleAppInvite.querySelector('.wn-invite-status'),
     peopleAppInvite.querySelector('input')
   );
-
-  peopleAppInvite.querySelector('.wn-invite-copy').replaceChildren(
-    wnLocalized('strong','Invite to WutNeed?','Invitar a WutNeed?')
-  );
-
+  const shareHint=wnLocalized('small','Opens WutNeed? without sharing your lists.', 'Abre WutNeed? sin compartir tus listas.');
+  shareHint.hidden=true;shareHint.id='wnPublicShareHint';appShareActions.after(shareHint);
+  for(const button of [peopleAppInviteButton,appQrButton])button.setAttribute('aria-describedby',shareHint.id);
 
   const profileBlocked=document.createElement('button');
   profileBlocked.type='button';
@@ -17724,22 +18269,41 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   profileBlocked.className='outline full';
   profileBlocked.append(wnUtilityEmblem('blocked'),wnLocalized('span','Blocked people','Contactos bloqueados'));
   polishPrivacy.after(profileBlocked);
+  // Privacy is still open below this dialog, even when the response is slow.
+  const blockedBack=wnEl('button','←');
+  blockedBack.dataset.naAriaLabel='Back';blockedBack.setAttribute('aria-label',wnLang('Back','Volver'));
+  blockedBack.id='wnBackBlocked';blockedBack.type='button';blockedBack.className='outline';
+  const blockedTitle=wnLocalized('h2','Blocked people','Contactos bloqueados');
+  blockedTitle.id='wnBlockedHeading';
+  polishPeopleHeading.prepend(blockedBack,blockedTitle);
+  blockedBack.onclick=()=>peopleDialog.close();
   profileBlocked.onclick=()=>{
-    if(!activeIdentity||peopleNav.disabled||peopleBusy)return;
-    if(profileDialog.open)profileDialog.close();
-    if(!peopleDialog.open){
-      peopleGeneration++;
-      clearPeople();
-      setPeopleBusy(false);
-      peopleDialog.show();
-    }
+    if(!activeIdentity||peopleNav.disabled||peopleDialog.dataset.blockOverlay)return;
+    const previous=peopleDialog.open?peopleCategory:'none';
+    if(peopleDialog.open)peopleDialog.close();
+    peopleDialog.dataset.blockOverlay=previous;
+    peopleGeneration++;
+    clearPeople();
+    setPeopleBusy(false);
     selectPeopleCategory('blocked');
-    peopleItems.replaceChildren();
-    peopleOffset=null;
-    peopleMore.classList.add('hide');
+    peopleDialog.setAttribute('aria-labelledby','wnBlockedHeading');
+    peopleDialog.showModal();
+    blockedBack.focus();
     void peopleRun(generation=>loadPeople(generation));
-    window.scrollTo(0,0);
   };
+  peopleDialog.addEventListener('close',()=>{
+    const previous=peopleDialog.dataset.blockOverlay;
+    if(peopleDialog.open||!previous)return;
+    delete peopleDialog.dataset.blockOverlay;
+    peopleDialog.setAttribute('aria-labelledby','peopleHeading');
+    if(!profileDialog.open||!activeIdentity)return;
+    if(previous!=='none'){
+      selectPeopleCategory(previous);
+      peopleDialog.show();
+      void peopleRun(generation=>loadPeople(generation));
+    }
+    profileBlocked.focus();
+  });
   const syncPeopleSections=()=>{
     const groupsOpen=circlesDialog.open&&peopleDialog.contains(circlesDialog);
     peopleDialog.classList.toggle('wn-people-groups-open',groupsOpen);
@@ -17856,8 +18420,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   profileSub.insertBefore(settingsLinks,helpContent);
   const groupAdd=wnMakeAppInvite('wnGroupsAddPeople',circlesDialog);
   const groupAddButton=groupAdd.querySelector('button');
-  groupAddButton.replaceChildren(wnLocalized('span','Invite to app','Invitar a la app'));
-  groupAddButton.setAttribute('aria-label',naT('Invite people to WutNeed?'));
+  groupAddButton.replaceChildren(wnLocalized('span','Share the app','Compartir la app'));
   polishOverview.prepend(groupAdd);
   document.getElementById('identitySignOut').replaceChildren(wnLocalized('span','Sign Out','Cerrar sesión'));
   const profileMenuButtons=new Map();
@@ -17885,6 +18448,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     const row=document.createElement('button');
     row.type='button';
     row.className='wn-profile-option';
+    if(key==='access'){row.id='wnProfileAccess';row.setAttribute('aria-haspopup','dialog');}
     const glyph=document.createElement('img');
     glyph.className='wn-profile-emblem';
     if(icon==='help')glyph.classList.add('wn-glass-emblem');
@@ -17994,7 +18558,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
       body.append(details);
     }
     const actions=wnEl('div',null,'wn-compose-actions');
-    const subject=reporting?'Report':'Support';
+    const subject=reporting?wnLang('Report','Denuncia'):wnLang('Support','Soporte');
     const link=supportLink(wnLang('Open email draft','Abrir borrador'),subject);
     link.className='wn-compose-mail';link.prepend(helpGlyph('support'));
     const copyLabel=reporting?wnLang('Copy report','Copiar denuncia'):wnLang('Copy message','Copiar mensaje');
@@ -18059,7 +18623,15 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
     copyAddress.style.cssText='min-height:44px;text-decoration:underline;flex:none;width:auto';
     recipient.style.flexWrap='wrap';
     recipient.append(copyAddress);
-    actions.append(link,copy,feedback);
+    const instructions=wnEl('p',wnLang('Review the draft and tap Send in your email app.','Revisa el borrador y pulsa Enviar en tu app de correo.'),'wn-compose-feedback');
+    instructions.id=id+'SendHelp';
+    link.setAttribute('aria-describedby',instructions.id);
+    link.addEventListener('click',event=>{
+      if(!d.open||owner!==activeIdentity?.id||epoch!==wnManagedEpoch){event.preventDefault();return;}
+      version++;
+      feedback.textContent=wnLang('No email app? Copy the text and send it to the address above.','¿No se abrió el correo? Copia el texto y envíalo a la dirección de arriba.');
+    });
+    actions.append(instructions,link,copy,feedback);
     d.append(top,recipient,body,actions);
 
     // Adapt to the visible area when the phone keyboard covers the layout viewport.
@@ -18072,7 +18644,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
       d.style.setProperty('--compose-top',topGap+'px');
       d.style.setProperty('--compose-bottom',Math.max(0,innerHeight-height-topGap)+'px');
       d.classList.toggle('wn-compact',height<535);
-      d.classList.toggle('wn-tiny',height<300);
+      d.classList.toggle('wn-tiny',height<450);
     };
     d.addEventListener('close',()=>{
       viewport?.removeEventListener('resize',fit);
@@ -18090,7 +18662,9 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
       wnReadPage('/delete-account','Account deletion options','Opciones para eliminar la cuenta'));
     for(const [title,text] of [
       [wnLang('Profile and sharing','Perfil y uso compartido'),wnLang('Your account uses a username and password. Privacy settings control discovery and connection requests. People you invite can see shared items and activity. Messages go to the people you select.','Tu cuenta usa un nombre de usuario y contraseña. Controla la visibilidad y las solicitudes en Privacidad. Las personas invitadas ven los artículos y la actividad compartida. Los mensajes llegan a los destinatarios elegidos.')],
-      [wnLang('On this device','En este dispositivo'),wnLang('Signing out hides your local shopping data. Use a separate browser profile on shared devices. Downloads remain accessible outside WutNeed.','Cerrar sesión oculta los datos locales de tus compras. Usa perfiles separados en dispositivos compartidos. Las descargas siguen disponibles fuera de WutNeed.')],
+      [wnLang('On a new phone','En un teléfono nuevo'),wnLang('Sign in to recover account lists, connections and synced rewards. A WutNeed backup can restore saved items, prices, budgets and receipt totals. Receipt photos stay in the original browser.','Inicia sesión para recuperar listas, contactos y premios sincronizados. Una copia de WutNeed permite restaurar artículos, precios, presupuestos y totales. Las fotos de recibos se quedan en el navegador original.')],
+      [wnLang('Blocking and shared lists','Bloqueos y listas compartidas'),wnLang('Block only leaves shared lists and item photos accessible. To end access, choose Block and stop sharing. Copies already saved may remain.','Solo bloquear mantiene el acceso a las listas y sus fotos. Para quitarlo, elige Bloquear y dejar de compartir. Pueden quedar copias guardadas.')],
+      [wnLang('On this device','En este dispositivo'),wnLang('Unsent items can stay in this browser for up to 30 minutes. Signing out clears those drafts and hides your other local shopping data. Use a separate browser profile on shared devices. Downloads remain accessible outside WutNeed.','Los artículos sin enviar pueden permanecer aquí hasta 30 minutos. Al cerrar sesión se borran esos borradores y se ocultan los demás datos locales de tus compras. Usa perfiles separados en dispositivos compartidos. Las descargas siguen disponibles fuera de WutNeed.')],
       [wnLang('Optional features','Funciones opcionales'),wnLang('Push alerts may appear on a locked phone. Browser voice services may process speech. WutBounce saves progress. Sharing scores with friends is optional.','Los avisos pueden aparecer con la pantalla bloqueada. El servicio de voz del navegador puede procesar audio. WutBounce guarda tu progreso. Compartir la puntuación es opcional.')],
       [wnLang('Account deletion','Eliminación de cuenta'),wnLang('Go to My Profile → Settings → Delete account. Shared records may remain for other members. For privacy questions or help, contact us below.','Ve a Mi perfil → Configuración → Eliminar cuenta. Los registros compartidos pueden permanecer para otros miembros. Para consultas de privacidad, escríbenos.')]
     ])d.append(wnEl('h3',title),wnEl('p',text));
@@ -18099,7 +18673,10 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
   function deleteAccount(){
     const owner=activeIdentity?.id,username=activeIdentity?.username;
     const d=wnSheet(wnLang('Delete account','Eliminar cuenta'),'wnDeleteAccount');
-    d.append(wnEl('p',wnLang('This permanently removes your WutNeed account. You will lose account access and rewards. Lists you own that only you can access will be deleted. Their item photos will be queued for deletion. Lists other people can access will stay. This account’s saved shopping data and receipt photos on this browser will be removed. Downloads, older unassigned data and copies on other devices remain.','Esto elimina tu cuenta de WutNeed permanentemente. Perderás el acceso y los premios. Se eliminarán las listas de tu propiedad a las que solo tú tienes acceso. Sus fotos quedarán pendientes de eliminación. Se conservarán las listas a las que otras personas tienen acceso. Se eliminarán los datos de compras y las fotos de recibos de esta cuenta en este navegador. Quedarán las descargas, los datos antiguos sin asignar y las copias de otros dispositivos.')));
+    d.append(
+      wnEl('p',wnLang('Your account, rewards and private account lists will be deleted. Their item photos will be queued for removal.','Se eliminarán tu cuenta, tus premios y tus listas privadas de la cuenta. Sus fotos quedarán pendientes de eliminación.')),
+      wnEl('p',wnLang('Other members keep shared lists, items, photos and past activity. Your active trips will stop. Unused links for these lists will expire.','Los demás miembros conservan las listas compartidas, artículos, fotos y actividad anterior. Tus compras en curso terminarán sin finalizarse. Los enlaces sin usar de esas listas caducarán.')),
+      wnEl('p',wnLang('We’ll try to clear your shopping data and receipt photos in this browser. Downloads, unassigned older data and copies on other devices remain.','Intentaremos borrar tus compras y fotos de recibos en este navegador. Se conservan las descargas, los datos antiguos sin asignar y las copias de otros dispositivos.')));
     if(!owner){
       d.append(wnButton(wnLang('Sign in to continue','Iniciar sesión para continuar'),()=>{
         d.close();if(!profileDialog.open)profileButton.click();wnAccountMode('login');
@@ -18122,14 +18699,22 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
         if(identityBusy||!check.checked||!pwd.value||!d.open)return;
         identityBusy=remove.disabled=check.disabled=true;error.textContent='';
         try{
-          const fresh=await identityRequest('me');
+          const guard=new AbortController();
+          const timer=setTimeout(()=>guard.abort(),15000);
+          let fresh;
+          try{fresh=await identityRequest('me',undefined,guard.signal);}
+          catch{throw Error(wnLang('Couldn’t verify your account. Nothing was deleted. Reconnect or sign in again.','No se pudo verificar tu cuenta. No se eliminó nada. Vuelve a conectarte o a iniciar sesión.'));}
+          finally{clearTimeout(timer);}
           if(!d.open||fresh.identity?.id!==owner||owner!==activeIdentity?.id)throw Error(wnLang('Account changed. Sign in again.','La cuenta cambió. Vuelve a iniciar sesión.'));
           const result=await identityRequest('delete',{accountId:owner,password:pwd.value,confirm:true,privateListsConfirmed:true});
           if(result.ok!==true)throw Error(wnLang('Deletion could not be confirmed.','No se pudo confirmar la eliminación.'));
           d.close();renderIdentity(null);profileDialog.close();
           const cleaned=await wnPurgePersonal(owner);
           toast(cleaned?wnLang('Account deleted.','Cuenta eliminada.'):wnLang('Account deleted. Clear this browser’s site data to finish local cleanup.','Cuenta eliminada. Borra los datos del sitio para terminar la limpieza local.'));
-        }catch(err){error.textContent=err.message;}
+        }catch(err){
+          error.textContent=err.status===403?wnLang('Incorrect password. Check it and try again.','Contraseña incorrecta. Revísala y vuelve a intentarlo.'):err.message;
+          if(d.open)error.scrollIntoView({block:'nearest'});
+        }
         finally{pwd.value='';check.checked=false;identityBusy=check.disabled=false;remove.disabled=true;}
       };
     }
@@ -18367,7 +18952,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
           const x=page.items.find(n=>n.listId===link.id && n.kind===alert.kind &&
             (alert.kind==='changes'||n.trip===alert.trip));
           if(x && !x.readAt){
-            await identityRequest('notifications/read',{notificationId:x.id}).catch(()=>{});
+            await identityRequest('notifications/read',{notificationId:x.id,editBatch:x.editBatch}).catch(()=>{});
             if(live())void notePoll();
           }
         }
@@ -18384,7 +18969,7 @@ new MutationObserver(wnSmartLabels).observe(document.documentElement,{attributes
         if(!window.wuts?.revealAlert?.(alert.id)){
           alertNotice(alertLabels.missing());return;
         }
-        await identityRequest('notifications/read',{notificationId:alert.id}).catch(()=>{});
+        await identityRequest('notifications/read',{notificationId:alert.id,editBatch:alert.editBatch}).catch(()=>{});
       });
     }catch{
       if(live())alertNotice(alertLabels.retry(),alert);
@@ -19507,6 +20092,18 @@ main.wn-r-inner:has(>#home:not(.hide))>#appBrand>.wn-brand-copy h1 {
 }
 #peopleDialog #wnPeopleSections > button[aria-pressed=true] { background:var(--app-active,#194a68) !important; }
 #wnProfileBlocked { min-height:44px; text-align:start; }
+#peopleDialog:not([data-block-overlay]) :is(#wnBackBlocked,#wnBlockedHeading),
+#peopleDialog[data-block-overlay] :is(#peopleHeading,#closePeople,#wnPeopleSections,#wnPeopleTools,#wnPeopleMoreActions) { display:none !important; }
+:root body main.wrap #peopleDialog[open][data-block-overlay] {
+  position:fixed!important; inset:0!important; margin:auto!important; max-height:86dvh!important;
+  overflow:auto!important; width:min(92vw,520px)!important; height:fit-content!important;
+  padding:18px!important; border:1px solid var(--app-border)!important; border-radius:22px!important;
+  background:var(--app-surface,#1c1726)!important;
+}
+#peopleDialog[data-block-overlay] #wnBackBlocked { padding:0; width:44px; min-height:44px; flex:none; border-radius:50%; }
+:root[data-wn-theme=black] body main.wrap #peopleDialog[open][data-block-overlay] {
+  background:linear-gradient(135deg,#282136,#16131e)!important; border-color:#60566f!important;
+}
 @media(forced-colors:active){
   #peopleDialog #wnPeopleSections > button[aria-pressed=true] { border-color:Highlight !important; }
 }
@@ -19553,6 +20150,12 @@ main.wn-r-inner:has(>#home:not(.hide))>#appBrand>.wn-brand-copy h1 {
 #circlesDialog #wnGroupsAddPeople .wn-invite-status:empty { display:none; }
 
 #home #lists .wn-list-more { position:relative; flex:none; }
+#home #lists .wn-list-open { min-height:44px; }
+#home #lists :is(.wn-list-open,.wn-list-more summary,.wn-list-menu button):focus-visible,
+#detail :is([data-check],.wn-more-item,.name):focus-visible {
+  outline:3px solid var(--app-text)!important;outline-offset:2px;border-radius:8px;
+}
+#lists :is(.wn-list-open,.wn-fav,summary,[data-close]), #detail .item :is(button,input){scroll-margin-block:12px 110px}
 #home #lists .wn-list-more summary { display:grid; place-items:center; min-width:44px; min-height:44px; cursor:pointer; list-style:none; font-size:24px; }
 #home #lists .wn-list-more summary::-webkit-details-marker { display:none; }
 #home #lists .listcard:has(.wn-list-more[open]) { position:relative; z-index:2; }
@@ -19806,12 +20409,35 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
 #peopleDialog.wn-people-groups-open #wnPeopleInviteAppRow,
 #peopleDialog:is([data-people-view=blocked],[data-people-view=incoming]) #wnPeopleInviteAppRow { display:none !important; }
 
-#peopleDialog #peopleSearchForm #wnPeopleInviteAppRow { flex:none; margin:0; display:flex; }
-#peopleDialog #peopleSearchForm #wnPeopleInviteAppRow button {
-  width:44px; height:100%; min-height:44px; justify-content:center; padding:5px;
+#peopleDialog #peopleSearchForm label {
+  position:static;width:auto;height:auto;clip-path:none;white-space:normal;overflow:visible;
+  font-weight:650;font-size:calc(.95rem * var(--wn-type-scale,1));color:var(--app-text);padding:0 0 6px;
 }
-#peopleDialog #peopleSearchForm #wnPeopleInviteAppRow button > :not(:first-child) { display:none; }
-#peopleDialog #peopleSearchForm #wnPeopleInviteAppRow button > :first-child { width:26px; height:26px; object-fit:contain; }
+#peopleDialog #peopleSearchForm .row::before{inset:-4px 17% -4px 4%;transform:none}
+#peopleDialog #wnAppShareActions {display:grid;margin-top:7px;grid-template-columns:1.23fr 1fr;gap:9px}
+#peopleDialog #wnAppShareActions #wnPeopleInviteAppRow {margin:0;display:flex}
+#peopleDialog #wnAppShareActions :is(.wn-public-invite-button,#wnPeopleAppQr) {
+  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  width:100%;min-width:0;gap:7px;padding:8px!important;min-height:46px;
+  color:var(--app-text);border:1px solid #856898;border-radius:14px;
+  background:linear-gradient(110deg,#352342,#211a2d);text-align:center;
+  font-weight:600;font-size:calc(.9rem * var(--wn-type-scale,1));overflow-wrap:anywhere;
+}
+#peopleDialog #wnAppShareActions #wnPeopleAppQr {
+  background:linear-gradient(110deg,#312619,#191713);border-color:#947648;
+}
+#peopleDialog #wnAppShareActions .wn-invite-copy {flex:0 1 auto}
+#peopleDialog #wnAppShareActions .wn-invite-copy strong {font:inherit}
+#peopleDialog #wnAppShareActions img {width:25px;height:25px;flex:none;object-fit:contain}
+#wnShareNote {display:grid;gap:5px;margin:0;overflow-wrap:anywhere}
+#wnShareNote strong {font-size:1rem;color:var(--app-text)}
+#wnListLinkNote {display:block;line-height:1.45;text-align:center}
+#listInviteDialog #listInviteTitle {overflow-wrap:anywhere}
+#listInviteDialog #listInviteClose {flex:none;min-height:44px;min-width:44px}
+#listInviteDialog #listInviteLink {padding-bottom:3px}
+#wnPeopleQrDialog>p {font-size:.9rem;color:var(--app-muted)}
+#wnPeopleQrDialog>a {display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:350px){:root[data-wn-easy] #peopleDialog #wnAppShareActions {grid-template-columns:1fr}}
 #peopleDialog #wnPeopleSearchPanel > .wn-invite-status:empty,
 #peopleDialog #wnPeopleSearchPanel > input[hidden] { display:none !important; }
 
@@ -20634,6 +21260,6 @@ main.wn-r-home > #appBrand > #openIdentityProfile { margin:0 !important; }
  transform:translate(-50%,-35%);width:36%;height:19px
 }
 </style>
-<script src="/assets/entry/entry.js"></script>
+<script src="/assets/entry/entry.js?v=welcome5"></script>
 </body>
 </html>

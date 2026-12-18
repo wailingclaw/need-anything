@@ -1128,7 +1128,9 @@ def delete_identity(raw_token, password, expected_owner):
 
         wn_remove_private_lists(db,identity['id'])
         for access in db.execute('SELECT list_id FROM public.wn_list_access WHERE account_id=%s ORDER BY list_id',(identity['id'],)).fetchall():
-            wn_drop_trip_member(db,access['list_id'],identity['id'])
+            # Match explicit departure. Foreign keys alone do not clear presence,
+            # list push registrations or reusable invitation links.
+            wn_remove_access(db,access['list_id'],identity['id'])
         db.execute(
             '''
             DELETE FROM public.identities
@@ -1683,6 +1685,12 @@ def send_push(
                 continue
             with connect() as db:
                 allowed,managed=wn_push_access(db,list_id,subscription)
+                if allowed and source_member_id and kind!='changes':
+                    recipient=subscription.get('memberId')
+                    if source_member_id==recipient:continue
+                    if managed and (wutsnew.muted(db,recipient,source_member_id,list_id) or db.execute(
+                        'SELECT 1 FROM public.identity_blocks WHERE (blocker_id=%s AND blocked_id=%s) OR (blocked_id=%s AND blocker_id=%s)',
+                        (recipient,source_member_id,source_member_id,recipient)).fetchone()):continue
                 if allowed and kind=='changes':
                     if not managed or not subscription.get('listActivity',True):continue
                     if not wn_claim_trip_alert(db,list_id,trip_id,source_member_id,target_member_id,row['endpoint']):continue
@@ -1698,20 +1706,17 @@ def send_push(
 
             recipient_language = subscription.pop('language', 'en')
 
-            body = (
-                message_es
-                if recipient_language == 'es' and message_es
-                else message
-            )
-
-            if managed:body='Tienes una nueva notificación.' if recipient_language=='es' else 'You have a new notification.'
+            # Legacy lists and account lists both keep names and messages off the lock screen.
+            body='Tienes una nueva notificación.' if recipient_language=='es' else 'You have a new notification.'
+            target=list_push_url(list_id,recipient_member_id,kind,trip_id)
+            tag='wn-list-'+hashlib.sha256(target.encode()).hexdigest()[:24]
             with PushRequestSession() as push_session:
                 webpush(
                     subscription_info=subscription,
                     data=json.dumps({
                         'title': 'WutNeed?',
                         'body': body,
-                        'url': list_push_url(list_id,recipient_member_id,kind,trip_id)
+                        'url': target, 'tag': tag
                     }),
                     vapid_private_key=private,
                     vapid_claims={'sub': 'mailto:' + email},
@@ -1798,8 +1803,7 @@ def wn95_activity_batch():
                 allowed,managed=wn_push_access(db,r['list_id'],sub)
             if not allowed:continue
             sub.pop('wnSession',None)
-            body=('Se actualizó una lista de compras compartida.' if sub.get('language')=='es' else 'A shared shopping list was updated.')
-            if managed:body='Tienes una nueva notificación.' if sub.get('language')=='es' else 'You have a new notification.'
+            body='Tienes una nueva notificación.' if sub.get('language')=='es' else 'You have a new notification.'
             deliver_wn95(sub,{'title':'WutNeed?','body':body,'url':list_push_url(r['list_id'],sub.get('memberId'),'changes'),'tag':'wn95-list-'+hashlib.sha256(r['list_id'].encode()).hexdigest()[:16]},300)
             logging.info('List activity push accepted by provider')
         except Exception as exc:
@@ -2480,13 +2484,29 @@ def wn_submission(owner, action, data):
         # Only starter lists use the selected language to generate their contents.
         fields=[data.get('name'),data.get('template',''),data.get('starter',False),
                 data.get('language') if data.get('starter') else None]
-    elif action=='add':
-        fields=[data.get(k) for k in ('id','name','qty','category','amountCents','dueDate','image')]
+    elif action in ('add','editTemplateItem'):
+        fields=[data.get(k) for k in ('id','name','qty','category','amountCents','dueDate')]
+        fields.append(data.get('itemId' if action=='editTemplateItem' else 'image'))
     else:
         fields=[data.get(k) for k in ('category','message','replyMinutes','circleId')]
         fields.extend(sorted(data.get(k,[])) for k in ('connectionIds','circleIds'))
     seed=json.dumps([str(owner),action,nonce,fields],separators=(',',':')).encode()
     return hashlib.sha256(seed).hexdigest()
+
+def wn_record_item_write(obj, action, member_id, data):
+    # The list is locked. Check the receipt before any mutation or side effects.
+    receipt=wn_submission(member_id,action,data)
+    if not receipt:return True
+    key='recentAdds' if action=='add' else 'recentEdits'
+    recent=obj.get(key,[])
+    if receipt in recent:return False
+    # If the last receipt the author saw has rolled off, an earlier attempt
+    # may have rolled off too. Require review instead of creating a duplicate.
+    marker=data.get('receiptSince')
+    if marker is not None and len(recent)>=64 and marker not in recent:
+        raise OverflowError('Retry window changed')
+    obj[key]=recent[-63:]+[receipt]
+    return True
 
 def wn_batch_ids(seed):
     import uuid
@@ -5082,6 +5102,7 @@ class Handler(SimpleHTTPRequestHandler):
                             if offset==0 and wutsnew.ready(db):
                                 extra=wutsnew.activity(db,owner,public_identity)
                                 wn_trip_inbox(db,owner,extra)
+                                extra=wutsnew.group_edits(extra)
                                 result['unreadCount']+=sum(not x['readAt'] for x in extra)
                                 items.extend(extra)
                         elif action in ('read','dismiss'):
@@ -5090,6 +5111,14 @@ class Handler(SimpleHTTPRequestHandler):
                                 r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', nid
                             ):
                                 return self.reply(400, {'error': 'Invalid notification ID'})
+                            # A visible card can outlive membership. Verify it again before
+                            # the client navigates, in the existing mark-read round trip.
+                            if action=='read' and 'openingList' in data:
+                                lid=data['openingList']
+                                if not isinstance(lid,str) or not db.execute(
+                                    'SELECT 1 FROM public.wn_list_access WHERE list_id=%s AND account_id=%s',
+                                    (lid,owner)).fetchone():
+                                    return self.reply(200,{'status':'unavailable'})
                             row = db.execute(
                                 """UPDATE public.identity_notifications
                                    SET read_at = COALESCE(read_at, now()), dismissed_at=CASE WHEN %s THEN COALESCE(dismissed_at,now()) ELSE dismissed_at END
@@ -5097,9 +5126,12 @@ class Handler(SimpleHTTPRequestHandler):
                                    RETURNING id""", (action=='dismiss', nid, owner)
                             ).fetchone()
                             if row is None and wutsnew.ready(db):
-                                row=db.execute("""UPDATE public.wn_inbox_lists SET read_at=coalesce(read_at,now()),
-                                    dismissed_at=CASE WHEN %s THEN now() ELSE dismissed_at END
-                                    WHERE id=%s AND recipient_id=%s RETURNING id""",(action=='dismiss',nid,owner)).fetchone()
+                                if 'editBatch' in data:
+                                    row=wutsnew.ack_edits(db,owner,nid,data['editBatch'],action=='dismiss')
+                                else:
+                                    row=db.execute("""UPDATE public.wn_inbox_lists SET read_at=coalesce(read_at,now()),
+                                        dismissed_at=CASE WHEN %s THEN now() ELSE dismissed_at END
+                                        WHERE id=%s AND recipient_id=%s RETURNING id""",(action=='dismiss',nid,owner)).fetchone()
                             if row is None:
                                 return self.reply(404, {'error': 'Notification unavailable'})
                             result = {'status': 'read', 'notificationId': str(row['id'])}
@@ -6159,16 +6191,16 @@ class Handler(SimpleHTTPRequestHandler):
                         return self.reply(400, {'error': 'Bills are not shopping trips'})
                     wn95_before=json.dumps(obj['items'],sort_keys=True) if action in ('add','check','remove','editTemplateItem') else None
 
-                    if action == 'add':
+                    if action in ('add','editTemplateItem'):
                         try:
-                            receipt=wn_submission(member_id,'add',data)
+                            if not wn_record_item_write(obj,action,member_id,data):
+                                return self.reply(200,{'list':obj,'version':row['updated'],'alreadySaved':True})
                         except ValueError:
                             return self.reply(400,{'error':'Invalid submission'})
-                        if receipt:
-                            recent=obj.get('recentAdds',[])
-                            if receipt in recent:
-                                return self.reply(200,{'list':obj,'version':row['updated'],'alreadySaved':True})
-                            obj['recentAdds']=recent[-63:]+[receipt]
+                        except OverflowError:
+                            return self.reply(409,{'error':'Retry window changed'})
+
+                    if action == 'add':
                         name = str(
                             data.get('name', '')
                         ).strip()[:100]
@@ -6274,6 +6306,8 @@ class Handler(SimpleHTTPRequestHandler):
                         item.update(fields)
 
                     elif action == 'reorder':
+                        if 'reorderGuard' in data and data['reorderGuard'] != [x['id'] for x in items if not x.get('done')]:
+                            return self.reply(409, {'error': 'List order changed'})
                         order = data.get('order')
 
                         if (
@@ -6529,6 +6563,10 @@ class Handler(SimpleHTTPRequestHandler):
                             'finishedBy': person,
                             'finishedByMemberId': member_id
                         }
+                        # Only the originating browser can match a private checkout estimate.
+                        checkout_ref = data.get('checkoutRef')
+                        if isinstance(checkout_ref, str) and re.fullmatch(r'[a-f0-9]{32}', checkout_ref):
+                            obj['lastTrip']['checkoutRef'] = checkout_ref
                         # Preserve shopping history
                         history = obj.get('tripHistory', [])
 
@@ -6648,7 +6686,8 @@ class Handler(SimpleHTTPRequestHandler):
                         message,
                         action,
                         (obj['lastTrip'] if action=='done' else obj['shopping'])['id'],
-                        message_es
+                        message_es,
+                        source_member_id=member_id
                     )
 
                 if action == 'lastCallResponse' and shop.get('lastCall'):
@@ -6679,7 +6718,8 @@ class Handler(SimpleHTTPRequestHandler):
                             action,
                             shop['id'],
                             message_es,
-                            shopper_id
+                            shopper_id,
+                            member_id
                         )
 
                 return self.reply(200, {'list': obj, 'version': now})
