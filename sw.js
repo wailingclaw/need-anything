@@ -10,8 +10,8 @@ self.addEventListener('push', event => {
       data.title || 'WutNeed?',
       {
         body: data.body || 'Your list has an update',
-        icon: '/whatneed-192.png',
-        badge: '/icon.svg',
+        icon: '/whatneed-192.png?v=blue-dome-676e42eb',
+        badge: '/icon.svg?v=blue-dome-676e42eb',
         data: {
           url: data.url || '/'
         },

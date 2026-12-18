@@ -2876,6 +2876,17 @@ def wn_push_access(db,lid,sub):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    BRAND_FILES = frozenset({
+        '/manifest.webmanifest', '/favicon.ico', '/favicon-16.png', '/favicon-32.png',
+        '/whatneed-180.png', '/whatneed-192.png', '/whatneed-512.png',
+        '/whatneed-maskable-512.png', '/icon.svg',
+    })
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        '.webmanifest': 'application/manifest+json',
+        '.ico': 'image/x-icon',
+    }
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
 
@@ -2994,7 +3005,7 @@ class Handler(SimpleHTTPRequestHandler):
         return json.loads(self.rfile.read(n))
     def do_HEAD(self):
         path = urlparse(self.path).path
-        if path in ('/', '/index.html', '/whatneed-180.png', '/whatneed-192.png', '/whatneed-512.png'):
+        if path in ('/', '/index.html') or path in self.BRAND_FILES:
             self.path = '/index.html' if path == '/' else path
             return super().do_HEAD()
         self.send_response(405)
@@ -3196,13 +3207,10 @@ class Handler(SimpleHTTPRequestHandler):
 '/emblem-artwork.webp',
 
             '/', '/index.html', '/sw.js',
-            '/manifest.webmanifest', '/icon.svg', '/assets/wutneed-share-purple-gold.png',
+            *self.BRAND_FILES, '/assets/wutneed-share-purple-gold.png',
             '/needanything-logo.png',
             '/whatneed-pearl.png',
             '/whatneed-gold.png',
-            '/whatneed-180.png',
-            '/whatneed-192.png',
-            '/whatneed-512.png'
         }
         public_files.update({
             '/assets/artwork/04a9f9a59c0a0dbcc89920a0.webp',

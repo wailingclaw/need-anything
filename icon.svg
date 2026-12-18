@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#39ff14"/><text x="96" y="128" text-anchor="middle" font-size="110">🛒</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" fill="#fff">
+  <title>WutNeed? notification badge</title>
+  <path d="M8 60C-3 35 16 9 41 6C66 3 89 19 91 45C77 26 28 36 8 60Z"/>
+  <path fill-rule="evenodd" d="M11 66C16 49 56 35 78 41C94 45 93 62 82 76C70 91 42 95 23 84C14 79 9 72 11 66Z M39 59a4 4 0 0 1 8 0v9a4 4 0 0 1-8 0Z M68 56a4 4 0 0 1 8 0v9a4 4 0 0 1-8 0Z M52 73Q58 77 65 71Q71 70 68 76Q60 85 49 78Q46 73 52 73Z"/>
+</svg>
